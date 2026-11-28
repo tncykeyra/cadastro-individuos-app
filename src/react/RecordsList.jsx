@@ -10,6 +10,8 @@ const formatCpf = value => {
 
 function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
+  const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState('');
   useEffect(() => {
     const node = cardRef.current;
     if (!node || record.photosLoaded === true || typeof onPhotoVisible !== 'function') return undefined;
@@ -18,7 +20,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       onPhotoVisible(record, entity);
-    }, { rootMargin: '280px 0px', threshold: 0.01 });
+    }, { rootMargin: '900px 0px', threshold: 0.01 });
     observer.observe(node);
     return () => observer.disconnect();
   }, [entity, record.id, record.photos, onPhotoVisible]);
@@ -26,6 +28,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const title = isPerson ? record.full_name || 'Nome não informado' : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
   const cover = record.photos?.find(photo => photo.is_cover && photo.url) || record.photos?.find(photo => photo.url);
+  const photoPending = record.photosLoaded !== true || (cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
   const metadata = isPerson
     ? [record.alias ? 'Vulgo: ' + record.alias : null, record.rg ? 'RG: ' + record.rg : null].filter(Boolean)
     : [record.make, record.model, record.color].filter(Boolean);
@@ -33,8 +36,10 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} loading="lazy" decoding="async" />
-          : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} decoding="async" fetchPriority="low" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          : photoPending
+            ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
+            : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
       </span>
       <span className="react-record-card-copy">
         <strong>{title}</strong>
