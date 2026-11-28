@@ -7,7 +7,6 @@ ON public.people USING gin (
     coalesce(alias,'') || ' ' ||
     coalesce(address_primary,'') || ' ' ||
     coalesce(address_secondary,'') || ' ' ||
-    coalesce(additional_addresses::text,'') || ' ' ||
     coalesce(rg,'') || ' ' ||
     coalesce(registration,'') || ' ' ||
     coalesce(notes,'') || ' ' ||
