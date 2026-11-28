@@ -155,7 +155,7 @@ export default function RecordsList({
       <div className="react-records-toolbar">
         <label className="react-record-page-size">Exibir
           <select value={pageSize} onChange={event => onPageSizeChange(Number(event.target.value))}>
-            {[15, 30, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+            {[15, 30, 50].map(size => <option key={size} value={size}>{size}</option>)}
           </select>
           por página
         </label>
