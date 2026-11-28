@@ -83,3 +83,12 @@ test('cache local guarda miniaturas otimizadas e dados recentes por usuário', (
   assert.match(records, /data-cache-photo-path=\{cover\.photo_path/);
   assert.match(main, /clearPhotoCache\(oldUserId\)/);
 });
+
+
+test('indivíduos e veículos permitem no máximo 50 cadastros por página', () => {
+  assert.match(records, /\[15, 30, 50\]\.map\(size/);
+  assert.doesNotMatch(records, /\[15, 30, 50, 100\]/);
+  assert.match(main, /listPageSize:Math\.max\(1,Math\.min\(50,Number\(value\.listPageSize\)\|\|30\)\)/);
+  assert.match(main, /state\.listPageSize=Math\.max\(1,Math\.min\(50,Number\(size\)\|\|30\)\)/);
+  assert.match(main, /const sizes=\[30,50\]/);
+});
