@@ -1,4 +1,21 @@
 -- Prioriza os campos do próprio cadastro e deixa correspondências por vínculos por último.
+-- A expressão precisa ser idêntica à usada no filtro para o PostgreSQL aproveitar o GIN trigram.
+CREATE INDEX IF NOT EXISTS people_search_priority_all_fields_trgm_idx
+ON public.people USING gin (
+  public.search_normalize(
+    coalesce(full_name,'') || ' ' ||
+    coalesce(alias,'') || ' ' ||
+    coalesce(notes,'') || ' ' ||
+    coalesce(occurrence_notes,'') || ' ' ||
+    coalesce(occurrence_reference,'') || ' ' ||
+    coalesce(address_primary,'') || ' ' ||
+    coalesce(address_secondary,'') || ' ' ||
+    coalesce(additional_addresses::text,'') || ' ' ||
+    coalesce(rg,'') || ' ' ||
+    coalesce(registration,'')
+  ) extensions.gin_trgm_ops
+) WHERE archived_at IS NULL;
+
 -- Mantém a assinatura e o retorno da RPC para não alterar os componentes atuais.
 CREATE INDEX IF NOT EXISTS people_search_full_name_trgm_idx
 ON public.people USING gin (
