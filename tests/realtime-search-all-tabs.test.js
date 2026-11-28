@@ -54,7 +54,7 @@ test('resultados da pesquisa não aguardam fotos e a busca relacionada é reduzi
 
 
 test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem perder foco', () => {
-  assert.match(main, /galleryPhotosForRecords\(entity,visible\)/);
+  assert.match(main, /listProps\.onPhotoVisible=/);
   assert.match(main, /galleryPhotosForRecords\(people\?'vehicles':'people',relatedRecords\)/);
   assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
   assert.match(main, /photoRequest!==state\.searchRequest\|\|state\.page!==photoPage/);
