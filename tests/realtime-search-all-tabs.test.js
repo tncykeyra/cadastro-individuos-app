@@ -51,3 +51,11 @@ test('resultados da pesquisa não aguardam fotos e a busca relacionada é reduzi
   assert.match(main, /result_limit:8\}\);if\(error\|\|requestId!==state\.searchRequest/);
   assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest\)void loadRelatedSearch/);
 });
+
+
+test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem perder foco', () => {
+  assert.match(main, /galleryPhotosForRecords\(entity,visible\)/);
+  assert.match(main, /galleryPhotosForRecords\(people\?'vehicles':'people',relatedRecords\)/);
+  assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
+  assert.match(main, /photoRequest!==state\.searchRequest\|\|state\.page!==photoPage/);
+});
