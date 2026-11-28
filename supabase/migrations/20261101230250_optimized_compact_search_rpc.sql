@@ -1,12 +1,14 @@
 -- Shared normalization used by the trigram indexes and compact search RPCs.
 CREATE OR REPLACE FUNCTION public.search_normalize(value text)
 RETURNS text
-LANGUAGE sql
+LANGUAGE plpgsql
 IMMUTABLE
 PARALLEL SAFE
 SET search_path TO ''
 AS $function$
-  SELECT extensions.unaccent('extensions.unaccent', lower(coalesce(value, '')));
+BEGIN
+  RETURN extensions.unaccent('extensions.unaccent', lower(coalesce(value, '')));
+END;
 $function$;
 
 -- Optimize list searches by returning only fields used by result cards.

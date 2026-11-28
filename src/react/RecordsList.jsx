@@ -80,7 +80,7 @@ export default function RecordsList({
   useEffect(() => setSearchValue(query), [query]);
   useEffect(() => {
     if (searchValue === query) return undefined;
-    searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 0);
+    searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 40);
     return () => clearTimeout(searchTimer.current);
   }, [searchValue, query]);
   const submitSearch = () => {

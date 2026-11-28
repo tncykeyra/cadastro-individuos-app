@@ -10,7 +10,7 @@ const [main, records, interest, fiscalization] = await Promise.all([
 ]);
 
 test('indivíduos e veículos pesquisam automaticamente após debounce sem recriar o campo', () => {
-  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 0\)/);
+  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 40\)/);
   assert.match(records, /const submitSearch = \(\) =>/);
   assert.match(records, /onSearchInput\?\.\(nextValue\)/);
   assert.match(main, /onSearchInput:value=>\{state\.searchInput=String\(value\?\?''\);clearTimeout\(state\.searchTimer\);state\.searchRequest\+\+\}/);
@@ -42,14 +42,14 @@ test('fiscalização mantém filtragem imediata por evento input', () => {
 });
 
 
-test('resultados da pesquisa não aguardam fotos e a busca relacionada é reduzida e postergada', () => {
+test('resultados da pesquisa não aguardam fotos e a busca relacionada é postergada para não disputar recursos com a pesquisa principal', () => {
   const renderStart = main.indexOf('async function renderRecordsNative(){');
   const renderEnd = main.indexOf('function foldName(', renderStart);
   const render = main.slice(renderStart, renderEnd);
   assert.doesNotMatch(render, /await Promise\.all\(\[galleryPhotosForRecords/);
   assert.match(render, /galeria é carregada em segundo plano/);
   assert.match(main, /result_limit:8\}\);if\(error\|\|requestId!==state\.searchRequest/);
-  assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest\)void loadRelatedSearch/);
+  assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest&&state\.query\.trim\(\)===query\)void loadRelatedSearch/);
 });
 
 
@@ -78,7 +78,7 @@ test('cache local guarda miniaturas otimizadas e dados recentes por usuário', (
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
   assert.match(main, /max=480/);
   assert.match(main, /32\*1024\*1024/);
-  assert.match(main, /expires_at:Date\.now\(\)\+60000/);
+  assert.match(main, /expires_at:now\+300000/);
   assert.match(main, /readCachedRecords\(cacheKey\)/);
   assert.match(records, /data-cache-photo-path=\{cover\.photo_path/);
   assert.match(main, /clearPhotoCache\(oldUserId\)/);
@@ -91,4 +91,13 @@ test('indivíduos e veículos permitem no máximo 50 cadastros por página', () 
   assert.match(main, /listPageSize:Math\.max\(1,Math\.min\(50,Number\(value\.listPageSize\)\|\|30\)\)/);
   assert.match(main, /state\.listPageSize=Math\.max\(1,Math\.min\(50,Number\(size\)\|\|30\)\)/);
   assert.match(main, /const sizes=\[30,50\]/);
+});
+
+test('cache de listagens é isolado por usuário/cidade e mantém até 80 páginas por cinco minutos', () => {
+  assert.match(main, /const recordMemoryCache=new Map\(\)/);
+  assert.match(main, /expires_at:now\+300000/);
+  assert.match(main, /while\(recordMemoryCache\.size>80\)/);
+  assert.match(main, /while\(records\.length>80\)/);
+  assert.match(main, /state\.activeCityId!==cityId/);
+  assert.match(main, /state\.letter!==letter/);
 });
