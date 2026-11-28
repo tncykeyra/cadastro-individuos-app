@@ -10,7 +10,7 @@ const [main, records, interest, fiscalization] = await Promise.all([
 ]);
 
 test('indivíduos e veículos pesquisam automaticamente após debounce sem recriar o campo', () => {
-  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 180\)/);
+  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 100\)/);
   assert.match(records, /const submitSearch = \(\) =>/);
   assert.match(records, /onSearchInput\?\.\(nextValue\)/);
   assert.match(main, /onSearchInput:value=>\{state\.searchInput=String\(value\?\?''\);clearTimeout\(state\.searchTimer\);state\.searchRequest\+\+\}/);
@@ -42,14 +42,14 @@ test('fiscalização mantém filtragem imediata por evento input', () => {
 });
 
 
-test('resultados da pesquisa não aguardam fotos e a busca relacionada é reduzida e postergada', () => {
+test('resultados da pesquisa não aguardam fotos e a busca relacionada é postergada para não disputar recursos com a pesquisa principal', () => {
   const renderStart = main.indexOf('async function renderRecordsNative(){');
   const renderEnd = main.indexOf('function foldName(', renderStart);
   const render = main.slice(renderStart, renderEnd);
   assert.doesNotMatch(render, /await Promise\.all\(\[galleryPhotosForRecords/);
   assert.match(render, /galeria é carregada em segundo plano/);
   assert.match(main, /result_limit:8\}\);if\(error\|\|requestId!==state\.searchRequest/);
-  assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest\)void loadRelatedSearch/);
+  assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest&&state\.query\.trim\(\)===query\)void loadRelatedSearch/);
 });
 
 
