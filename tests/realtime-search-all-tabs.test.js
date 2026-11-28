@@ -70,3 +70,16 @@ test('fotos de indivíduos e veículos são carregadas progressivamente ao aprox
   assert.match(main, /listProps\.onPhotoVisible=/);
   assert.doesNotMatch(main, /galleryPhotosForRecords\(entity,visible\)/);
 });
+
+
+test('cache local guarda miniaturas otimizadas e dados recentes por usuário', () => {
+  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',2\)/);
+  assert.match(main, /createObjectStore\('records'/);
+  assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
+  assert.match(main, /max=480/);
+  assert.match(main, /32\*1024\*1024/);
+  assert.match(main, /expires_at:Date\.now\(\)\+60000/);
+  assert.match(main, /readCachedRecords\(cacheKey\)/);
+  assert.match(records, /data-cache-photo-path=\{cover\.photo_path/);
+  assert.match(main, /clearPhotoCache\(oldUserId\)/);
+});
