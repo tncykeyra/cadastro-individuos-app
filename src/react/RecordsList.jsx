@@ -12,7 +12,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
   useEffect(() => {
     const node = cardRef.current;
-    if (!node || record.photos !== undefined || typeof onPhotoVisible !== 'function') return undefined;
+    if (!node || record.photosLoaded === true || typeof onPhotoVisible !== 'function') return undefined;
     if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
