@@ -40,3 +40,14 @@ test('veículos de interesse pesquisam a lista e veículos associados em tempo r
 test('fiscalização mantém filtragem imediata por evento input', () => {
   assert.match(fiscalization, /root\.addEventListener\('input',[\s\S]*?if \(event\.target\?\.id === 'fiscalizationSearch'\) applyGuideFilters\(\)/);
 });
+
+
+test('resultados da pesquisa não aguardam fotos e a busca relacionada é reduzida e postergada', () => {
+  const renderStart = main.indexOf('async function renderRecordsNative(){');
+  const renderEnd = main.indexOf('function foldName(', renderStart);
+  const render = main.slice(renderStart, renderEnd);
+  assert.doesNotMatch(render, /await Promise\.all\(\[galleryPhotosForRecords/);
+  assert.match(render, /galeria é carregada em segundo plano/);
+  assert.match(main, /result_limit:8\}\);if\(error\|\|requestId!==state\.searchRequest/);
+  assert.match(main, /state\.relatedSearchTimer=setTimeout\(\(\)=>\{if\(requestId===state\.searchRequest\)void loadRelatedSearch/);
+});
