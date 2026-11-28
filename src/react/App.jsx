@@ -269,7 +269,7 @@ export default function App() {
       return undefined;
     }
     if (!['people', 'vehicles'].includes(page)) return undefined;
-    const timer = setTimeout(() => void loadRecords(page, search), search.trim() ? 0 : 0);
+    const timer = setTimeout(() => void loadRecords(page, search), 0);
     return () => {
       clearTimeout(timer);
       recordsRequestRef.current += 1;
