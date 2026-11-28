@@ -8,7 +8,20 @@ const formatCpf = value => {
   return digits.length === 11 ? digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : value || '—';
 };
 
-function RecordCard({ entity, record, onOpen }) {
+function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const node = cardRef.current;
+    if (!node || record.photos !== undefined || typeof onPhotoVisible !== 'function') return undefined;
+    if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      onPhotoVisible(record, entity);
+    }, { rootMargin: '280px 0px', threshold: 0.01 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [entity, record.id, record.photos, onPhotoVisible]);
   const isPerson = entity === 'people';
   const title = isPerson ? record.full_name || 'Nome não informado' : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
@@ -17,7 +30,7 @@ function RecordCard({ entity, record, onOpen }) {
     ? [record.alias ? 'Vulgo: ' + record.alias : null, record.rg ? 'RG: ' + record.rg : null].filter(Boolean)
     : [record.make, record.model, record.color].filter(Boolean);
   return (
-    <button className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
+    <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
           ? <img src={cover.url} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} loading="lazy" />
@@ -50,7 +63,7 @@ function Pagination({ page, pageSize, total, onChange }) {
 export default function RecordsList({
   entity, records = [], relatedRecords = [], total = 0, page = 0, pageSize = 30,
   query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onAdd, onExport,
-  onOpen, onPageChange, onPageSizeChange, onLetterChange,
+  onOpen, onPageChange, onPageSizeChange, onLetterChange, onPhotoVisible,
 }) {
   const people = entity === 'people';
   const [density, setDensity] = useState(getCardDensity);
@@ -149,7 +162,7 @@ export default function RecordsList({
           <span>{total.toLocaleString('pt-BR')} registro(s)</span>
         </div>
         {records.length
-          ? <div className="react-record-grid">{records.map(record => <RecordCard key={record.id} entity={entity} record={record} onOpen={onOpen} />)}</div>
+          ? <div className="react-record-grid">{records.map(record => <RecordCard key={record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
           : <div className="react-record-empty"><strong>Nenhum registro encontrado</strong><span>Confira os termos da pesquisa ou tente novamente.</span></div>}
       </div>
 
