@@ -104,6 +104,19 @@ export default function RecordsList({
             }}
             placeholder={people ? 'Buscar indivíduo, endereço, CPF ou placa' : 'Buscar placa, modelo, pessoa, CPF ou endereço'}
             aria-label={people ? 'Pesquisar indivíduos' : 'Pesquisar veículos'} />
+          {searchValue.length > 0 && <button
+            className="react-record-clear-button"
+            type="button"
+            aria-label="Limpar pesquisa"
+            title="Limpar pesquisa"
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => {
+              clearTimeout(searchTimer.current);
+              setSearchValue('');
+              onSearchInput?.('');
+              onSearch('');
+            }}
+          >×</button>}
           <Button className="react-record-search-button" aria-label="Pesquisar" title="Pesquisar" onClick={submitSearch}>
             <span aria-hidden="true">⌕</span><span>Pesquisar</span>
           </Button>
