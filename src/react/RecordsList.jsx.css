@@ -129,3 +129,8 @@
  .react-records-module[data-card-density="compact"] .react-record-card.is-person .react-record-card-copy strong{font-size:10px!important}
  .react-records-module[data-card-density="compact"] .react-record-card.is-person .react-record-card-copy small{font-size:9px!important}
 }
+
+
+/* Mantém o CPF inteiro em uma única linha nos cartões de indivíduos. */
+.react-record-card-copy .react-record-card-cpf-line{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums}
+.react-record-card-copy .react-record-card-cpf{white-space:nowrap;display:inline-block;overflow-wrap:normal;word-break:keep-all}

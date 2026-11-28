@@ -26,7 +26,7 @@ function RecordCard({ entity, record, onOpen }) {
       <span className="react-record-card-copy">
         <strong>{title}</strong>
         {isPerson
-          ? <><small>CPF: {formattedCpf}</small>{metadata.map((item,index)=><small key={index}>{item}</small>)}</>
+          ? <><small className="react-record-card-cpf-line">CPF: <span className="react-record-card-cpf">{formattedCpf}</span></small>{metadata.map((item,index)=><small key={index}>{item}</small>)}</>
           : <small>{metadata.join(' · ') || 'Dados complementares não informados'}</small>}
         {isPerson && Number(record.warrant_alert_count) > 0 && <small className="react-record-warning">⚠ Aviso de mandado. Confira na fonte oficial.</small>}
       </span>
