@@ -392,7 +392,7 @@ function openPhotoDb(){
 }
 async function readCachedPhoto(key){
  const db=await openPhotoDb();if(!db)return null;
- return new Promise(resolve=>{try{const request=db.transaction('photos').objectStore('photos').get(key);request.onsuccess=()=>resolve(request.result?.blob||null);request.onerror=()=>resolve(null)}catch{resolve(null)}})
+ return new Promise(resolve=>{try{const request=db.transaction('photos').objectStore('photos').get(key);request.onsuccess=()=>{const blob=request.result?.blob||null;if(blob&&blob.size>220*1024)void makePhotoThumbnail(blob).then(async thumbnail=>{if(thumbnail&&thumbnail.size<blob.size)await writeCachedPhoto(key,thumbnail)});resolve(blob)};request.onerror=()=>resolve(null)}catch{resolve(null)}})
 }
 async function makePhotoThumbnail(blob){
  try{
@@ -510,7 +510,40 @@ document.addEventListener('error',event=>{const image=event.target;if(!(image in
 async function signedPhoto(path){if(!path)return '';const external=externalPhotoUrl(path);if(external)return external;const urls=await galleryPhotoUrls([path]);const url=urls.get(String(path))||'';if(!url||url.startsWith('blob:'))return url;try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(response.ok){const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/')){await writeCachedPhoto(state.session.user.id+':'+path,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(state.session.user.id+':'+path,objectUrl);return objectUrl}}}catch{}return url}
 async function loadPagedActive(entity,orderColumn){const page=Math.max(0,Number(state.listPage)||0),userId=state.session?.user?.id,cacheKey=userId+':'+String(state.activeCityId||'')+':'+entity+':'+page+':'+state.listPageSize+':'+(entity==='people'?state.letter:'all');const cached=await readCachedRecords(cacheKey);const fetchPage=()=>{const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';let query=state.client.from(entity).select(columns,{count:'exact'}).is('archived_at',null);if(entity==='people'&&state.letter!=='all'){const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};const prefixes=accents[state.letter]||[state.letter];query=query.or(prefixes.map(letter=>'full_name.ilike.'+letter+'%').join(','))}return query.order(orderColumn).order('id')};const loadPage=pageNumber=>fetchPage().range(pageNumber*state.listPageSize,(pageNumber+1)*state.listPageSize-1);if(cached){state.listTotal=cached.count||0;state.serverPaged=true;void loadPage(page).then(async fresh=>{if(fresh.error||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.session?.user?.id!==userId)return;await writeCachedRecords(cacheKey,fresh.data||[],fresh.count||0);if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];state.listTotal=fresh.count||0;await renderRecords()}).catch(()=>{});return cached.data||[]}let result=await loadPage(page);if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await loadPage(0)}if(result.error)throw result.error;const count=result.count||0,pages=Math.max(1,Math.ceil(count/state.listPageSize));if(state.listPage>=pages){state.listPage=pages-1;result=await loadPage(state.listPage);if(result.error)throw result.error}state.listTotal=result.count||0;state.serverPaged=true;void writeCachedRecords(cacheKey,result.data||[],count);return result.data||[]}
 async function loadRelatedSearch(requestId,entity,query){try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
-async function loadRecords(requestId=state.searchRequest){clearTimeout(state.relatedSearchTimer);state.relatedSearchTimer=null;state.serverPaged=false;state.listTotal=0;const query=state.query.trim();if(isUsefulSearch(query)){if(state.page==='people'){const {data,error}=await state.client.rpc('search_people_list',{search_term:query,result_limit:100});if(requestId!==state.searchRequest)return;if(error)throw error;state.people=data||[];state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'vehicles',query)},220)}else if(state.page==='vehicles'){const {data,error}=await state.client.rpc('search_vehicles_list',{search_term:query,result_limit:100});if(requestId!==state.searchRequest)return;if(error)throw error;state.vehicles=data||[];state.people=[];state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'people',query)},220)}return}if(query){state.people=[];state.vehicles=[];return}if(state.page==='people'){state.people=await loadPagedActive('people','full_name');if(requestId!==state.searchRequest)return;state.vehicles=[]}else if(state.page==='vehicles'){state.vehicles=await loadPagedActive('vehicles','plate');if(requestId!==state.searchRequest)return;state.people=[]}}
+async function loadRecords(requestId=state.searchRequest){
+ clearTimeout(state.relatedSearchTimer);state.relatedSearchTimer=null;state.serverPaged=false;state.listTotal=0;
+ const query=state.query.trim(),userId=state.session?.user?.id;
+ if(isUsefulSearch(query)){
+  const entity=state.page==='people'?'people':'vehicles';
+  const cacheKey=userId+':'+String(state.activeCityId||'')+':search:'+entity+':'+query.toLocaleLowerCase('pt-BR');
+  const cached=await readCachedRecords(cacheKey);
+  if(requestId!==state.searchRequest)return;
+  if(cached){
+   if(entity==='people')state.people=cached.data||[];else state.vehicles=cached.data||[];
+   state.listTotal=(cached.data||[]).length;
+   void (async()=>{
+    const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
+    const fresh=await state.client.rpc(rpc,{search_term:query,result_limit:100});
+    if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity)return;
+    await writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
+    if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
+    await renderRecords()
+   })().catch(()=>{});
+  }else{
+   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
+   const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:100});
+   if(requestId!==state.searchRequest)return;if(error)throw error;
+   if(entity==='people')state.people=data||[];else state.vehicles=data||[];
+   void writeCachedRecords(cacheKey,data||[],(data||[]).length);
+  }
+  if(entity==='people')state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'vehicles',query)},220);
+  else state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'people',query)},220);
+  return
+ }
+ if(query){state.people=[];state.vehicles=[];return}
+ if(state.page==='people'){state.people=await loadPagedActive('people','full_name');if(requestId!==state.searchRequest)return;state.vehicles=[]}
+ else if(state.page==='vehicles'){state.vehicles=await loadPagedActive('vehicles','plate');if(requestId!==state.searchRequest)return;state.people=[]}
+}
 const warrantSearchResults = new Map();
 const warrantSearchRequests = new Map();
 const warrantSearchTimers = new Map();
