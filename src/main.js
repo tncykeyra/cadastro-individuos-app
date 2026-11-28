@@ -1687,7 +1687,7 @@ async function galleryPhotosForRecords(entity,records){
   for(const record of records){
     const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
     const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-    record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}))
+    record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));record.photosLoaded=true
   }
 }
 function carouselMarkup(photos,{size='detail',label='Foto',portrait=false,zoom=true,autoRotate=false}={}){if(!photos?.length)return '<div class="photo-empty">Nenhuma foto cadastrada.</div>';const cover=photos.findIndex(photo=>photo.is_cover),selected=cover>=0?cover:0,active=photos[selected],id='gallery-'+Math.random().toString(36).slice(2),auto=autoRotate&&photos.length>1,thumbnails=size==='card'?photos.map((photo,index)=>({photo,index})).filter(entry=>entry.index!==selected):photos.map((photo,index)=>({photo,index}));return '<section class="record-gallery '+(size==='card'?'record-gallery-card':'record-gallery-detail')+(portrait?' portrait-gallery':'')+'" data-photo-carousel="'+id+'" data-current-photo="'+selected+'"'+(auto?' data-auto-rotate="true" data-auto-playing="true"':'')+'><div class="carousel-stage"><button type="button" class="carousel-main"'+(zoom?' data-photo-zoom="'+esc(active.url)+'"':'')+' aria-label="'+(zoom?'Ampliar ':'Ver ')+label+' '+(selected+1)+'"><img data-carousel-main data-cache-photo-path="'+esc(active.photo_path||'')+'" src="'+esc(active.url)+'" alt="'+label+' '+(selected+1)+'" '+(size==='card'?'loading="lazy" decoding="async" ':'')+'style="'+esc(photoStyle(active.crop_position,portrait))+'"><span class="carousel-count" data-carousel-count>'+(selected+1)+' / '+photos.length+'</span></button>'+(photos.length>1?'<button type="button" class="carousel-arrow carousel-previous" data-carousel-step="-1" aria-label="Foto anterior">‹</button><button type="button" class="carousel-arrow carousel-next" data-carousel-step="1" aria-label="Próxima foto">›</button>':'')+'</div>'+(photos.length>1?'<div class="carousel-thumbnails" aria-label="Galeria de fotos">'+thumbnails.map(({photo,index})=>'<button type="button" class="carousel-thumb '+(index===selected?'active':'')+'" data-carousel-photo="'+index+'" data-photo-url="'+esc(photo.url)+'" data-photo-path="'+esc(photo.photo_path||'')+'" data-photo-position="'+esc(photo.crop_position||'50% 50%')+'" aria-label="Mostrar '+label+' '+(index+1)+'"><img src="'+esc(photo.url)+'" data-cache-photo-path="'+esc(photo.photo_path||'')+'" alt="Miniatura '+(index+1)+'" loading="lazy"><span>'+(photo.is_cover?'Capa':String(index+1))+'</span></button>').join('')+'</div>':'')+(auto?'<div class="carousel-auto-control"><button type="button" class="carousel-control-icon" data-carousel-step="-1" aria-label="Foto anterior" title="Foto anterior">‹</button><button type="button" class="carousel-control-icon" data-carousel-toggle aria-label="Pausar carrossel" title="Pausar carrossel" aria-pressed="true">Ⅱ</button><button type="button" class="carousel-control-icon" data-carousel-step="1" aria-label="Próxima foto" title="Próxima foto">›</button></div>':'')+'</section>'}
@@ -2101,7 +2101,7 @@ let recordsPhotoRenderToken=0;
 const pendingRecordPhotoLoads={people:new Map(),vehicles:new Map()};
 let recordPhotoLoadTimer=null,recordPhotoLoadRunning=false;
 function enqueueRecordPhotoLoad(entity,record,loadBatch){
- if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photos!==undefined)return;
+ if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photosLoaded===true)return;
  pendingRecordPhotoLoads[entity].set(String(record.id),record);
  if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning)return;
  recordPhotoLoadTimer=setTimeout(async()=>{
@@ -2754,7 +2754,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=134',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=135',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
