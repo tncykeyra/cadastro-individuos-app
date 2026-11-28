@@ -238,7 +238,7 @@ export default function App() {
     try {
       let result;
       if (term.trim()) {
-        result = await supabase.rpc(kind === 'people' ? 'search_people' : 'search_vehicles_list', {
+        result = await supabase.rpc(kind === 'people' ? 'search_people_list' : 'search_vehicles_list', {
           search_term: term.trim(),
           result_limit: 100,
         });
