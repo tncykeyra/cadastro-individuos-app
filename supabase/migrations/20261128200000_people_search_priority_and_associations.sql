@@ -10,7 +10,6 @@ ON public.people USING gin (
     coalesce(occurrence_reference,'') || ' ' ||
     coalesce(address_primary,'') || ' ' ||
     coalesce(address_secondary,'') || ' ' ||
-    coalesce(additional_addresses::text,'') || ' ' ||
     coalesce(rg,'') || ' ' ||
     coalesce(registration,'')
   ) extensions.gin_trgm_ops
