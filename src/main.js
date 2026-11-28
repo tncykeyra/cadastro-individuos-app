@@ -2007,6 +2007,29 @@ async function exportRecords(entity,button){
  finally{exportInProgress=false;document.querySelector('[data-export-progress]')?.remove();if(button?.isConnected){button.disabled=false;button.textContent=oldText||'⇩ Exportar planilha'}}
 }
 let recordsPhotoRenderToken=0;
+const pendingRecordPhotoLoads={people:new Map(),vehicles:new Map()};
+let recordPhotoLoadTimer=null,recordPhotoLoadRunning=false;
+function enqueueRecordPhotoLoad(entity,record,loadBatch){
+ if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photos!==undefined)return;
+ pendingRecordPhotoLoads[entity].set(String(record.id),record);
+ if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning)return;
+ recordPhotoLoadTimer=setTimeout(async()=>{
+  recordPhotoLoadTimer=null;
+  if(recordPhotoLoadRunning)return;
+  recordPhotoLoadRunning=true;
+  try{
+   while(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){
+    const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);
+    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,5);
+    batch.forEach(item=>queue.delete(String(item.id)));
+    await loadBatch(nextEntity,batch);
+   }
+  }finally{
+   recordPhotoLoadRunning=false;
+   if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size))recordPhotoLoadTimer=setTimeout(()=>{recordPhotoLoadTimer=null;},0);
+  }
+ },45);
+}
 async function renderRecordsNative(){
  const photoRenderToken=++recordsPhotoRenderToken;
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
@@ -2071,16 +2094,17 @@ async function renderRecordsNative(){
   onPageChange,onPageSizeChange,onLetterChange,
  };
  renderRoot.render(React.createElement(RecordsList,listProps));
- // Carrega fotos depois de mostrar os cards. A atualização posterior usa a mesma raiz React
- // e preserva o campo de pesquisa, seu foco e o teclado aberto no celular.
+ // Cada card solicita sua foto somente quando se aproxima da área visível.
+ // As solicitações são agrupadas em lotes pequenos para reduzir consultas e tráfego.
  const photoRequest=state.searchRequest,photoPage=state.page;
- if(visible.length||relatedRecords.length)void Promise.all([
-  galleryPhotosForRecords(entity,visible),
-  galleryPhotosForRecords(people?'vehicles':'people',relatedRecords),
- ]).then(()=>{
-  if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
-  renderRoot.render(React.createElement(RecordsList,listProps));
- }).catch(error=>console.warn('Não foi possível carregar as fotos dos cards.',error));
+ const loadPhotoBatch=async(photoEntity,batch)=>{
+  try{
+   await galleryPhotosForRecords(photoEntity,batch);
+   if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
+   renderRoot.render(React.createElement(RecordsList,listProps));
+  }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
+ };
+ listProps.onPhotoVisible=(record,photoEntity)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch);
  // Não transferir o foco para o container: o campo pode estar em edição.
 }
 async function renderRecords(){return renderRecordsNative();const people=state.page==='people',source=(people?state.people:state.vehicles).slice();const cmp=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});source.sort((a,b)=>cmp.compare(people?a.full_name||'':a.plate||'',people?b.full_name||'':b.plate||''));let filtered=source;if(people&&state.letter!=='all'&&!state.serverPaged)filtered=source.filter(p=>foldName(p.full_name).startsWith(state.letter));const total=state.serverPaged?state.listTotal:filtered.length;const pages=Math.max(1,Math.ceil(total/state.listPageSize));state.listPage=Math.min(state.listPage,pages-1);const start=state.listPage*state.listPageSize,visible=state.serverPaged?source:filtered.slice(start,start+state.listPageSize);const relatedRecords=isUsefulSearch(state.query)?(people?state.vehicles.slice(0,8):state.people.slice(0,8)):[];const related=isUsefulSearch(state.query)?people?'<div class="section-heading"><h2>Veículos relacionados ('+state.vehicles.length+')</h2></div><div class="cards vehicle-cards">'+(relatedRecords.length?relatedRecords.map(vehicleRow).join(''):'<div class="empty">Nenhum veículo encontrado para esta pesquisa.</div>')+'</div>':'<div class="section-heading"><h2>Pessoas encontradas ('+state.people.length+')</h2></div><div class="cards individual-cards">'+(relatedRecords.length?relatedRecords.map(personCard).join(''):'<div class="empty">Nenhuma pessoa encontrada.</div>')+'</div>':'';const subtitle=people?'Localize registros por nome, CPF, RG ou endereço. Utilize a pesquisa para refinar os resultados.':'Localize veículos por placa, modelo, pessoa ou endereço. Refine a pesquisa para encontrar o registro desejado.';const records='<div class="cards '+(people?'individual-cards':'vehicle-cards')+'">'+(visible.length?visible.map(people?personCard:vehicleRow).join(''):'<div class="empty">'+(state.query.length>0&&!isUsefulSearch(state.query)?'Digite ao menos 3 caracteres úteis.':people?'Nenhum indivíduo encontrado nesta letra.':'Nenhum veículo encontrado.')+'</div>')+'</div>';const searchElement=$('#search'),restoreSearchFocus=!!searchElement&&document.activeElement===searchElement,searchCursor=restoreSearchFocus?{start:searchElement.selectionStart,end:searchElement.selectionEnd,direction:searchElement.selectionDirection}:null;const pageContent='<div class="page-intro"><div><p>'+subtitle+'</p></div><div class="page-actions"><button class="button secondary export-records-button" type="button" data-export-records="'+(people?'people':'vehicles')+'">'+uiIcon('download')+' Exportar planilha</button><button class="button" data-add="'+(people?'person':'vehicle')+'">'+uiIcon('add')+' Adicionar</button></div></div>'+searchBox(people?'Buscar indivíduo, endereço, CPF ou placa':'Buscar placa, modelo, pessoa, CPF ou endereço')+(people?'<div class="alphabet-toolbar">'+alphabetBar()+pageSizeControl(state.listPageSize)+'</div>':pageSizeControl(state.listPageSize))+(isUsefulSearch(state.query)?'<h2 class="result-heading">'+(people?'Indivíduos':'Veículos')+' encontrados ('+filtered.length+')</h2>':'')+records+paginationMarkup(total,state.listPage,state.listPageSize)+related+'';if(people)await renderPeopleWorkspace(pageContent,'list');else await renderVehicleWorkspace(pageContent,'list');if(searchCursor){const restored=$('#search');if(restored){restored.focus({preventScroll:true});restored.setSelectionRange(searchCursor.start,searchCursor.end,searchCursor.direction)}}wireSearch();wireCarousels();void Promise.all([hydrateCardGalleries(people?'people':'vehicles',visible),hydrateCardGalleries(people?'vehicles':'people',relatedRecords)]);if(people)void hydrateWarrantCardBadges(visible)}
