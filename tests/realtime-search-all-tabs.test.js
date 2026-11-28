@@ -66,7 +66,7 @@ test('fotos de indivíduos e veículos são carregadas progressivamente ao aprox
   assert.match(records, /rootMargin: '900px 0px'/);
   assert.match(records, /onPhotoVisible\(record, entity\)/);
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
-  assert.match(main, /slice\(0,5\)/);
+  assert.match(main, /slice\(0,12\)/);
   assert.match(main, /listProps\.onPhotoVisible=/);
   assert.doesNotMatch(main, /galleryPhotosForRecords\(entity,visible\)/);
 });
