@@ -546,7 +546,7 @@ async function loadPagedActive(entity,orderColumn){
 async function loadRelatedSearch(requestId,entity,query){try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
 async function loadRecords(requestId=state.searchRequest){
  clearTimeout(state.relatedSearchTimer);state.relatedSearchTimer=null;state.serverPaged=false;state.listTotal=0;
- const query=state.query.trim(),userId=state.session?.user?.id;
+ const query=state.query.trim(),userId=state.session?.user?.id,cityId=state.activeCityId;
  if(isUsefulSearch(query)){
   const entity=state.page==='people'?'people':'vehicles';
   const cacheKey=userId+':'+String(state.activeCityId||'')+':search:'+entity+':'+query.toLocaleLowerCase('pt-BR');
@@ -562,7 +562,7 @@ async function loadRecords(requestId=state.searchRequest){
    state.listTotal=(cached.data||[]).length;
    // Exibe o resultado local imediatamente e atualiza em segundo plano.
    void freshPromise.then(async fresh=>{
-    if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity||state.activeCityId!==state.cacheCityId&&false)return;
+    if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity||state.activeCityId!==cityId||state.session?.user?.id!==userId)return;
     void writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
     if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
     await renderRecords();
