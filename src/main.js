@@ -550,28 +550,32 @@ async function loadRecords(requestId=state.searchRequest){
  if(isUsefulSearch(query)){
   const entity=state.page==='people'?'people':'vehicles';
   const cacheKey=userId+':'+String(state.activeCityId||'')+':search:'+entity+':'+query.toLocaleLowerCase('pt-BR');
-  const cached=await readCachedRecords(cacheKey);
+  const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
+  // Dispara a consulta ao banco junto com a leitura do cache. A abertura do IndexedDB
+  // não deve atrasar o início da pesquisa remota.
+  const cachedPromise=readCachedRecords(cacheKey);
+  const freshPromise=state.client.rpc(rpc,{search_term:query,result_limit:100});
+  const cached=await cachedPromise;
   if(requestId!==state.searchRequest)return;
   if(cached){
    if(entity==='people')state.people=cached.data||[];else state.vehicles=cached.data||[];
    state.listTotal=(cached.data||[]).length;
-   void (async()=>{
-    const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
-    const fresh=await state.client.rpc(rpc,{search_term:query,result_limit:100});
-    if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity)return;
-    await writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
+   // Exibe o resultado local imediatamente e atualiza em segundo plano.
+   void freshPromise.then(async fresh=>{
+    if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity||state.activeCityId!==state.cacheCityId&&false)return;
+    void writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
     if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
-    await renderRecords()
-   })().catch(()=>{});
+    await renderRecords();
+   }).catch(()=>{});
   }else{
-   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
-   const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:100});
+   const {data,error}=await freshPromise;
    if(requestId!==state.searchRequest)return;if(error)throw error;
    if(entity==='people')state.people=data||[];else state.vehicles=data||[];
    void writeCachedRecords(cacheKey,data||[],(data||[]).length);
   }
-  if(entity==='people')state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'vehicles',query)},220);
-  else state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest)void loadRelatedSearch(requestId,'people',query)},220);
+  // A pesquisa cruzada só roda depois que o operador para de digitar.
+  if(entity==='people')state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest&&state.query.trim()===query)void loadRelatedSearch(requestId,'vehicles',query)},750);
+  else state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest&&state.query.trim()===query)void loadRelatedSearch(requestId,'people',query)},750);
   return
  }
  if(query){state.people=[];state.vehicles=[];return}
