@@ -16,7 +16,7 @@ test('pesquisa React oferece botão explícito e acionamento por Enter', () => {
 });
 
 test('pesquisa preserva limpeza automática, limite mínimo e orientação ao operador', () => {
-  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 180\)/);
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 100\)/);
   assert.match(component, /Digite ao menos 3 caracteres úteis/);
   assert.match(domain, /export function isUsefulSearch\(value, minimum = 3\)/);
   assert.match(main, /search_people_list/);
@@ -49,6 +49,13 @@ test('alfabeto fica logo abaixo da pesquisa em uma faixa horizontal deslizável'
   assert.match(css, /react-record-letters \.ui-button\{flex:0 0 auto/);
 });
 
-test('pesquisa React aguarda debounce curto para evitar consultas por tecla', () => {
-  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 180\)/);
+test('pesquisa React usa debounce de 100 ms e inicia a consulta remota sem aguardar o cache para evitar consultas por tecla', () => {
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 100\)/);
+});
+
+test('consulta remota começa em paralelo à leitura do cache local', () => {
+  assert.match(main, /const cachedPromise=readCachedRecords\(cacheKey\);\s*const freshPromise=state\.client\.rpc\(rpc/);
+  assert.match(main, /void freshPromise\.then\(async fresh/);
+  assert.match(main, /state\.activeCityId!==cityId/);
+  assert.match(main, /state\.session\?\.user\?\.id!==userId/);
 });
