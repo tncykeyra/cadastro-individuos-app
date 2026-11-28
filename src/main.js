@@ -487,6 +487,47 @@ async function cacheDisplayedPhoto(path,url){
   const pending=(async()=>{try{if(await readCachedPhoto(key)){photoCachedKeys.add(key);return}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return;const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/'))await writeCachedPhoto(key,blob)}catch{}})();
   photoBlobInflight.set(key,pending);try{await pending}finally{photoBlobInflight.delete(key)}
 }
+
+// Cards usam URL de objeto do IndexedDB. Assim, a foto só aparece depois de
+// entrar no cache persistente e não precisa ser baixada novamente na próxima visita.
+async function resolveCachedCardPhoto(path,url){
+  const userId=state.session?.user?.id;
+  if(!userId||!path||!url||externalPhotoUrl(path))return url||'';
+  const key=userId+':'+path;
+  const current=photoUrls.get(key);
+  if(current?.startsWith('blob:'))return current;
+  const cached=await readCachedPhoto(key);
+  if(cached){
+    const objectUrl=URL.createObjectURL(cached);
+    const previous=photoUrls.get(key);
+    if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);
+    photoUrls.set(key,objectUrl);
+    photoCachedKeys.add(key);
+    return objectUrl;
+  }
+  if(photoBlobInflight.has(key)){
+    await photoBlobInflight.get(key);
+    return photoUrls.get(key)||url;
+  }
+  const pending=(async()=>{
+    try{
+      const response=await fetch(url,{mode:'cors',cache:'force-cache'});
+      if(!response.ok)return '';
+      const blob=await response.blob();
+      if(!blob.size||!blob.type.startsWith('image/'))return '';
+      await writeCachedPhoto(key,blob);
+      const optimized=await readCachedPhoto(key);
+      const objectUrl=URL.createObjectURL(optimized||blob);
+      const previous=photoUrls.get(key);
+      if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);
+      photoUrls.set(key,objectUrl);
+      photoCachedKeys.add(key);
+      return objectUrl;
+    }catch{return ''}
+  })();
+  photoBlobInflight.set(key,pending);
+  try{return await pending||url}finally{photoBlobInflight.delete(key)}
+}
 async function retryCardPhotoImage(image){
   const frame=image.closest('.card-photo-cover,.card-photo-thumbnail');if(!frame)return;
   const attempt=Number(image.dataset.photoRetry||0);
@@ -1697,7 +1738,7 @@ function photoScale(value){return parsePhotoCrop(value).scale}
 function photoStyle(value,portrait=false){return'object-position:'+photoPosition(value,portrait)+';transform:scale('+photoScale(value)+')'}
 
 function orderedPhotos(photos){return [...photos].sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover)))}
-async function galleryPhotosForRecords(entity,records){
+async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   if(!records.length)return;
   const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
   const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
@@ -1723,7 +1764,8 @@ async function galleryPhotosForRecords(entity,records){
     if(record.photo_path)sources.push({id:null,photo_path:record.photo_path,is_cover:false,crop_position:record.photo_position||'50% 50%'});
     const photos=normalizeRecordPhotos(sources,record.photo_path);
     record.photo_count=photos.length;
-    record.photos=photos.slice(0,6);
+    // Nos cards, buscar somente a foto de capa. A galeria completa fica para a ficha.
+    record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
     pending.push(...record.photos.map(photo=>photo.photo_path))
   }
   const urls=await galleryPhotoUrls(pending);
@@ -2155,7 +2197,7 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch){
   try{
    while(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){
     const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);
-    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,12);
+    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,5);
     batch.forEach(item=>queue.delete(String(item.id)));
     await loadBatch(nextEntity,batch);
    }
@@ -2235,7 +2277,13 @@ async function renderRecordsNative(){
  const photoRequest=state.searchRequest,photoPage=state.page;
  const loadPhotoBatch=async(photoEntity,batch)=>{
   try{
-   await galleryPhotosForRecords(photoEntity,batch);
+   await galleryPhotosForRecords(photoEntity,batch,{coverOnly:true});
+   // Baixa e persiste no dispositivo no máximo cinco capas por lote.
+   await Promise.all(batch.map(async record=>{
+    const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
+    if(!cover?.url)return;
+    cover.url=await resolveCachedCardPhoto(cover.photo_path,cover.url);
+   }));
    if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
    renderRoot.render(React.createElement(RecordsList,listProps));
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
