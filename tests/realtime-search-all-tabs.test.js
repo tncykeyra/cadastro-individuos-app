@@ -63,10 +63,10 @@ test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem p
 
 test('fotos de indivíduos e veículos são carregadas progressivamente ao aproximar os cards da tela', () => {
   assert.match(records, /new IntersectionObserver/);
-  assert.match(records, /rootMargin: '900px 0px'/);
+  assert.match(records, /rootMargin: '450px 0px'/);
   assert.match(records, /onPhotoVisible\(record, entity\)/);
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
-  assert.match(main, /slice\(0,12\)/);
+  assert.match(main, /slice\(0,5\)/);
   assert.match(main, /listProps\.onPhotoVisible=/);
   assert.doesNotMatch(main, /galleryPhotosForRecords\(entity,visible\)/);
 });
@@ -100,4 +100,14 @@ test('cache de listagens é isolado por usuário/cidade e mantém até 80 págin
   assert.match(main, /while\(records\.length>80\)/);
   assert.match(main, /state\.activeCityId!==cityId/);
   assert.match(main, /state\.letter!==letter/);
+});
+
+test('cards carregam somente a capa em lotes de cinco e persistem a imagem no IndexedDB antes de exibi-la', () => {
+  assert.match(main, /slice\\(0,5\\)/);
+  assert.match(main, /galleryPhotosForRecords\\(photoEntity,batch,\\{coverOnly:true\\}\\)/);
+  assert.match(main, /async function resolveCachedCardPhoto\\(path,url\\)/);
+  assert.match(main, /indexedDB\\.open\\('cadastro-photo-cache-v1',2\\)/);
+  assert.match(main, /writeCachedPhoto\\(key,blob\\)/);
+  assert.match(main, /URL\\.createObjectURL\\(optimized\\|\\|blob\\)/);
+  assert.match(records, /rootMargin: '450px 0px'/);
 });
