@@ -16,7 +16,7 @@ test('pesquisa React oferece botão explícito e acionamento por Enter', () => {
 });
 
 test('pesquisa preserva limpeza automática, limite mínimo e orientação ao operador', () => {
-  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 0\)/);
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 180\)/);
   assert.match(component, /Digite ao menos 3 caracteres úteis/);
   assert.match(domain, /export function isUsefulSearch\(value, minimum = 3\)/);
   assert.match(main, /search_people_list/);
@@ -47,4 +47,8 @@ test('alfabeto fica logo abaixo da pesquisa em uma faixa horizontal deslizável'
   assert.match(css, /react-record-letters\{[^}]*overflow-x:auto[^}]*flex-wrap:nowrap/);
   assert.match(css, /-webkit-overflow-scrolling:touch/);
   assert.match(css, /react-record-letters \.ui-button\{flex:0 0 auto/);
+});
+
+test('pesquisa React aguarda debounce curto para evitar consultas por tecla', () => {
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 180\)/);
 });
