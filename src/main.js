@@ -2006,7 +2006,9 @@ async function exportRecords(entity,button){
  }catch(error){toast('Não foi possível concluir a exportação completa: '+msg(error))}
  finally{exportInProgress=false;document.querySelector('[data-export-progress]')?.remove();if(button?.isConnected){button.disabled=false;button.textContent=oldText||'⇩ Exportar planilha'}}
 }
+let recordsPhotoRenderToken=0;
 async function renderRecordsNative(){
+ const photoRenderToken=++recordsPhotoRenderToken;
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
  const source=(people?state.people:state.vehicles).slice();
  const cmp=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
@@ -2076,7 +2078,7 @@ async function renderRecordsNative(){
   galleryPhotosForRecords(entity,visible),
   galleryPhotosForRecords(people?'vehicles':'people',relatedRecords),
  ]).then(()=>{
-  if(photoRequest!==state.searchRequest||state.page!==photoPage)return;
+  if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
   renderRoot.render(React.createElement(RecordsList,listProps));
  }).catch(error=>console.warn('Não foi possível carregar as fotos dos cards.',error));
  // Não transferir o foco para o container: o campo pode estar em edição.
