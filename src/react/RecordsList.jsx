@@ -20,7 +20,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       onPhotoVisible(record, entity);
-    }, { rootMargin: '900px 0px', threshold: 0.01 });
+    }, { rootMargin: '450px 0px', threshold: 0.01 });
     observer.observe(node);
     return () => observer.disconnect();
   }, [entity, record.id, record.photos, onPhotoVisible]);
