@@ -1661,19 +1661,23 @@ function orderedPhotos(photos){return [...photos].sort((a,b)=>Number(Boolean(b.i
 async function galleryPhotosForRecords(entity,records){
   if(!records.length)return;
   const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
-  const {data,error}=await state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',ids).order('created_at',{ascending:true});
+  const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
+  // Consulta a galeria nova e a tabela legada em paralelo para evitar uma
+  // espera sequencial em cada lote, inclusive nos cadastros migrados.
+  const unifiedPromise=state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',ids).order('created_at',{ascending:true});
+  const legacyFirstPromise=state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,ids).order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+  const [{data,error},legacyFirst]=await Promise.all([unifiedPromise,legacyFirstPromise]);
   if(error)console.warn('A galeria unificada não está disponível na listagem.',error);
   else for(const photo of data||[])byId.get(photo.entity_id)?.push(photo);
-  const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
-  let legacy=[];
-  for(const [columns,sort] of [['photo_path,created_at,sort_order',['sort_order','created_at']],['photo_path,created_at',['created_at']],['photo_path',[]]]){
-    let query=state.client.from(legacyTable).select(columns).in(foreignKey,ids);
-    for(const column of sort)query=query.order(column,{ascending:true});
-    const result=await query;
-    if(!result.error){legacy=result.data||[];break}
+  let legacy=legacyFirst.error?null:(legacyFirst.data||[]);
+  if(legacy===null){
+    for(const columns of ['photo_path,created_at,'+foreignKey,'photo_path,'+foreignKey]){
+      const result=await state.client.from(legacyTable).select(columns).in(foreignKey,ids);
+      if(!result.error){legacy=result.data||[];break}
+    }
   }
   const legacyById=new Map(ids.map(id=>[id,[]]));
-  for(const photo of legacy){const group=legacyById.get(photo[foreignKey]);if(group)group.push(photo)}
+  for(const photo of legacy||[]){const group=legacyById.get(photo[foreignKey]);if(group)group.push(photo)}
   const pending=[];
   for(const record of records){
     const sources=[...(byId.get(record.id)||[]),...(legacyById.get(record.id)||[])];
@@ -1687,7 +1691,8 @@ async function galleryPhotosForRecords(entity,records){
   for(const record of records){
     const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
     const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-    record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));record.photosLoaded=true
+    record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+    record.photosLoaded=true;
   }
 }
 function carouselMarkup(photos,{size='detail',label='Foto',portrait=false,zoom=true,autoRotate=false}={}){if(!photos?.length)return '<div class="photo-empty">Nenhuma foto cadastrada.</div>';const cover=photos.findIndex(photo=>photo.is_cover),selected=cover>=0?cover:0,active=photos[selected],id='gallery-'+Math.random().toString(36).slice(2),auto=autoRotate&&photos.length>1,thumbnails=size==='card'?photos.map((photo,index)=>({photo,index})).filter(entry=>entry.index!==selected):photos.map((photo,index)=>({photo,index}));return '<section class="record-gallery '+(size==='card'?'record-gallery-card':'record-gallery-detail')+(portrait?' portrait-gallery':'')+'" data-photo-carousel="'+id+'" data-current-photo="'+selected+'"'+(auto?' data-auto-rotate="true" data-auto-playing="true"':'')+'><div class="carousel-stage"><button type="button" class="carousel-main"'+(zoom?' data-photo-zoom="'+esc(active.url)+'"':'')+' aria-label="'+(zoom?'Ampliar ':'Ver ')+label+' '+(selected+1)+'"><img data-carousel-main data-cache-photo-path="'+esc(active.photo_path||'')+'" src="'+esc(active.url)+'" alt="'+label+' '+(selected+1)+'" '+(size==='card'?'loading="lazy" decoding="async" ':'')+'style="'+esc(photoStyle(active.crop_position,portrait))+'"><span class="carousel-count" data-carousel-count>'+(selected+1)+' / '+photos.length+'</span></button>'+(photos.length>1?'<button type="button" class="carousel-arrow carousel-previous" data-carousel-step="-1" aria-label="Foto anterior">‹</button><button type="button" class="carousel-arrow carousel-next" data-carousel-step="1" aria-label="Próxima foto">›</button>':'')+'</div>'+(photos.length>1?'<div class="carousel-thumbnails" aria-label="Galeria de fotos">'+thumbnails.map(({photo,index})=>'<button type="button" class="carousel-thumb '+(index===selected?'active':'')+'" data-carousel-photo="'+index+'" data-photo-url="'+esc(photo.url)+'" data-photo-path="'+esc(photo.photo_path||'')+'" data-photo-position="'+esc(photo.crop_position||'50% 50%')+'" aria-label="Mostrar '+label+' '+(index+1)+'"><img src="'+esc(photo.url)+'" data-cache-photo-path="'+esc(photo.photo_path||'')+'" alt="Miniatura '+(index+1)+'" loading="lazy"><span>'+(photo.is_cover?'Capa':String(index+1))+'</span></button>').join('')+'</div>':'')+(auto?'<div class="carousel-auto-control"><button type="button" class="carousel-control-icon" data-carousel-step="-1" aria-label="Foto anterior" title="Foto anterior">‹</button><button type="button" class="carousel-control-icon" data-carousel-toggle aria-label="Pausar carrossel" title="Pausar carrossel" aria-pressed="true">Ⅱ</button><button type="button" class="carousel-control-icon" data-carousel-step="1" aria-label="Próxima foto" title="Próxima foto">›</button></div>':'')+'</section>'}
@@ -2111,7 +2116,7 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch){
   try{
    while(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){
     const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);
-    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,5);
+    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,12);
     batch.forEach(item=>queue.delete(String(item.id)));
     await loadBatch(nextEntity,batch);
    }
@@ -2119,7 +2124,7 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch){
    recordPhotoLoadRunning=false;
    if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);const nextRecord=pendingRecordPhotoLoads[nextEntity].values().next().value;enqueueRecordPhotoLoad(nextEntity,nextRecord,loadBatch)}
   }
- },45);
+ },20);
 }
 async function renderRecordsNative(){
  const photoRenderToken=++recordsPhotoRenderToken;
@@ -2756,7 +2761,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=136',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=137',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
