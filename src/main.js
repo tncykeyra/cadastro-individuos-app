@@ -59,7 +59,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();let photoDbPromise=null;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map();let photoDbPromise=null;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
@@ -413,7 +413,7 @@ async function pruneLocalCache(db){
   const removePhotos=[];
   while(photos.length>140||photoBytes>32*1024*1024){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
   records.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
-  const removeRecords=[];while(records.length>16){const item=records.shift();if(item)removeRecords.push(item.key)}
+  const removeRecords=[];while(records.length>80){const item=records.shift();if(item)removeRecords.push(item.key)}
   if(removePhotos.length||removeRecords.length){const tx=db.transaction(['photos','records'],'readwrite');removePhotos.forEach(key=>tx.objectStore('photos').delete(key));removeRecords.forEach(key=>tx.objectStore('records').delete(key))}
  }catch{}
 }
@@ -424,16 +424,22 @@ async function writeCachedPhoto(key,blob){
  void pruneLocalCache(db)
 }
 async function readCachedRecords(key){
+ const memory=recordMemoryCache.get(key);
+ if(memory&&memory.expires_at>Date.now()){recordMemoryCache.delete(key);recordMemoryCache.set(key,memory);return memory}
+ if(memory)recordMemoryCache.delete(key);
  const db=await openPhotoDb();if(!db)return null;
- return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;resolve(item&&item.expires_at>Date.now()?item:null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
+ return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;if(item&&item.expires_at>Date.now()){recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);resolve(item)}else resolve(null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
 }
 async function writeCachedRecords(key,data,count){
- const db=await openPhotoDb();if(!db||!Array.isArray(data))return;
- await new Promise(resolve=>{try{const q=db.transaction('records','readwrite').objectStore('records').put({key,data,count,updated_at:Date.now(),expires_at:Date.now()+60000});q.onsuccess=q.onerror=()=>resolve()}catch{resolve()}});
+ if(!Array.isArray(data))return;
+ const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+300000};
+ recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);
+ const db=await openPhotoDb();if(!db)return;
+ await new Promise(resolve=>{try{const q=db.transaction('records','readwrite').objectStore('records').put(item);q.onsuccess=q.onerror=()=>resolve()}catch{resolve()}});
  void pruneLocalCache(db)
 }
 async function clearPhotoCache(userId){
- const prefix=String(userId)+':';
+ const prefix=String(userId)+':';for(const key of recordMemoryCache.keys())if(String(key).startsWith(prefix))recordMemoryCache.delete(key);
  for(const [key,url] of photoUrls){if(key.startsWith(prefix)){if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.delete(key);photoUrlExpiresAt.delete(key)}}
  for(const key of photoCachedKeys)if(key.startsWith(prefix))photoCachedKeys.delete(key);
  const db=await openPhotoDb();if(!db)return;
@@ -507,7 +513,36 @@ document.addEventListener('load',event=>{const image=event.target;if(!(image ins
 document.addEventListener('error',event=>{const image=event.target;if(!(image instanceof HTMLImageElement))return;const frame=image.closest('.card-photo-cover,.card-photo-thumbnail');if(frame){frame.classList.add('is-photo-loading');void retryCardPhotoImage(image)}},true)
 
 async function signedPhoto(path){if(!path)return '';const external=externalPhotoUrl(path);if(external)return external;const urls=await galleryPhotoUrls([path]);const url=urls.get(String(path))||'';if(!url||url.startsWith('blob:'))return url;try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(response.ok){const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/')){await writeCachedPhoto(state.session.user.id+':'+path,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(state.session.user.id+':'+path,objectUrl);return objectUrl}}}catch{}return url}
-async function loadPagedActive(entity,orderColumn){const page=Math.max(0,Number(state.listPage)||0),userId=state.session?.user?.id,cacheKey=userId+':'+String(state.activeCityId||'')+':'+entity+':'+page+':'+state.listPageSize+':'+(entity==='people'?state.letter:'all');const cached=await readCachedRecords(cacheKey);const fetchPage=()=>{const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';let query=state.client.from(entity).select(columns,{count:'exact'}).is('archived_at',null);if(entity==='people'&&state.letter!=='all'){const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};const prefixes=accents[state.letter]||[state.letter];query=query.or(prefixes.map(letter=>'full_name.ilike.'+letter+'%').join(','))}return query.order(orderColumn).order('id')};const loadPage=pageNumber=>fetchPage().range(pageNumber*state.listPageSize,(pageNumber+1)*state.listPageSize-1);if(cached){state.listTotal=cached.count||0;state.serverPaged=true;void loadPage(page).then(async fresh=>{if(fresh.error||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.session?.user?.id!==userId)return;await writeCachedRecords(cacheKey,fresh.data||[],fresh.count||0);if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];state.listTotal=fresh.count||0;await renderRecords()}).catch(()=>{});return cached.data||[]}let result=await loadPage(page);if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await loadPage(0)}if(result.error)throw result.error;const count=result.count||0,pages=Math.max(1,Math.ceil(count/state.listPageSize));if(state.listPage>=pages){state.listPage=pages-1;result=await loadPage(state.listPage);if(result.error)throw result.error}state.listTotal=result.count||0;state.serverPaged=true;void writeCachedRecords(cacheKey,result.data||[],count);return result.data||[]}
+async function loadPagedActive(entity,orderColumn){
+ const page=Math.max(0,Number(state.listPage)||0),pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
+ const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
+ const fetchPage=pageNumber=>{
+  const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
+  let query=state.client.from(entity).select(columns,{count:'exact'}).is('archived_at',null).eq('city_id',cityId);
+  if(entity==='people'&&letter!=='all'){
+   const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
+   const prefixes=accents[letter]||[letter];query=query.or(prefixes.map(value=>'full_name.ilike.'+value+'%').join(','));
+  }
+  return query.order(orderColumn).order('id').range(pageNumber*pageSize,(pageNumber+1)*pageSize-1);
+ };
+ const cached=await readCachedRecords(cacheKey);
+ if(cached){
+  state.listTotal=cached.count||0;state.serverPaged=true;
+  void fetchPage(page).then(async fresh=>{
+   if(fresh.error||requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId)return;
+   await writeCachedRecords(cacheKey,fresh.data||[],fresh.count||0);
+   if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
+   state.listTotal=fresh.count||0;await renderRecords();
+  }).catch(()=>{});
+  return cached.data||[];
+ }
+ let result=await fetchPage(page);
+ if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await fetchPage(0)}
+ if(result.error)throw result.error;
+ const count=result.count||0,pages=Math.max(1,Math.ceil(count/pageSize));
+ if(state.listPage>=pages){state.listPage=pages-1;result=await fetchPage(state.listPage);if(result.error)throw result.error}
+ state.listTotal=result.count||0;state.serverPaged=true;void writeCachedRecords(cacheKey,result.data||[],count);return result.data||[];
+}
 async function loadRelatedSearch(requestId,entity,query){try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
 async function loadRecords(requestId=state.searchRequest){
  clearTimeout(state.relatedSearchTimer);state.relatedSearchTimer=null;state.serverPaged=false;state.listTotal=0;
@@ -2761,7 +2796,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=138',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=139',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
