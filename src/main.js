@@ -2026,7 +2026,7 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch){
    }
   }finally{
    recordPhotoLoadRunning=false;
-   if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size))recordPhotoLoadTimer=setTimeout(()=>{recordPhotoLoadTimer=null;},0);
+   if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);const nextRecord=pendingRecordPhotoLoads[nextEntity].values().next().value;enqueueRecordPhotoLoad(nextEntity,nextRecord,loadBatch)}
   }
  },45);
 }
