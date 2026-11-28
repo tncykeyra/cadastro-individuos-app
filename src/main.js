@@ -406,16 +406,15 @@ async function makePhotoThumbnail(blob){
 }
 async function pruneLocalCache(db){
  try{
-  const tx=db.transaction(['photos','records'],'readwrite'),photoStore=tx.objectStore('photos'),recordStore=tx.objectStore('records');
-  const [photos,records]=await Promise.all([
-   new Promise(resolve=>{const q=photoStore.getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])}),
-   new Promise(resolve=>{const q=recordStore.getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])})
-  ]);
+  const readAll=name=>new Promise(resolve=>{const q=db.transaction(name).objectStore(name).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])});
+  const [photos,records]=await Promise.all([readAll('photos'),readAll('records')]);
   let photoBytes=photos.reduce((sum,item)=>sum+(item.blob?.size||0),0);
   photos.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
-  while(photos.length>140||photoBytes>32*1024*1024){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;photoStore.delete(item.key);photoCachedKeys.delete(item.key)}
+  const removePhotos=[];
+  while(photos.length>140||photoBytes>32*1024*1024){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
   records.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
-  while(records.length>16){const item=records.shift();if(item)recordStore.delete(item.key)}
+  const removeRecords=[];while(records.length>16){const item=records.shift();if(item)removeRecords.push(item.key)}
+  if(removePhotos.length||removeRecords.length){const tx=db.transaction(['photos','records'],'readwrite');removePhotos.forEach(key=>tx.objectStore('photos').delete(key));removeRecords.forEach(key=>tx.objectStore('records').delete(key))}
  }catch{}
 }
 async function writeCachedPhoto(key,blob){
@@ -2755,7 +2754,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=133',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=134',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
