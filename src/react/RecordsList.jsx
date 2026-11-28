@@ -33,7 +33,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <img src={cover.url} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} loading="lazy" />
+          ? <img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} loading="lazy" decoding="async" />
           : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
       </span>
       <span className="react-record-card-copy">
