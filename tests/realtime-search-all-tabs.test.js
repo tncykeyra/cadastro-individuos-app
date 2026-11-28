@@ -59,3 +59,14 @@ test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem p
   assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
   assert.match(main, /photoRequest!==state\.searchRequest\|\|state\.page!==photoPage/);
 });
+
+
+test('fotos de indivíduos e veículos são carregadas progressivamente ao aproximar os cards da tela', () => {
+  assert.match(records, /new IntersectionObserver/);
+  assert.match(records, /rootMargin: '280px 0px'/);
+  assert.match(records, /onPhotoVisible\(record, entity\)/);
+  assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
+  assert.match(main, /slice\(0,5\)/);
+  assert.match(main, /listProps\.onPhotoVisible=/);
+  assert.doesNotMatch(main, /galleryPhotosForRecords\(entity,visible\)/);
+});
