@@ -22,6 +22,13 @@ ON public.people USING gin (
   public.search_normalize(coalesce(full_name,'')) extensions.gin_trgm_ops
 ) WHERE archived_at IS NULL;
 
+-- A busca de veículos também consulta pessoas associadas; estes índices evitam varredura
+-- repetida da tabela de vínculos nos dois sentidos.
+CREATE INDEX IF NOT EXISTS person_vehicle_links_active_vehicle_person_idx
+ON public.person_vehicle_links (vehicle_id, person_id) WHERE active = true;
+CREATE INDEX IF NOT EXISTS person_vehicle_links_active_person_vehicle_idx
+ON public.person_vehicle_links (person_id, vehicle_id) WHERE active = true;
+
 CREATE OR REPLACE FUNCTION public.search_people_list(search_term text, result_limit integer DEFAULT 100)
 RETURNS TABLE(id uuid, full_name text, cpf_digits text, rg text, photo_path text)
 LANGUAGE sql STABLE SET search_path TO ''
