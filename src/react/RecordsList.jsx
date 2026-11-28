@@ -170,7 +170,7 @@ export default function RecordsList({
 
       {relatedRecords.length > 0 && <section className="react-related-records">
         <h2>{people ? 'Veículos relacionados à pesquisa' : 'Indivíduos relacionados à pesquisa'}</h2>
-        <div className="react-record-grid">{relatedRecords.map(record => <RecordCard key={record.id} entity={people ? 'vehicles' : 'people'} record={record} onOpen={onOpen} />)}</div>
+        <div className="react-record-grid">{relatedRecords.map(record => <RecordCard key={record.id} entity={people ? 'vehicles' : 'people'} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
       </section>}
     </section>
   );
