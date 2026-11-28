@@ -138,3 +138,11 @@
 .react-record-clear-button{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted,#687176);font:400 25px/1 Arial,sans-serif;cursor:pointer;touch-action:manipulation}
 .react-record-clear-button:hover{background:var(--soft,#eef0f1);color:var(--ink,#20272b)}
 .react-record-clear-button:focus-visible{outline:2px solid var(--brand,#50595e);outline-offset:2px}
+
+/* Indicador visual enquanto a miniatura do cadastro é obtida e decodificada. */
+.react-record-card-media{position:relative}
+.react-record-card-media .react-record-photo-loader{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--soft,#eef0f1) 78%,transparent);pointer-events:none}
+.react-record-photo-loader i{display:block;width:25px;height:25px;border:3px solid color-mix(in srgb,var(--brand,#50595e) 22%,transparent);border-top-color:var(--brand,#50595e);border-radius:50%;animation:react-record-photo-spin .72s linear infinite}
+.react-record-photo-fallback{position:absolute;inset:0;display:grid;place-items:center;background:var(--soft,#eef0f1);font-size:30px}
+@keyframes react-record-photo-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.react-record-photo-loader i{animation-duration:2s}}
