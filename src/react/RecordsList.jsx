@@ -11,10 +11,20 @@ const formatCpf = value => {
 function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState('');
   useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => { window.removeEventListener('online', updateConnection); window.removeEventListener('offline', updateConnection); };
+  }, []);
+  useEffect(() => {
     const node = cardRef.current;
-    if (!node || record.photosLoaded === true || typeof onPhotoVisible !== 'function') return undefined;
+    // URLs assinadas podem expirar quando a conexão cai. Nesse caso, força
+    // a hidratação pelo cache persistente do IndexedDB, mesmo se a galeria
+    // já tiver sido carregada enquanto o aparelho estava online.
+    if (!node || (isOnline && record.photosLoaded === true) || typeof onPhotoVisible !== 'function') return undefined;
     if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const type = String(connection?.effectiveType || '');
@@ -29,7 +39,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     }, { rootMargin, threshold: 0.01 });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [entity, record.id, record.photos, onPhotoVisible]);
+  }, [entity, record.id, record.photos, record.photosLoaded, onPhotoVisible, isOnline]);
   const isPerson = entity === 'people';
   const title = isPerson ? record.full_name || 'Nome não informado' : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
