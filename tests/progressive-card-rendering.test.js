@@ -22,10 +22,10 @@ test('pré-carregamento progressivo usa margens curtas conforme a rede', () => {
   assert.doesNotMatch(list, /760px 0px|320px 0px/);
 });
 
-test('fila de fotos limita concorrência a três itens em rede normal', () => {
+test('fila de fotos aumenta a concorrência de carregamento em redes normais', () => {
   assert.match(main, /function getPhotoBatchSize\(\)/);
-  assert.match(main, /if\(type==='3g'\)return 2/);
-  assert.match(main, /return 3/);
+  assert.match(main, /if\(type==='3g'\)return 3/);
+  assert.match(main, /return 6/);
   assert.match(main, /\.slice\(0,getPhotoBatchSize\(\)\)/);
   assert.match(main, /await first\.loadBatch\(first\.entity,batch\.map\(item=>item\.record\)\)/);
 });
@@ -54,4 +54,11 @@ test('cards carregam o enquadramento salvo da capa mesmo quando photo_path princ
   assert.match(list, /photo\?\.crop_position \|\| record\.photo_position/);
   assert.doesNotMatch(styles, /object-position:center 50%!important/);
   assert.doesNotMatch(styles, /object-position:center 20%!important/);
+});
+
+test('cards exibem a URL assinada sem aguardar a miniatura e não aguardam prévia maior', () => {
+  assert.match(main, /if\(cover\.url&&isWifiForPhotoPrefetch\(\)\)void cacheCityCardThumbnail/);
+  assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
+  assert.doesNotMatch(main, /const preview=await resolveCachedCardPreview\(cover\.photo_path,cover\.url\)/);
+  assert.match(list, /loading="eager" fetchPriority="high"/);
 });
