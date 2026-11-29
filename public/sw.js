@@ -2,6 +2,7 @@ const scope = new URL('.', self.registration.scope);
 const base = scope.pathname;
 const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
 // Pré-cache de todas as capas dos cards para consulta offline.
+// O download automático de miniaturas exige conexão Wi-Fi.
 // A hidratação das capas também consulta o IndexedDB ao perder a conexão.
 const CACHE = 'cadastro-app-shell-v193';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
