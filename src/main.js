@@ -600,7 +600,8 @@ function cardPhotoCacheKey(path,kind='thumb'){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  return userId&&cityId&&path?userId+':'+cityId+':card-'+kind+':'+String(path):''
 }
-async function resolveCachedCardPhoto(path,url=''){
+async function resolveCachedCardPhoto(path,url){
+ url=url||'';
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
  if(!userId||!path||!key)return url||'';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
