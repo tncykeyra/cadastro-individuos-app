@@ -36,7 +36,7 @@ test('indicadores de conexão e fotos offline usam uma faixa própria e legível
 });
 test('pré-carregamento não declara pronto quando uma capa não tem URL disponível', () => {
   assert.match(main, /record\.prefetchCover/);
-  assert.match(main, /else\{progress\.failed\+\+;complete=false\}/);
+  assert.match(main, /else if\(Number\(record\.photo_count\|\|0\)>0\)/);
   assert.match(main, /progress\.cached\+progress\.failed<progress\.total/);
 });
 test('download de miniaturas retoma quando o aplicativo volta ao primeiro plano', () => {
