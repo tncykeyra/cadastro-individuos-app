@@ -117,6 +117,24 @@ export async function getCachedRecords({ userId, cityId, table, scope = 'all', w
   } catch { return null; }
 }
 
+export async function getCachedRecordPages({ userId, cityId, table }) {
+  if (!userId || !cityId || !['people', 'vehicles'].includes(table)) return [];
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    const items = await requestValue(db.transaction('records', 'readonly').objectStore('records').getAll());
+    const selected = items.filter(item => item.user_id === userId && item.city_id === cityId && item.table === table && String(item.key).includes(':'+table+':page:'));
+    const key = await deviceKey(db), byId = new Map();
+    for (const item of selected) {
+      try {
+        const rows = await unseal(item.encrypted, key);
+        for (const row of rows || []) if (row?.id) byId.set(String(row.id), row);
+      } catch { /* Ignora somente o fragmento de cache danificado. */ }
+    }
+    return [...byId.values()];
+  } catch { return []; }
+}
+
 export async function enqueueMutation(mutation) {
   validateMutation(mutation);
   const db = await openDb();
