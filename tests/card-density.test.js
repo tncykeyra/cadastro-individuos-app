@@ -43,7 +43,7 @@ test('modo miniatura fica limitado aos cartões das duas abas', () => {
 });
 
 test('versão, cache e atualização do service worker acompanham a correção', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.36');
+  assert.equal(JSON.parse(pkg).version, '2.52.37');
   assert.match(worker, /cadastro-app-shell-v174/);
   assert.match(main, /sw\.js\?v=139/);
   assert.match(index, /card-density\.css\?v=5/);
