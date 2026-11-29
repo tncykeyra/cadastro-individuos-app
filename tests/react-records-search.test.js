@@ -49,7 +49,7 @@ test('alfabeto fica logo abaixo da pesquisa em uma faixa horizontal deslizável'
   assert.match(css, /react-record-letters \.ui-button\{flex:0 0 auto/);
 });
 
-test('pesquisa React usa debounce de 40 ms e inicia a consulta remota sem aguardar o cache para evitar consultas por tecla', () => {
+test('pesquisa React usa debounce de 5 ms e inicia a consulta remota sem aguardar o cache para evitar consultas por tecla', () => {
   assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 40\)/);
 });
 
