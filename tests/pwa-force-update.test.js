@@ -9,7 +9,7 @@ const [worker, main, pkg] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v196/);
+  assert.match(worker, /cadastro-app-shell-v197/);
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
@@ -25,7 +25,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.62');
+  assert.equal(JSON.parse(pkg).version, '2.52.63');
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {
@@ -93,7 +93,6 @@ test('download automático de miniaturas ocorre somente em Wi-Fi', async () => {
  assert.match(main, /function isWifiForPhotoPrefetch\(\)/);
  assert.doesNotMatch(main, /async function isWifiForPhotoPrefetch/);
  assert.match(main, /connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'/);
- assert.match(main, /if\(!isWifiForPhotoPrefetch\(\)\)return false/);
  assert.match(main, /if\(!isWifiForPhotoPrefetch\(\)\)return false/);
  assert.ok(worker.includes('build-manifest.json'));
  assert.match(main, /addEventListener\?\.\('change'/);
