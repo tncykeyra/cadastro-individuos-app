@@ -146,3 +146,10 @@
 .react-record-photo-fallback{position:absolute;inset:0;display:grid;place-items:center;background:var(--soft,#eef0f1);font-size:30px}
 @keyframes react-record-photo-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.react-record-photo-loader i{animation-duration:2s}}
+
+/* Indicador animado da pesquisa: permanece visível enquanto a consulta está pendente. */
+.react-record-search-hint{display:flex;align-items:center;gap:7px;min-height:18px}
+.react-record-search-loader{display:inline-grid;place-items:center;width:14px;height:14px;flex:0 0 14px}
+.react-record-search-loader i{display:block;width:13px;height:13px;border:2px solid color-mix(in srgb,var(--brand,#50595e) 22%,transparent);border-top-color:var(--brand,#50595e);border-right-color:var(--brand,#50595e);border-radius:50%;animation:react-record-search-spin .65s linear infinite}
+@keyframes react-record-search-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.react-record-search-loader i{animation:none;border-right-color:transparent}}
