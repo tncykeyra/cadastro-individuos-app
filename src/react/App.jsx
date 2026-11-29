@@ -8,7 +8,18 @@ const date = (value) => value ? new Date(value + 'T00:00:00').toLocaleDateString
 const cleanError = (error) => error?.message || 'Não foi possível concluir a operação. Tente novamente.';
 
 function Brand() {
-  return <div className="react-brand"><div className="react-brand-mark">CI</div><div><strong>Cadastro de Indivíduos</strong><small>Consulta e gestão operacional</small></div></div>;
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
+  }, []);
+  const connectionLabel = isOnline ? 'Online' : 'Offline';
+  return <div className="react-brand"><div className="react-brand-mark" title={`Conexão: ${connectionLabel}`} aria-label={`Status de conexão: ${connectionLabel}`}>CI<span className={`react-connection-dot ${isOnline ? 'is-online' : 'is-offline'}`} aria-hidden="true" /></div><div><strong>Cadastro de Indivíduos</strong><small>Consulta e gestão operacional</small></div></div>;
 }
 
 function Login({ onLogin, busy, error }) {
