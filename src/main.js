@@ -89,33 +89,47 @@ async function syncOfflineWork(){
  if(records.synced||photos.synced)toast((records.synced+photos.synced)+' operação(ões) offline sincronizada(s).');
  return{records,photos};
 }
+function getConnectionStatusRow(){
+ let row=document.querySelector('#connectionStatusRow');
+ if(!row){
+  const topbar=document.querySelector('.topbar');
+  if(!topbar)return null;
+  row=document.createElement('div');
+  row.id='connectionStatusRow';
+  row.className='connection-status-row';
+  row.setAttribute('role','group');
+  row.setAttribute('aria-label','Estado da conexão e das fotos offline');
+  topbar.insertAdjacentElement('afterend',row);
+ }
+ return row;
+}
 function updatePhotoOfflineReadiness(){
  let node=document.querySelector('#offlinePhotoReadiness');
- if(!node){node=document.createElement('span');node.id='offlinePhotoReadiness';node.className='offline-photo-readiness';node.hidden=true;node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(node)}
+ if(!node){node=document.createElement('span');node.id='offlinePhotoReadiness';node.className='offline-photo-readiness';node.hidden=true;node.setAttribute('role','status');node.setAttribute('aria-live','polite');getConnectionStatusRow()?.append(node)}
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  if(!userId||!cityId){node.hidden=true;return}
  node.hidden=false;
  const progress=cityPhotoPrefetchProgress.get(userId+':'+cityId);
  const count=progress?.cached||0,total=progress?.total||0;
  if(progress?.status==='ready'){
-  node.textContent='Fotos offline prontas';
+  node.textContent='Miniaturas offline: prontas';
   node.dataset.state='ready';
-  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:#39724f;';
+  node.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;max-width:none;margin:0;color:#b7f0cb;';
   node.title='Todas as fotos de capa dos cards de indivíduos e veículos desta cidade foram armazenadas em baixa qualidade neste aparelho.';
  }else if(progress?.status==='loading'){
-  node.textContent='Preparando fotos offline · '+count+'/'+(total||'…');
+  node.textContent='Baixando miniaturas · '+count+'/'+(total||'…');
   node.dataset.state='loading';
-  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:var(--muted,#737b80);';
+  node.style.cssText='font-size:11px;font-weight:600;white-space:nowrap;max-width:none;margin:0;color:#f2f5f6;';
   node.title='O aplicativo está baixando e armazenando as miniaturas dos cards em segundo plano.';
  }else if(progress?.status==='partial'){
-  node.textContent='Fotos offline pendentes · '+count+'/'+(total||'…');
+  node.textContent='Miniaturas pendentes · '+count+'/'+(total||'…');
   node.dataset.state='pending';
-  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:#9a6a20;';
+  node.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;max-width:none;margin:0;color:#ffd78a;';
   node.title='Ainda existem miniaturas que não foram armazenadas. Mantenha o aplicativo aberto e conectado à internet.';
  }else{
-  node.textContent=navigator.onLine?'Preparando fotos offline…':'Fotos offline não verificadas';
+  node.textContent=navigator.onLine?'Preparando miniaturas offline…':'Miniaturas offline não verificadas';
   node.dataset.state=navigator.onLine?'loading':'pending';
-  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:var(--muted,#737b80);';
+  node.style.cssText='font-size:11px;font-weight:600;white-space:nowrap;max-width:none;margin:0;color:var(--muted,#737b80);';
   node.title=navigator.onLine?'Aguarde o download das miniaturas de indivíduos e veículos.':'Conecte-se à internet para verificar e concluir o armazenamento das miniaturas.';
  }
 }
@@ -765,15 +779,21 @@ async function prefetchCityCardThumbnails(){
      await galleryPhotosForRecords(entity,records,{coverOnly:true});
      const covers=[];
      for(const record of records){
-      const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-      if(cover?.photo_path&&cover?.url&&!seenPaths.has(String(cover.photo_path))){seenPaths.add(String(cover.photo_path));covers.push({path:String(cover.photo_path),url:cover.url})}
+      const cover=record.prefetchCover||record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
+      if(cover?.photo_path&&!seenPaths.has(String(cover.photo_path))){
+       seenPaths.add(String(cover.photo_path));
+       covers.push({path:String(cover.photo_path),url:cover.url||''});
+      }else if(Number(record.photo_count||0)>0&&!cover?.photo_path){
+       progress.total++;progress.failed++;complete=false;
+      }
      }
      const missing=[];
      for(const item of covers){
       progress.total++;
       const key=cardPhotoCacheKey(item.path,'thumb');
       if(key&&await readCachedPhoto(key,'card_thumbnails'))progress.cached++;
-      else missing.push(item);
+      else if(item.url)missing.push(item);
+      else{progress.failed++;complete=false}
      }
      updatePhotoOfflineReadiness();
      for(let i=0;i<missing.length&&navigator.onLine;i+=chunkSize){
@@ -785,7 +805,7 @@ async function prefetchCityCardThumbnails(){
       updatePhotoOfflineReadiness();
       if(type==='3g'||['slow-2g','2g'].includes(type))await new Promise(resolve=>setTimeout(resolve,180));
      }
-     if(missing.length&&(!navigator.onLine||missing.length>0&&progress.cached<progress.total-progress.failed)){complete=false}
+     if(progress.cached+progress.failed<progress.total||(!navigator.onLine&&missing.length)){complete=false}
     }catch(error){complete=false;console.warn('Falha ao preparar as miniaturas dos cadastros.',{entity,offset,error})}
     if(records.length<pageSize)break;
     offset+=pageSize;
@@ -2186,6 +2206,7 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   const urls=await galleryPhotoUrls(pending);
   for(const record of records){
     const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
+    if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
     const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
     record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
     record.photosLoaded=true;
@@ -2666,6 +2687,8 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=records
  scheduleRecordPhotoDrain()
 }
 window.addEventListener('online',()=>{scheduleRecordPhotoDrain();scheduleCityPhotoPrefetch()});
+ window.addEventListener('focus',()=>{if(navigator.onLine)scheduleCityPhotoPrefetch()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)scheduleCityPhotoPrefetch()});
 async function renderRecordsNative(){
  const photoRenderToken=++recordsPhotoRenderToken;Object.values(pendingRecordPhotoLoads).forEach(queue=>queue.clear());
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
@@ -3362,7 +3385,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=148',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=149',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
