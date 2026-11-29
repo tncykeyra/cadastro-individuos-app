@@ -90,6 +90,6 @@ test('download automático de miniaturas ocorre somente em Wi-Fi', async () => {
  assert.match(main, /connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'/);
  assert.match(main, /if\(!isWifiForPhotoPrefetch\(\)\)return false/);
  assert.match(main, /Miniaturas aguardando Wi-Fi/);
- assert.match(worker, /\.vite\/manifest\.json/);
+ assert.ok(worker.includes('build-manifest.json'));
  assert.match(main, /addEventListener\?\.\('change'/);
 });
