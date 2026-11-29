@@ -1913,8 +1913,9 @@ async function renderDashboard(){
   // não podem manter usuários presos à interface clássica.
   return renderDashboardReact();
 }
-async function renderDashboardReact(){
-  const token=++dashboardRenderToken,cityId=state.activeCityId,root=$('#mainContent');
+let dashboardStatsCache=new Map();
+async function renderDashboardReact(forceRefresh=false){
+  const token=++dashboardRenderToken,cityId=state.activeCityId,root=$('#mainContent'),userId=state.session?.user?.id,admin=isAdmin();
   if(!cityId||!root)return renderDashboardClassic();
   if(cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}
   releaseLegacyPageRoot();
@@ -1924,34 +1925,60 @@ async function renderDashboardReact(){
     if(token!==dashboardRenderToken||state.page!=='dashboard'||state.activeCityId!==cityId)return;
     const dashboardCityName=state.cities.find(city=>city.id===cityId)?.name||'Cidade ativa';
     cityDashboardRoot=createRoot(root);
-    cityDashboardRoot.render(React.createElement(CityDashboardLoading,{cityName:dashboardCityName}));
-    const cachedPhotoStats=dashboardPhotoStatsCacheCityId===cityId?dashboardPhotoStatsCache:null;
-    const stalePhotoStats=!cachedPhotoStats||Date.now()-dashboardPhotoStatsAt>30000;
+    const cacheKey=String(userId||'')+':'+String(cityId)+':'+(admin?'admin':'operator');
+    const cached=dashboardStatsCache.get(cacheKey);
+    let photoStats=dashboardPhotoStatsCacheCityId===cityId?dashboardPhotoStatsCache:null;
+    const stalePhotoStats=!photoStats||Date.now()-dashboardPhotoStatsAt>30000;
+    const current=()=>token===dashboardRenderToken&&state.page==='dashboard'&&state.activeCityId===cityId&&state.session?.user?.id===userId;
+    const renderContent=(stats,identityCount,error='')=>{
+      if(!current())return;
+      const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':'Acesso autorizado';
+      cityDashboardRoot.render(React.createElement(CityDashboard,{
+        cityName:dashboardCityName,roleLabel:role,stats,photoStats,
+        pendingIdentityCount:identityCount,
+        pendingVehiclePlateCount:isAdmin()?state.pendingVehiclePlateCount:0,
+        error,
+        onRefresh:()=>{void renderDashboardReact(true)},
+        onNavigate:async(page,teamPage)=>{
+          if(cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}
+          state.page=page;if(teamPage)state.teamPage=teamPage;await loadPage();
+        },
+      }));
+    };
+    if(cached){
+      renderContent(cached.stats,cached.identityCount,cached.error||'');
+    }else{
+      cityDashboardRoot.render(React.createElement(CityDashboardLoading,{cityName:dashboardCityName}));
+    }
+    const cacheFresh=cached&&Date.now()-cached.updatedAt<30000;
+    if(cacheFresh&&!forceRefresh){
+      if(stalePhotoStats)void refreshDashboardPhotoStats().then(next=>{
+        if(next&&current()){photoStats=next;renderContent(cached.stats,cached.identityCount,cached.error||'')}
+      });
+      return;
+    }
     const [peopleResult,cpfResult,vehicleResult,warrantResult,identityResult]=await Promise.all([
       state.client.from('people').select('id',{count:'exact',head:true}).is('archived_at',null).eq('city_id',cityId),
       state.client.from('people').select('id',{count:'exact',head:true}).is('archived_at',null).eq('city_id',cityId).not('cpf_digits','is',null).neq('cpf_digits',''),
       state.client.from('vehicles').select('id',{count:'exact',head:true}).is('archived_at',null).eq('city_id',cityId),
       state.client.rpc('count_active_arrest_warrants'),
-      isAdmin()?state.client.from('person_identity_change_proposals').select('id',{count:'exact',head:true}).eq('city_id',cityId).eq('status','pending'):Promise.resolve({count:0,error:null})
+      admin?state.client.from('person_identity_change_proposals').select('id',{count:'exact',head:true}).eq('city_id',cityId).eq('status','pending'):Promise.resolve({count:0,error:null})
     ]);
-    if(token!==dashboardRenderToken||state.page!=='dashboard'||state.activeCityId!==cityId)return;
-    if(isAdmin()){state.pendingIdentityCount=identityResult.error?null:Number(identityResult.count||0);nav()}
+    if(!current())return;
+    if(admin){state.pendingIdentityCount=identityResult.error?null:Number(identityResult.count||0);nav()}
     const failed=[peopleResult,cpfResult,vehicleResult,warrantResult].find(result=>result.error);
     const stats={people:failed?null:Number(peopleResult.count||0),cpf:failed?null:Number(cpfResult.count||0),vehicles:failed?null:Number(vehicleResult.count||0),warrants:failed?null:Number(warrantResult.data||0)};
-    const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':'Acesso autorizado';
-    cityDashboardRoot.render(React.createElement(CityDashboard,{
-      cityName:dashboardCityName,roleLabel:role,stats,photoStats:cachedPhotoStats,
-      pendingIdentityCount:identityResult.error?state.pendingIdentityCount:identityResult.count,
-      pendingVehiclePlateCount:isAdmin()?state.pendingVehiclePlateCount:0,
-      error:failed?'Não foi possível atualizar todos os indicadores. Tente novamente.':'',
-      onRefresh:()=>{void renderDashboardReact()},
-      onNavigate:async(page,teamPage)=>{
-        if(cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}
-        state.page=page;if(teamPage)state.teamPage=teamPage;await loadPage();
-      },
-    }));
-    if(stalePhotoStats)void refreshDashboardPhotoStats().then(photoStats=>{
-      if(photoStats&&state.page==='dashboard'&&state.activeCityId===cityId)void renderDashboardReact();
+    const identityCount=identityResult.error?state.pendingIdentityCount:identityResult.count;
+    const error=failed?'Não foi possível atualizar todos os indicadores. Tente novamente.':'';
+    if(failed&&cached){
+      renderContent(cached.stats,cached.identityCount,'Não foi possível atualizar os indicadores. Exibindo os últimos dados disponíveis.');
+    }else{
+      renderContent(stats,identityCount,error);
+    }
+    dashboardStatsCache.set(cacheKey,{stats:failed&&cached?cached.stats:stats,identityCount:failed&&cached?cached.identityCount:identityCount,error:failed?'Não foi possível atualizar os indicadores. Exibindo os últimos dados disponíveis.':'',updatedAt:Date.now()});
+    while(dashboardStatsCache.size>20)dashboardStatsCache.delete(dashboardStatsCache.keys().next().value);
+    if(stalePhotoStats)void refreshDashboardPhotoStats().then(next=>{
+      if(next&&current()){photoStats=next;const latest=dashboardStatsCache.get(cacheKey);if(latest)renderContent(latest.stats,latest.identityCount,latest.error||'')}
     });
   }catch(error){
     console.error('Não foi possível abrir o painel React. O painel clássico será usado.',error);
