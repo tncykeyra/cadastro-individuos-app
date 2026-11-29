@@ -9,6 +9,22 @@ const formatCpf = value => {
   return digits.length === 11 ? digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : value || '—';
 };
 
+function getRecordPhotoStyle(photo, record, isPerson) {
+  const fallback = isPerson ? '50% 20%' : '50% 50%';
+  const value = String(photo?.crop_position || record.photo_position || fallback);
+  const parts = value.match(/^(\d{1,3}(?:\.\d+)?)%\s+(\d{1,3}(?:\.\d+)?)%(?:\|z=([\d.]+))?$/);
+  if (!parts) return { objectPosition: fallback };
+  const x = Math.max(0, Math.min(100, Number(parts[1])));
+  let y = Math.max(0, Math.min(100, Number(parts[2])));
+  if (isPerson && x === 50 && y === 50) y = 20;
+  const scale = Math.max(1, Math.min(3, Number(parts[3] || 1)));
+  return {
+    objectPosition: x + '%' + ' ' + y + '%',
+    transform: 'scale(' + scale + ')',
+    transformOrigin: 'center center'
+  };
+}
+
 function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
@@ -53,7 +69,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} decoding="async" fetchPriority="low" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" fetchPriority="low" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
           : photoPending
             ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
             : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
