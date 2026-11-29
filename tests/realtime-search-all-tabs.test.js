@@ -63,8 +63,12 @@ test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem p
 
 test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade da conexão', () => {
   assert.match(records, /new IntersectionObserver/);
-  assert.match(records, /rootMargin = connection\?\.saveData \? '0px'/);\n  assert.match(records, /onScreen \? 2 : 1/);\n  assert.match(main, /function getPhotoBatchSize\(\)/);\n  assert.match(main, /b\.priority-a\.priority/);\n  assert.match(main, /window\.addEventListener\('online',scheduleRecordPhotoDrain\)/);
-  assert.match(records, /onPhotoVisible\(record, entity\)/);
+  assert.match(records, /rootMargin = connection\?\.saveData \? '0px'/);
+  assert.match(records, /onScreen \? 2 : 1/);
+  assert.match(main, /function getPhotoBatchSize\(\)/);
+  assert.match(main, /b\.priority-a\.priority/);
+  assert.match(main, /window\.addEventListener\('online',scheduleRecordPhotoDrain\)/);
+  assert.match(records, /onPhotoVisible\\(record, entity, onScreen \\? 2 : 1\\)/);
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
   assert.match(main, /slice\(0,getPhotoBatchSize\(\)\)/);
   assert.match(main, /listProps\.onPhotoVisible=/);
@@ -77,7 +81,11 @@ test('cache local ampliado guarda miniaturas otimizadas, usa LRU e respeita a qu
   assert.match(main, /createObjectStore\('records'/);
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
   assert.match(main, /max=640/);
-  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=600/);\n  assert.match(main, /PHOTO_CACHE_MAX_BYTES=256\*1024\*1024/);\n  assert.match(main, /last_access_at/);\n  assert.match(main, /quota\*\.25/);\n  assert.match(main, /navigator\.storage\.persist/);
+  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=600/);
+  assert.match(main, /PHOTO_CACHE_MAX_BYTES=256\*1024\*1024/);
+  assert.match(main, /last_access_at/);
+  assert.match(main, /quota\*\.25/);
+  assert.match(main, /navigator\.storage\.persist/);
   assert.match(main, /expires_at:now\+300000/);
   assert.match(main, /readCachedRecords\(cacheKey\)/);
   assert.match(records, /data-cache-photo-path=\{cover\.photo_path/);
