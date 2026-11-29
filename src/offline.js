@@ -233,7 +233,7 @@ export async function syncPendingMutations(client, { userId, online = () => type
     rows.sort((a, b) => a.created_at - b.created_at);
     for (const row of rows) {
       if (!online()) break;
-      if (row.status === 'done' || Number(row.next_attempt_at || 0) > Date.now()) continue;
+      if (row.status === 'done' || row.status === 'conflict' || Number(row.next_attempt_at || 0) > Date.now()) continue;
       let mutation;
       try {
         mutation = await unseal(row.encrypted, key);
@@ -253,10 +253,11 @@ export async function syncPendingMutations(client, { userId, online = () => type
         synced++;
       } catch (error) {
         const attempts = Number(row.attempts || 0) + 1;
+        const conflict = ['23505', '42501', 'PGRST301'].includes(String(error?.code || ''));
         await updateMutation(db, row.id, {
           attempts,
-          status: 'pending',
-          next_attempt_at: Date.now() + retryDelay(attempts),
+          status: conflict ? 'conflict' : 'pending',
+          next_attempt_at: conflict ? 0 : Date.now() + retryDelay(attempts),
           last_error: String(error?.message || 'Falha de sincronização').slice(0, 300),
         });
         failed++;
