@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatPersonName } from '../domain.js';
 import Button from './ui/Button.jsx';
 import CardDensityControl, { getCardDensity, saveCardDensity } from './CardDensityControl.jsx';
 import './RecordsList.jsx.css';
@@ -41,7 +42,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     return () => observer.disconnect();
   }, [entity, record.id, record.photos, record.photosLoaded, onPhotoVisible, isOnline]);
   const isPerson = entity === 'people';
-  const title = isPerson ? record.full_name || 'Nome não informado' : record.plate || 'Placa não informada';
+  const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
   const cover = record.photos?.find(photo => photo.is_cover && photo.url) || record.photos?.find(photo => photo.url);
   const photoPending = record.photosLoaded !== true || (cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
