@@ -23,6 +23,10 @@
 .react-sidebar { min-height: 100vh; display: flex; flex-direction: column; padding: 22px 16px 16px; color: #fff; background: var(--react-brand-dark); }
 .react-brand { display: flex; align-items: center; gap: 12px; padding: 3px 5px 25px; border-bottom: 1px solid #ffffff24; }
 .react-brand-mark { display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto; border: 1px solid #ffffff55; border-radius: 11px; font-size: 13px; font-weight: 800; letter-spacing: .04em; }
+.react-brand-mark { position: relative; }
+.react-connection-dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2px solid var(--react-brand-dark); border-radius: 50%; box-shadow: 0 0 0 1px #ffffff35; }
+.react-connection-dot.is-online { background: #22c55e; }
+.react-connection-dot.is-offline { background: #ef4444; }
 .react-brand strong, .react-brand small, .react-user strong, .react-user small { display: block; }
 .react-brand strong { font-size: 13px; }
 .react-brand small { margin-top: 4px; color: #ffffffa6; font-size: 11px; }
