@@ -43,14 +43,15 @@ test('referências de todas as fotos são armazenadas e as imagens são baixadas
 });
 
 test('estado da sincronização fica visível e pode ser retomado pelo operador', () => {
-  assert.match(main, /offlineDataReadiness/);
-  assert.match(main, /offlineDataRetry/);
+  assert.match(main, /const cityOfflineSyncRuns=new Map\(\),cityOfflineSyncProgress=new Map\(\)/);
+  assert.match(main, /cityOfflineSyncProgress\.set\(runKey,progress\)/);
+  assert.match(main, /function updateOfflineDataReadiness\(\)\{return\}/);
   assert.match(main, /scheduleCityOfflineSnapshotSync\(true\)/);
   assert.match(main, /window\.addEventListener\('online',[\s\S]*?scheduleCityOfflineSnapshotSync\(\)/);
 });
 
 test('cache e registro do service worker são renovados para a nova versão', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.59');
-  assert.match(worker, /cadastro-app-shell-v196/);
+  assert.equal(JSON.parse(pkg).version, '2.52.63');
+  assert.match(worker, /cadastro-app-shell-v197/);
   assert.match(main, /sw\.js\?v=157/);
 });
