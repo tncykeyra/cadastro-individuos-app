@@ -763,6 +763,26 @@ function prefetchAlphabetPage(letter){
  })().catch(error=>{console.warn('Pré-carregamento da letra não concluído.',error);return null}).finally(()=>alphabetPagePrefetches.delete(cacheKey));
  alphabetPagePrefetches.set(cacheKey,promise);
 }
+async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query=''){
+ const result=new Map((rows||[]).map(row=>[String(row.id),row]));
+ const pending=await getPendingMutations({userId,table:entity,cityId});
+ const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+ for(const mutation of pending){
+  const record=mutation.payload;if(!record?.id)continue;
+  const current=result.get(String(record.id))||{};
+  const merged={...current,...record,_offlinePending:true};
+  if(term){
+   const fields=entity==='people'?[merged.full_name,merged.cpf_digits,merged.rg,merged.registration,merged.alias]:[merged.plate,merged.make,merged.model,merged.color];
+   const matches=fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits)));
+   if(!matches)continue;
+  }
+  result.set(String(record.id),merged);
+ }
+ const values=[...result.values()];
+ if(orderColumn)values.sort((a,b)=>String(a[orderColumn]||'').localeCompare(String(b[orderColumn]||''),'pt-BR'));
+ return values.slice(0,Math.max(1,Number(state.listPageSize)||30));
+}
 async function loadPagedActive(entity,orderColumn){
  const page=Math.max(0,Number(state.listPage)||0),pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
  const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
@@ -797,21 +817,22 @@ async function loadPagedActive(entity,orderColumn){
  const cached=await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
   state.listTotal=cached.count||0;state.serverPaged=true;
+  const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cached.data||[]});
   if(navigator.onLine)void buildQuery(page,true).then(async fresh=>{
    if(fresh.error||!stillCurrent())return;
-   const data=fresh.data||[];
-   if(entity==='people')state.people=data;else state.vehicles=data;
+   const data=fresh.data||[],visible=await mergePendingRecords(data,entity,userId,cityId,orderColumn);
+   if(entity==='people')state.people=visible;else state.vehicles=visible;
    await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
    void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data});
    await renderRecords();
    refreshExactCount();
   }).catch(error=>console.warn('Falha ao atualizar a listagem em segundo plano.',error));
-  return cached.data||[];
+  return cachedRows;
  }
  if(!navigator.onLine){
   const local=await getCachedRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter});
-  if(local){state.listTotal=local.length;state.serverPaged=true;return local}
+  if(local){const visible=await mergePendingRecords(local,entity,userId,cityId,orderColumn);state.listTotal=local.length;state.serverPaged=true;return visible}
   throw new Error('Esta página ainda não foi armazenada neste aparelho. Conecte-se à internet para carregá-la.');
  }
  const prefetched=alphabetPagePrefetches.get(cacheKey);
@@ -820,8 +841,9 @@ async function loadPagedActive(entity,orderColumn){
   if(warm?.data&&stillCurrent()){
    state.listTotal=Number(warm.count)||warm.data.length;state.serverPaged=true;
    void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:warm.data});
+   const visible=await mergePendingRecords(warm.data,entity,userId,cityId,orderColumn);
    refreshExactCount(warm.data);
-   return warm.data;
+   return visible;
   }
  }
  // Fecha a pequena janela de corrida em que o pré-carregamento gravou o cache
@@ -830,8 +852,9 @@ async function loadPagedActive(entity,orderColumn){
  if(cachedAfterPrefetch){
   state.listTotal=cachedAfterPrefetch.count||0;state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cachedAfterPrefetch.data||[]});
+  const visible=await mergePendingRecords(cachedAfterPrefetch.data||[],entity,userId,cityId,orderColumn);
   refreshExactCount(cachedAfterPrefetch.data||[]);
-  return cachedAfterPrefetch.data||[];
+  return visible;
  }
  const countPromise=countExact();
  let result=await buildQuery(page,true);
@@ -849,7 +872,7 @@ async function loadPagedActive(entity,orderColumn){
   await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
   await renderRecords();
  }).catch(error=>console.warn('Não foi possível atualizar a quantidade de cadastros.',error));
- return data;
+ return await mergePendingRecords(data,entity,userId,cityId,orderColumn);
 }
 async function loadRelatedSearch(requestId,entity,query){if(!navigator.onLine)return;try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
 async function loadRecords(requestId=state.searchRequest){
@@ -868,22 +891,25 @@ async function loadRecords(requestId=state.searchRequest){
   if(!cached&&!navigator.onLine){const rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});if(rows)cached={data:rows,count:rows.length,expires_at:0}}
   if(requestId!==state.searchRequest)return;
   if(cached){
-   if(entity==='people')state.people=cached.data||[];else state.vehicles=cached.data||[];
-   state.listTotal=(cached.data||[]).length;
+   const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,entity==='people'?'full_name':'plate',query);
+   if(entity==='people')state.people=cachedRows;else state.vehicles=cachedRows;
+   state.listTotal=cachedRows.length;
    void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:cached.data||[]});
    // Exibe o resultado local imediatamente e atualiza em segundo plano.
    if(navigator.onLine)void freshPromise.then(async fresh=>{
     if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity||state.activeCityId!==cityId||state.session?.user?.id!==userId)return;
     void writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
     void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:fresh.data||[]});
-    if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
+    const visible=await mergePendingRecords(fresh.data||[],entity,userId,cityId,entity==='people'?'full_name':'plate',query);
+    if(entity==='people')state.people=visible;else state.vehicles=visible;
     await renderRecords();
    }).catch(()=>{});
   }else{
    if(!navigator.onLine)throw new Error('Não há resultados desta pesquisa armazenados neste aparelho. Conecte-se à internet e tente novamente.');
    const {data,error}=await freshPromise;
    if(requestId!==state.searchRequest)return;if(error)throw error;
-   if(entity==='people')state.people=data||[];else state.vehicles=data||[];
+   const visible=await mergePendingRecords(data||[],entity,userId,cityId,entity==='people'?'full_name':'plate',query);
+   if(entity==='people')state.people=visible;else state.vehicles=visible;
    void writeCachedRecords(cacheKey,data||[],(data||[]).length);
    void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:data||[]});
   }
