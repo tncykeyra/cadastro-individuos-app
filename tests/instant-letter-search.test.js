@@ -40,3 +40,12 @@ test('índice composto atende cidade ativa e ordenação alfabética', () => {
   assert.match(migration, /ON public\.people \(city_id, full_name, id\)/);
   assert.match(migration, /WHERE archived_at IS NULL/);
 });
+
+test('o toque inicia o pré-carregamento da letra antes do clique', async () => {
+  const component = await readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8');
+  assert.match(component, /onPointerDown=\{\(\) => onLetterPrefetch\?\.\(item\)\}/);
+  assert.match(component, /onLetterPrefetch/);
+  assert.match(main, /function prefetchAlphabetPage\(letter\)/);
+  assert.match(main, /alphabetPagePrefetches\.set\(cacheKey,promise\)/);
+  assert.match(main, /const prefetched=alphabetPagePrefetches\.get\(cacheKey\)/);
+});
