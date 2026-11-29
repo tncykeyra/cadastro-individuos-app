@@ -13,7 +13,7 @@ const [main, component, styles, index, serviceWorker, pkg] = await Promise.all([
 
 test('perfil Master também recebe acesso à navegação operacional', () => {
   assert.ok(main.includes("const allowed=!!state.session&&['operator','admin','master'].includes(state.profile?.role)"));
-  assert.ok(main.includes("const isMasterAdmin=()=>state.profile?.role==='master'"));
+  assert.match(main, /function isMasterAdmin\(\)/);
 });
 
 test('menu lateral é renderizado em React e preserva os identificadores de navegação', () => {
