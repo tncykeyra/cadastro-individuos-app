@@ -111,12 +111,15 @@ test('cache de listagens é isolado por usuário/cidade e mantém até 80 págin
   assert.match(main, /state\.letter!==letter/);
 });
 
-test('cards carregam somente a capa em lotes de cinco e persistem a imagem no IndexedDB antes de exibi-la', () => {
+test('cards carregam somente a capa em lotes limitados e persistem a imagem no IndexedDB antes de exibi-la', () => {
   assert.ok(main.includes('slice(0,getPhotoBatchSize())'));
   assert.ok(main.includes('galleryPhotosForRecords(photoEntity,batch,{coverOnly:true})'));
   assert.ok(main.includes('async function resolveCachedCardPhoto(path,url)'));
   assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',5)"));
   assert.ok(main.includes("writeCachedPhoto(key,blob,'card_thumbnails')"));
   assert.ok(main.includes('URL.createObjectURL(thumbnail||blob)'));
-  assert.ok(records.includes("'760px 0px'"));
+  assert.ok(records.includes("'220px 0px'"));
+  assert.ok(records.includes("'140px 0px'"));
+  assert.ok(records.includes("'80px 0px'"));
+  assert.ok(main.includes('return 3'));
 });
