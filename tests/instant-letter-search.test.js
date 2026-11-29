@@ -18,7 +18,7 @@ test('a primeira exibição não aguarda a contagem exata da letra', () => {
   const start = main.indexOf('async function loadPagedActive(entity,orderColumn){');
   const end = main.indexOf('async function loadRelatedSearch', start);
   const source = main.slice(start, end);
-  assert.match(source, /select\(columns,withCount\?\{count:'planned'\}:undefined\)/);
+  assert.match(source, /select\(columns,withCount\?\{count:entity==='vehicles'\?'exact':'planned'\}:undefined\)/);
   assert.match(source, /const countPromise=countExact\(\);[\s\S]*?let result=await buildQuery\(page,true\)/);
   assert.match(source, /void countPromise\.then\(async exact/);
   assert.match(source, /return data;/);
