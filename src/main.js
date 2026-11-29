@@ -403,7 +403,7 @@ function openPhotoDb(){
  if(!photoDbPromise)photoDbPromise=new Promise(resolve=>{
   const request=indexedDB.open('cadastro-photo-cache-v1',4);
   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('card_thumbnails'))db.createObjectStore('card_thumbnails',{keyPath:'key'});if(!db.objectStoreNames.contains('photo_previews'))db.createObjectStore('photo_previews',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
-  request.onsuccess=()=>{const db=request.result;if(!photoCachePersistRequested&&navigator.storage?.persist){photoCachePersistRequested=true;void navigator.storage.persist().catch(()=>false)}resolve(db)};request.onerror=()=>resolve(null)
+  request.onsuccess=()=>{const db=request.result;try{db.transaction('records','readwrite').objectStore('records').clear()}catch{}if(!photoCachePersistRequested&&navigator.storage?.persist){photoCachePersistRequested=true;void navigator.storage.persist().catch(()=>false)}resolve(db)};request.onerror=()=>resolve(null)
  });
  return photoDbPromise
 }
@@ -490,22 +490,29 @@ async function writeCachedPhoto(key,blob,storeName='photos'){
  }catch{resolve()}});
  void pruneLocalCache(db)
 }
+function parseRecordCacheKey(key){
+ const parts=String(key||'').split(':');
+ if(parts[2]==='search'&&['people','vehicles'].includes(parts[3]))return{userId:parts[0],cityId:parts[1],table:parts[3],scope:'search:'+parts.slice(4).join(':')};
+ if(['people','vehicles'].includes(parts[2])&&parts.length>=6)return{userId:parts[0],cityId:parts[1],table:parts[2],scope:'page:'+parts[3]+':'+parts[4]+':'+parts.slice(5).join(':')};
+ return null;
+}
 async function readCachedRecords(key,{allowStale=false}={}){
  const useStale=allowStale||!navigator.onLine;
  const memory=recordMemoryCache.get(key);
  if(memory&&(memory.expires_at>Date.now()||useStale)){recordMemoryCache.delete(key);recordMemoryCache.set(key,memory);return memory}
  if(memory)recordMemoryCache.delete(key);
- const db=await openPhotoDb();if(!db)return null;
- return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;if(item&&(item.expires_at>Date.now()||useStale)){recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);resolve(item)}else resolve(null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
+ const parsed=parseRecordCacheKey(key);if(!parsed)return null;
+ const snapshot=await getCachedRecords({...parsed,withMetadata:true});
+ if(!snapshot||!Array.isArray(snapshot.rows)||(!useStale&&Number(snapshot.expires_at||0)<=Date.now()))return null;
+ const item={key,data:snapshot.rows,count:snapshot.count||snapshot.rows.length,updated_at:snapshot.updated_at||0,expires_at:snapshot.expires_at||0};
+ recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);
+ return item;
 }
 async function writeCachedRecords(key,data,count,ttl=300000){
  if(!Array.isArray(data))return;
- const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+300000};
- if(Number.isFinite(ttl)&&ttl!==300000)item.expires_at=now+ttl;
+ const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+ttl};
  recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);
- const db=await openPhotoDb();if(!db)return;
- await new Promise(resolve=>{try{const q=db.transaction('records','readwrite').objectStore('records').put(item);q.onsuccess=q.onerror=()=>resolve()}catch{resolve()}});
- void pruneLocalCache(db)
+ const parsed=parseRecordCacheKey(key);if(parsed)void cacheRecords({...parsed,rows:data,count,ttl});
 }
 async function clearPhotoCache(userId){
  const prefix=String(userId)+':';for(const key of recordMemoryCache.keys())if(String(key).startsWith(prefix))recordMemoryCache.delete(key);
