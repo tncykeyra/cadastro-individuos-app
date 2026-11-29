@@ -561,7 +561,8 @@ async function resolveCachedCardPhoto(path,url){
    const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return '';
    const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return '';
    await writeCachedPhoto(key,blob,'card_thumbnails');
-   const objectUrl=URL.createObjectURL(thumbnail);const previous=photoUrls.get(key);
+   const thumbnail=await readCachedPhoto(key,'card_thumbnails');
+   const objectUrl=URL.createObjectURL(thumbnail||blob);const previous=photoUrls.get(key);
    if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl
   }catch{return ''}
  })();
@@ -3079,7 +3080,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=143',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=144',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
