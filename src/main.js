@@ -575,7 +575,7 @@ async function loadPagedActive(entity,orderColumn){
   }
   return query;
  };
- const stillCurrent=()=>requestId===state.searchRequest&&state.page===(entity==='people'?'people':'vehicles')&&state.listPage===page&&state.listPageSize===pageSize&&state.letter===letter&&state.activeCityId===cityId&&state.session?.user?.id===userId;
+ const stillCurrent=()=>!(requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId);
  const refreshExactCount=()=>{
   void countExact().then(async exact=>{
    if(exact.error||!stillCurrent())return;
