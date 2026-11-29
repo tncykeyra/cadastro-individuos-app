@@ -2622,7 +2622,9 @@ async function loadRecordCovers(entity,records){
 async function hydrateCardGalleries(entity,records){
   if(!records.length)return;
   const people=entity==='people',selector=people?'[data-open-person]':'[data-open-vehicle]',render=people?personCard:vehicleRow,key=people?'openPerson':'openVehicle',byId=new Map(records.map(record=>[String(record.id),record]));
-  const flush=async(cards)=>{
+  const queue=[];
+  let draining=false,observer=null,drainTimer=0;
+  const processBatch=async(cards)=>{
     const pending=cards.filter(card=>card.isConnected&&card.dataset.galleryLoaded!=='true'&&card.dataset.galleryLoading!=='true');
     if(!pending.length)return;
     for(const card of pending)card.dataset.galleryLoading='true';
@@ -2642,8 +2644,7 @@ async function hydrateCardGalleries(entity,records){
       }
     };
     try{
-      // Resolve a capa já vinculada ao cadastro em paralelo à consulta da galeria.
-      // Isso permite exibir a foto principal sem esperar todas as referências antigas e novas.
+      // No máximo três cadastros por lote: evita rajadas de consultas e decodificação de imagens.
       const coverPromise=Promise.all(selected.map(async record=>{
         const path=String(record.photo_path||'').trim();
         if(!path)return;
@@ -2657,16 +2658,43 @@ async function hydrateCardGalleries(entity,records){
       renderCards(selected,false);
       await galleryPromise;
       renderCards(selected,true);
-    }catch(error){for(const card of document.querySelectorAll(selector))if(byId.has(card.dataset[key]))delete card.dataset.galleryLoading;console.warn('Não foi possível carregar as galerias visíveis.',error)}
+    }catch(error){
+      for(const card of document.querySelectorAll(selector))if(byId.has(card.dataset[key]))delete card.dataset.galleryLoading;
+      console.warn('Não foi possível carregar as galerias visíveis.',error)
+    }
   };
-  const cards=[...document.querySelectorAll(selector)].filter(card=>byId.has(card.dataset[key])&&card.dataset.galleryLoaded!=='true');
-  if(!('IntersectionObserver'in window)){await flush(cards);return}
-  let queued=[],timer=0;
-  const observer=new IntersectionObserver(entries=>{
-    for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);queued.push(entry.target)}
-    if(queued.length&&!timer)timer=window.setTimeout(()=>{const batch=queued;queued=[];timer=0;void flush(batch)},30)
-  },{rootMargin:'320px 0px',threshold:0.01});
-  for(const card of cards)observer.observe(card)
+  const drain=async()=>{
+    if(draining)return;
+    draining=true;
+    try{
+      while(queue.length){
+        const batch=queue.splice(0,3);
+        await processBatch(batch);
+      }
+    }finally{
+      draining=false;
+      if(queue.length) scheduleDrain();
+      else if(observer&&![...document.querySelectorAll(selector)].some(card=>byId.has(card.dataset[key])&&card.dataset.galleryLoaded!=='true'))observer.disconnect();
+    }
+  };
+  const scheduleDrain=()=>{
+    if(drainTimer)return;
+    drainTimer=window.setTimeout(()=>{drainTimer=0;void drain()},40);
+  };
+  const cards=[...document.querySelectorAll(selector)].filter(card=>byId.has(card.dataset[key])&&card.dataset.galleryLoaded!=='true'&&card.dataset.galleryLoading!=='true');
+  if(!cards.length)return;
+  if(!('IntersectionObserver'in window)){
+    for(let index=0;index<cards.length;index+=3)await processBatch(cards.slice(index,index+3));
+    return;
+  }
+  observer=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      observer.unobserve(entry.target);
+      if(entry.target.isConnected&&entry.target.dataset.galleryLoaded!=='true')queue.push(entry.target);
+    }
+    if(queue.length)scheduleDrain();
+  },{rootMargin:'180px 0px',threshold:0.01});
+  for(const card of cards)observer.observe(card);
 }
 async function hydrateWarrantCardBadges(records){
   if(!records.length)return;
