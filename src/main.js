@@ -766,15 +766,15 @@ function prefetchAlphabetPage(letter){
 async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query=''){
  const result=new Map((rows||[]).map(row=>[String(row.id),row]));
  const pending=await getPendingMutations({userId,table:entity,cityId});
- const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
- const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+ const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ const term=fold(query),digits=String(query||'').replace(/\D/g,'');
  for(const mutation of pending){
   const record=mutation.payload;if(!record?.id)continue;
   const current=result.get(String(record.id))||{};
   const merged={...current,...record,_offlinePending:true};
   if(term){
    const fields=entity==='people'?[merged.full_name,merged.cpf_digits,merged.rg,merged.registration,merged.alias]:[merged.plate,merged.make,merged.model,merged.color];
-   const matches=fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits)));
+   const matches=fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)));
    if(!matches)continue;
   }
   result.set(String(record.id),merged);
@@ -2440,7 +2440,7 @@ async function exportRecords(entity,button){
  if(!state.activeCityId){toast('Selecione uma cidade antes de exportar.');return}
  const isPeople=entity==='people',cityId=state.activeCityId,cityName=state.cities.find(city=>city.id===cityId)?.name||'cidade';
  const fields=isPeople?'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,characteristics,photo_path,created_at,updated_at':'id,plate,make,model,color,notes,photo_path,created_at,updated_at';
- const safeCity=cityName.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'cidade';
+ const safeCity=cityName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'cidade';
  const downloadName=(isPeople?'individuos':'veiculos')+'-'+safeCity+'-'+new Date().toISOString().slice(0,10)+'.xlsx';
  const pageSize=1000,rows=[];let offset=0,oldText=button?.textContent;
  if(exportInProgress){toast('Já existe uma exportação em andamento. Aguarde a conclusão.');return}
