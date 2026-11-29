@@ -86,7 +86,7 @@ async function unseal(value, key) {
   return JSON.parse(new TextDecoder().decode(clear));
 }
 
-export async function cacheRecords({ userId, cityId, table, rows, count = rows?.length || 0, scope = 'all' }) {
+export async function cacheRecords({ userId, cityId, table, rows, count = rows?.length || 0, ttl = 300000, scope = 'all' }) {
   if (!userId || !cityId || !ALLOWED_TABLES.has(table) || !Array.isArray(rows)) return false;
   const db = await openDb();
   if (!db) return false;
@@ -96,7 +96,7 @@ export async function cacheRecords({ userId, cityId, table, rows, count = rows?.
     const encrypted = await seal(rows, key);
     await new Promise((resolve, reject) => {
       const tx = db.transaction('records', 'readwrite');
-      tx.objectStore('records').put({ key: cacheKey, user_id: userId, city_id: cityId, table, count, encrypted, updated_at: Date.now() });
+      tx.objectStore('records').put({ key: cacheKey, user_id: userId, city_id: cityId, table, count, encrypted, updated_at: Date.now(), expires_at: Date.now() + ttl });
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -113,7 +113,7 @@ export async function getCachedRecords({ userId, cityId, table, scope = 'all', w
     const item = await requestValue(db.transaction('records', 'readonly').objectStore('records').get(cacheKey));
     if (!item?.encrypted || item.user_id !== userId || item.city_id !== cityId) return null;
     const rows = await unseal(item.encrypted, await deviceKey(db));
-    return withMetadata ? { rows, count: Number(item.count ?? rows?.length ?? 0), updated_at: item.updated_at } : rows;
+    return withMetadata ? { rows, count: Number(item.count ?? rows?.length ?? 0), updated_at: item.updated_at, expires_at: item.expires_at } : rows;
   } catch { return null; }
 }
 
