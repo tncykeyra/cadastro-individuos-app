@@ -552,10 +552,18 @@ async function galleryPhotoUrls(paths){
   const unique=[...new Set((paths||[]).filter(Boolean).map(String))],urls=new Map(),pending=[],drivePending=[];
   const userId=state.session?.user?.id;if(!userId)return urls;
   await Promise.all(unique.map(async path=>{
-    const external=externalPhotoUrl(path);if(external){urls.set(path,external);return}
-    const key=userId+':'+path;if(photoUrls.has(key)){const cachedUrl=photoUrls.get(key),expiresAt=photoUrlExpiresAt.get(key);if(cachedUrl.startsWith('blob:')||!expiresAt||expiresAt>Date.now()+30000){urls.set(path,cachedUrl);return}photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
+    const key=userId+':'+path;
+    if(photoUrls.has(key)){const cachedUrl=photoUrls.get(key),expiresAt=photoUrlExpiresAt.get(key);if(cachedUrl.startsWith('blob:')||!expiresAt||expiresAt>Date.now()+30000){urls.set(path,cachedUrl);return}photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
     const cached=await readCachedPhoto(key);
     if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
+    // Sem conexão, usa a miniatura durável do card antes de desistir da foto.
+    if(!navigator.onLine){
+      const cardKey=cardPhotoCacheKey(path,'thumb');
+      const thumbnail=cardKey?await readCachedPhoto(cardKey,'card_thumbnails'):null;
+      if(thumbnail){const objectUrl=URL.createObjectURL(thumbnail);photoUrls.set(cardKey,objectUrl);photoCachedKeys.add(cardKey);urls.set(path,objectUrl)}
+      return;
+    }
+    const external=externalPhotoUrl(path);if(external){urls.set(path,external);return}
     if(path.startsWith('drive:'))drivePending.push(path);else pending.push(path)
   }));
   for(let offset=0;offset<drivePending.length;offset+=6){
@@ -593,12 +601,15 @@ function cardPhotoCacheKey(path,kind='thumb'){
  return userId&&cityId&&path?userId+':'+cityId+':card-'+kind+':'+String(path):''
 }
 async function resolveCachedCardPhoto(path,url){
+ url=url||'';
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
- if(!userId||!path||!url||!key)return url||'';
+ if(!userId||!path||!key)return url||'';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
  const cached=await readCachedPhoto(key,'card_thumbnails');
  if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
- if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||url}
+ // A leitura local sempre acontece primeiro. Sem miniatura ou conexão, não tenta rede.
+ if(!url||!navigator.onLine)return '';
+ if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||''}
  const pending=(async()=>{
   try{
    const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return '';
@@ -609,14 +620,16 @@ async function resolveCachedCardPhoto(path,url){
    if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl
   }catch{return ''}
  })();
- photoBlobInflight.set(key,pending);try{return await pending||url}finally{photoBlobInflight.delete(key)}
+ photoBlobInflight.set(key,pending);try{return await pending||''}finally{photoBlobInflight.delete(key)}
 }
 async function resolveCachedCardPreview(path,url){
  const key=cardPhotoCacheKey(path,'preview');
- if(!key||!path||!url)return '';
+ if(!key||!path)return '';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
  const cached=await readCachedPhoto(key,'photo_previews');
  if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);return objectUrl}
+ // A prévia maior é temporária e só deve ser baixada quando houver conexão.
+ if(!url||!navigator.onLine)return '';
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||''}
  const pending=(async()=>{
   try{
@@ -2048,6 +2061,26 @@ function photoStyle(value,portrait=false){return'object-position:'+photoPosition
 function orderedPhotos(photos){return [...photos].sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover)))}
 async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   if(!records.length)return;
+  // Offline: não consulta Supabase. Usa o caminho da foto já salvo no registro
+  // e recupera a miniatura de 480 px no IndexedDB para montar os cards.
+  if(!navigator.onLine){
+    const offlineSources=new Map();
+    for(const record of records){
+      const sources=record.photos?.length?record.photos:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]);
+      const photos=normalizeRecordPhotos(sources,record.photo_path);
+      record.photo_count=photos.length;
+      record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
+      for(const photo of record.photos)if(photo.photo_path)offlineSources.set(String(photo.photo_path),photo);
+    }
+    const urls=await galleryPhotoUrls([...offlineSources.keys()]);
+    for(const record of records){
+      const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
+      const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
+      record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+      record.photosLoaded=true;
+    }
+    return;
+  }
   const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
   const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
   // Consulta a galeria nova e a tabela legada em paralelo para evitar uma
