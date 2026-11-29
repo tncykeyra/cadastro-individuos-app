@@ -3023,23 +3023,20 @@ async function renderRecordsNative(){
    await galleryPhotosForRecords(photoEntity,batch,{coverOnly:true});
    await Promise.all(batch.map(async record=>{
     const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-    if(!cover?.url)return;
-    cover.url=await resolveCachedCardPhoto(cover.photo_path,cover.url);
+    if(!cover?.photo_path)return;
+    const key=cardPhotoCacheKey(cover.photo_path,'thumb');
+    const current=key?photoUrls.get(key):'';
+    if(current?.startsWith('blob:')){cover.url=current;return}
+    const cached=key?await readCachedPhoto(key,'card_thumbnails'):null;
+    if(cached){
+     const objectUrl=URL.createObjectURL(cached);
+     photoUrls.set(key,objectUrl);photoCachedKeys.add(key);cover.url=objectUrl;return;
+    }
+    // Exibe a URL assinada imediatamente; persiste a miniatura em segundo plano no Wi-Fi.
+    if(cover.url&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(cover.photo_path,cover.url);
    }));
    if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
    renderRoot.render(React.createElement(RecordsList,listProps));
-   // A miniatura de 480 px permanece no cache durável. A prévia maior é temporária
-   // e só é buscada para os cartões que chegaram à área visível/pré-carregada.
-   void Promise.all(batch.map(async record=>{
-    const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-    if(!cover?.url)return;
-    const preview=await resolveCachedCardPreview(cover.photo_path,cover.url);
-    if(!preview||photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
-    cover.url=preview;
-   })).then(()=>{
-    if(photoRenderToken===recordsPhotoRenderToken&&photoRequest===state.searchRequest&&state.page===photoPage)
-     renderRoot.render(React.createElement(RecordsList,listProps));
-   });
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
  listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
