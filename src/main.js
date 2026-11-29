@@ -2335,11 +2335,7 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
     }
     const urls=await galleryPhotoUrls([...offlineSources.keys()]);
     for(const record of records){
-      const resolved=await Promise.all((record.photos||[]).map(async photo=>{
-      const path=String(photo.photo_path||'');
-      const cached=coverOnly&&path?await resolveCachedCardPhoto(path,''):'';
-      return {...photo,url:cached||urls.get(path)||''};
-    }));
+      const resolved=(record.photos||[]).map(photo=>({...photo,url:cachedThumbs.get(String(photo.photo_path))||urls.get(String(photo.photo_path))||''}));
       const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
       record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
       record.photosLoaded=true;
@@ -2375,7 +2371,12 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
     pending.push(...record.photos.map(photo=>photo.photo_path))
   }
   await cacheCardPhotoRefs(entity,records);
-  const urls=await galleryPhotoUrls(pending);
+  const cachedThumbs=new Map();
+  if(coverOnly)await Promise.all([...new Set(pending)].map(async path=>{
+    const cached=await resolveCachedCardPhoto(path,'');
+    if(cached)cachedThumbs.set(String(path),cached);
+  }));
+  const urls=await galleryPhotoUrls(pending.filter(path=>!cachedThumbs.has(String(path))));
   for(const record of records){
     const resolved=await Promise.all((record.photos||[]).map(async photo=>{
       const path=String(photo.photo_path||'');
@@ -2620,8 +2621,10 @@ async function hydrateCardGalleries(entity,records){
         const template=document.createElement('template');template.innerHTML=render(record);
         const replacement=template.content.firstElementChild;
         if(!replacement)continue;
+        const cover=replacement.querySelector('.card-photo-cover img');
+        if(cover){cover.loading='eager';cover.fetchPriority='high'}
         if(complete){replacement.dataset.galleryLoaded='true';delete replacement.dataset.galleryLoading}
-        else{replacement.dataset.galleryLoading='true';const cover=replacement.querySelector('.card-photo-cover img');if(cover){cover.loading='eager';cover.fetchPriority='high'}}
+        else{replacement.dataset.galleryLoading='true'}
         current.replaceWith(replacement)
       }
     };
@@ -2633,8 +2636,7 @@ async function hydrateCardGalleries(entity,records){
         if(!path)return;
         try{
           const cached=await resolveCachedCardPhoto(path,'');
-          const url=cached||await galleryPhotoUrl(path);
-          if(url)record.photos=[{photo_path:path,url,is_cover:true,crop_position:record.photo_position||'50% 20%'}];
+          if(cached)record.photos=[{photo_path:path,url:cached,is_cover:true,crop_position:record.photo_position||'50% 20%'}];
         }catch{}
       }));
       const galleryPromise=galleryPhotosForRecords(entity,selected,{coverOnly:true});
