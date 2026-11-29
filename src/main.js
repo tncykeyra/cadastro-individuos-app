@@ -106,32 +106,19 @@ function getConnectionStatusRow(){
 function updatePhotoOfflineReadiness(){
  let node=document.querySelector('#offlinePhotoReadiness');
  if(!node){node=document.createElement('span');node.id='offlinePhotoReadiness';node.className='offline-photo-readiness';node.hidden=true;node.setAttribute('role','status');node.setAttribute('aria-live','polite');getConnectionStatusRow()?.append(node)}
+ let retry=document.querySelector('#offlinePhotoRetry');
+ if(!retry){retry=document.createElement('button');retry.id='offlinePhotoRetry';retry.type='button';retry.className='offline-photo-retry';retry.textContent='Tentar novamente';retry.addEventListener('click',()=>{const u=state.session?.user?.id,c=state.activeCityId;if(!u||!c||!navigator.onLine)return;cityPhotoPrefetchProgress.delete(u+':'+c);updatePhotoOfflineReadiness();scheduleCityPhotoPrefetch()});getConnectionStatusRow()?.append(retry)}
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!userId||!cityId){node.hidden=true;return}
- node.hidden=false;
- const progress=cityPhotoPrefetchProgress.get(userId+':'+cityId);
- const count=progress?.cached||0,total=progress?.total||0;
- if(progress?.status==='ready'){
-  node.textContent='Miniaturas offline: prontas';
-  node.dataset.state='ready';
-  node.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;max-width:none;margin:0;color:#b7f0cb;';
-  node.title='Todas as fotos de capa dos cards de indivíduos e veículos desta cidade foram armazenadas em baixa qualidade neste aparelho.';
- }else if(progress?.status==='loading'){
-  node.textContent='Baixando miniaturas · '+count+'/'+(total||'…');
-  node.dataset.state='loading';
-  node.style.cssText='font-size:11px;font-weight:600;white-space:nowrap;max-width:none;margin:0;color:#f2f5f6;';
-  node.title='O aplicativo está baixando e armazenando as miniaturas dos cards em segundo plano.';
- }else if(progress?.status==='partial'){
-  node.textContent='Miniaturas pendentes · '+count+'/'+(total||'…');
-  node.dataset.state='pending';
-  node.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;max-width:none;margin:0;color:#ffd78a;';
-  node.title='Ainda existem miniaturas que não foram armazenadas. Mantenha o aplicativo aberto e conectado à internet.';
- }else{
-  node.textContent=navigator.onLine?'Preparando miniaturas offline…':'Miniaturas offline não verificadas';
-  node.dataset.state=navigator.onLine?'loading':'pending';
-  node.style.cssText='font-size:11px;font-weight:600;white-space:nowrap;max-width:none;margin:0;color:var(--muted,#737b80);';
-  node.title=navigator.onLine?'Aguarde o download das miniaturas de indivíduos e veículos.':'Conecte-se à internet para verificar e concluir o armazenamento das miniaturas.';
- }
+ if(!userId||!cityId){node.hidden=true;retry.hidden=true;return}
+ node.hidden=false;const p=cityPhotoPrefetchProgress.get(userId+':'+cityId),count=p?.cached||0,total=p?.total||0,errors=p?.errors||[];
+ retry.hidden=!navigator.onLine||!['error','partial'].includes(p?.status)||(!p?.failed&&!errors.length);
+ if(p?.status==='ready'){node.textContent='Miniaturas offline: prontas';node.dataset.state='ready';node.title='Todas as fotos de capa dos cards estão armazenadas em baixa qualidade neste aparelho.'}
+ else if(p?.status==='empty'){node.textContent='Nenhuma foto de capa para baixar';node.dataset.state='empty';node.title='A consulta terminou e não encontrou fotos de capa nos cadastros desta cidade.'}
+ else if(p?.status==='loading'){node.textContent=p.phase==='downloading'?'Baixando miniaturas · '+count+'/'+total:'Localizando fotos offline…';node.dataset.state='loading';node.title='Localizando as capas e armazenando miniaturas de até 480 px.'}
+ else if(p?.status==='error'&&total===0){node.textContent='Falha ao localizar fotos offline';node.dataset.state='error';node.title=errors.join(' | ')||'A consulta falhou. Toque em Tentar novamente.'}
+ else if(p?.status==='partial'){node.textContent='Miniaturas pendentes · '+count+'/'+total+(p.failed?' · '+p.failed+' falha(s)':'');node.dataset.state='pending';node.title=errors.join(' | ')||'Existem miniaturas que não foram armazenadas. Tente novamente.'}
+ else{node.textContent=navigator.onLine?'Aguardando preparação das miniaturas…':'Miniaturas offline não verificadas';node.dataset.state=navigator.onLine?'loading':'pending';node.title='A preparação será iniciada quando houver conexão e cidade ativa.'}
+ node.style.cssText='font-size:11px;font-weight:700;white-space:normal;max-width:none;margin:0;color:'+(p?.status==='ready'?'#b7f0cb':p?.status==='empty'?'#f2f5f6':p?.status==='loading'?'#f2f5f6':'#ffd78a')+';';
 }
 function updateOfflineStatus(){
  let status=document.querySelector('#offlineStatus');
@@ -635,7 +622,10 @@ async function galleryPhotoUrl(path){if(!path)return '';const urls=await gallery
 async function cacheDisplayedPhoto(path,url){
   const userId=state.session?.user?.id;if(!userId||!path||!url||externalPhotoUrl(path))return;
   const key=userId+':'+path;if(photoCachedKeys.has(key)||photoBlobInflight.has(key))return photoBlobInflight.get(key);
-  const pending=(async()=>{try{if(await readCachedPhoto(key)){photoCachedKeys.add(key);return}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return;const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/'))await writeCachedPhoto(key,blob)}catch{}})();
+  const pending=(async()=>{try{if(await readCachedPhoto(key)){photoCachedKeys.add(key);return}let response;
+   const driveUrl=(()=>{try{const parsed=new URL(String(path));if(parsed.hostname==='drive.google.com')return parsed.searchParams.get('id')||parsed.pathname.match(/\/d\/([^/]+)/)?.[1]||''}catch{}return ''})();
+   if(String(path).startsWith('drive:')||driveUrl){const driveId=String(path).startsWith('drive:')?String(path).slice(6):driveUrl;response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(driveId),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'})}
+   else response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return;const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/'))await writeCachedPhoto(key,blob)}catch{}})();
   photoBlobInflight.set(key,pending);try{await pending}finally{photoBlobInflight.delete(key)}
 }
 
@@ -748,72 +738,10 @@ async function cacheCityCardThumbnail(path,url){
 const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
 let cityPhotoPrefetchTimer=null;
 function scheduleCityPhotoPrefetch(){
- if(cityPhotoPrefetchTimer!==null)clearTimeout(cityPhotoPrefetchTimer);
- cityPhotoPrefetchTimer=setTimeout(()=>{cityPhotoPrefetchTimer=null;void prefetchCityCardThumbnails()},1200)
-}
-async function prefetchCityCardThumbnails(){
- const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!userId||!cityId||!state.client||!navigator.onLine)return;
- const runKey=userId+':'+cityId;
- if(cityPhotoPrefetchRuns.has(runKey)){cityPhotoPrefetchReruns.add(runKey);return cityPhotoPrefetchRuns.get(runKey)}
- const progress={status:'loading',total:0,cached:0,failed:0};
- cityPhotoPrefetchProgress.set(runKey,progress);updatePhotoOfflineReadiness();
- const run=(async()=>{
-  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  const type=String(connection?.effectiveType||''),chunkSize=connection?.saveData?1:['slow-2g','2g'].includes(type)?1:type==='3g'?2:4;
-  const pageSize=100,seenPaths=new Set();let complete=true;
-  for(const entity of ['people','vehicles']){
-   let offset=0;
-   while(navigator.onLine&&state.session?.user?.id===userId&&state.activeCityId===cityId){
-    // Não filtrar photo_path: a maioria das fotos pode estar nas tabelas de galeria.
-    const {data,error}=await state.client.from(entity)
-     .select('id,photo_path,photo_position')
-     .eq('city_id',cityId).is('archived_at',null)
-     .order('id').range(offset,offset+pageSize-1);
-    if(error){complete=false;console.warn('Não foi possível listar os cadastros para pré-carregar as miniaturas.',{entity,error});break}
-    const records=data||[];
-    if(!records.length)break;
-    try{
-     // Resolve a capa pela mesma regra da tela de cards: record_photos,
-     // tabelas legadas e, por último, photo_path do cadastro.
-     await galleryPhotosForRecords(entity,records,{coverOnly:true});
-     const covers=[];
-     for(const record of records){
-      const cover=record.prefetchCover||record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-      if(cover?.photo_path&&!seenPaths.has(String(cover.photo_path))){
-       seenPaths.add(String(cover.photo_path));
-       covers.push({path:String(cover.photo_path),url:cover.url||''});
-      }else if(Number(record.photo_count||0)>0&&!cover?.photo_path){
-       progress.total++;progress.failed++;complete=false;
-      }
-     }
-     const missing=[];
-     for(const item of covers){
-      progress.total++;
-      const key=cardPhotoCacheKey(item.path,'thumb');
-      if(key&&await readCachedPhoto(key,'card_thumbnails'))progress.cached++;
-      else if(item.url)missing.push(item);
-      else{progress.failed++;complete=false}
-     }
-     updatePhotoOfflineReadiness();
-     for(let i=0;i<missing.length&&navigator.onLine;i+=chunkSize){
-      const batch=missing.slice(i,i+chunkSize);
-      const results=await Promise.all(batch.map(item=>cacheCityCardThumbnail(item.path,item.url)));
-      results.forEach(ok=>{if(ok)progress.cached++;else progress.failed++});
-      const failed=batch.filter((item,index)=>!results[index]);
-      if(failed.length)console.warn('Algumas miniaturas ainda não foram armazenadas.',{entity,failed:failed.length});
-      updatePhotoOfflineReadiness();
-      if(type==='3g'||['slow-2g','2g'].includes(type))await new Promise(resolve=>setTimeout(resolve,180));
-     }
-     if(progress.cached+progress.failed<progress.total||(!navigator.onLine&&missing.length)){complete=false}
-    }catch(error){complete=false;console.warn('Falha ao preparar as miniaturas dos cadastros.',{entity,offset,error})}
-    if(records.length<pageSize)break;
-    offset+=pageSize;
-   }
-   if(!navigator.onLine||state.session?.user?.id!==userId||state.activeCityId!==cityId){complete=false;break}
-  }
-  progress.status=complete&&navigator.onLine&&progress.failed===0?'ready':'partial';
- })().catch(error=>{progress.status='partial';console.warn('Pré-carregamento das miniaturas da cidade interrompido.',error)})
+  if(!navigator.onLine||!state.session?.user?.id||!state.activeCityId||!state.client)return;
+  if(cityPhotoPrefetchTimer!==null)clearTimeout(cityPhotoPrefetchTimer);
+  cityPhotoPrefetchTimer=setTimeout(()=>{cityPhotoPrefetchTimer=null;void prefetchCityCardThumbnails()},700)
+ })().catch(error=>{progress.errors.push(error?.message||'falha inesperada');progress.status=progress.total===0?'error':'partial';console.warn('Pré-carregamento das miniaturas da cidade interrompido.',error)})
  .finally(()=>{
   updatePhotoOfflineReadiness();
   cityPhotoPrefetchRuns.delete(runKey);
@@ -3385,7 +3313,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=150',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=151',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
