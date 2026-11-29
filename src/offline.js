@@ -269,13 +269,40 @@ export async function syncPendingMutations(client, { userId, online = () => type
   return { synced, failed, remaining: await pendingMutationCount() };
 }
 
+export async function cacheAppContext(userId, context, ttl = 24 * 60 * 60 * 1000) {
+  if (!userId || !context?.profile || !Array.isArray(context.cities) || !context.activeCityId) return false;
+  const db = await openDb();
+  if (!db) return false;
+  try {
+    const encrypted = await seal(context, await deviceKey(db));
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put({ key: 'context:' + userId, user_id: userId, encrypted, updated_at: Date.now(), expires_at: Date.now() + ttl });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch { return false; }
+}
+
+export async function getAppContext(userId) {
+  if (!userId) return null;
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    const item = await requestValue(db.transaction('meta', 'readonly').objectStore('meta').get('context:' + userId));
+    if (!item || item.user_id !== userId || Number(item.expires_at || 0) <= Date.now()) return null;
+    return await unseal(item.encrypted, await deviceKey(db));
+  } catch { return null; }
+}
+
 export async function clearOfflineUserData(userId) {
   if (!userId) return;
   const db = await openDb();
   if (!db) return;
   await new Promise(resolve => {
-    const tx = db.transaction(['records', 'mutations', 'blobs'], 'readwrite');
-    for (const name of ['records', 'mutations', 'blobs']) {
+    const tx = db.transaction(['records', 'mutations', 'blobs', 'meta'], 'readwrite');
+    for (const name of ['records', 'mutations', 'blobs', 'meta']) {
       const store = tx.objectStore(name);
       const request = store.openCursor();
       request.onsuccess = () => {
