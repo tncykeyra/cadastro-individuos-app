@@ -551,7 +551,7 @@ function cardPhotoCacheKey(path,kind='thumb'){
 }
 async function resolveCachedCardPhoto(path,url){
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
- if(!userId||!path||!url||externalPhotoUrl(path)||!key)return url||'';
+ if(!userId||!path||!url||!key)return url||'';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
  const cached=await readCachedPhoto(key,'card_thumbnails');
  if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
@@ -570,7 +570,7 @@ async function resolveCachedCardPhoto(path,url){
 }
 async function resolveCachedCardPreview(path,url){
  const key=cardPhotoCacheKey(path,'preview');
- if(!key||!path||!url||externalPhotoUrl(path))return '';
+ if(!key||!path||!url)return '';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
  const cached=await readCachedPhoto(key,'photo_previews');
  if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);return objectUrl}
@@ -3116,7 +3116,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=146',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=147',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
