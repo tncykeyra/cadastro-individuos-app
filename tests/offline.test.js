@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { retryDelay, validateMutation } from '../src/offline.js';
+import { retryDelay, validateMutation, mergeQueuedMutation } from '../src/offline.js';
 
 test('retryDelay aplica espera crescente e limita o máximo', () => {
   assert.equal(retryDelay(0, () => 0), 1500);
@@ -20,4 +20,23 @@ test('validateMutation aceita apenas operações seguras de indivíduos e veícu
 test('validateMutation rejeita payloads que não são objetos', () => {
   assert.throws(() => validateMutation({ table: 'people', operation: 'insert', payload: [] }));
   assert.throws(() => validateMutation(null));
+});
+
+test('editar um cadastro criado offline preserva a operação original de inclusão', () => {
+  const original = { id: 'p1', userId: 'u1', cityId: 'c1', table: 'people', operation: 'insert', payload: { id: 'p1', city_id: 'c1', full_name: 'NOME ANTIGO', notes: 'A' } };
+  const edit = { id: 'p1', userId: 'u1', cityId: 'c1', table: 'people', operation: 'update', payload: { id: 'p1', city_id: 'c1', full_name: 'NOME NOVO', notes: 'B' } };
+  const merged = mergeQueuedMutation(original, edit);
+  assert.equal(merged.operation, 'insert');
+  assert.equal(merged.payload.full_name, 'NOME NOVO');
+  assert.equal(merged.payload.notes, 'B');
+  assert.equal(merged.payload.city_id, 'c1');
+});
+
+test('edições offline sucessivas preservam os campos anteriores e aplicam os valores mais recentes', () => {
+  const first = { id: 'v1', userId: 'u1', cityId: 'c1', table: 'vehicles', operation: 'update', payload: { id: 'v1', city_id: 'c1', plate: 'ABC1234', color: 'PRETO' } };
+  const next = { id: 'v1', userId: 'u1', cityId: 'c1', table: 'vehicles', operation: 'update', payload: { id: 'v1', city_id: 'c1', plate: 'ABC1D23' } };
+  const merged = mergeQueuedMutation(first, next);
+  assert.equal(merged.operation, 'update');
+  assert.equal(merged.payload.plate, 'ABC1D23');
+  assert.equal(merged.payload.color, 'PRETO');
 });
