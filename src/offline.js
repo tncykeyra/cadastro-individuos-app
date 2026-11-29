@@ -135,18 +135,49 @@ export async function getCachedRecordPages({ userId, cityId, table }) {
   } catch { return []; }
 }
 
+export function mergeQueuedMutation(existing, incoming) {
+  validateMutation(incoming);
+  if (!existing) return { ...incoming, payload: { ...incoming.payload } };
+  const operation = existing.operation === 'insert' ? 'insert' : incoming.operation;
+  const merged = {
+    ...existing,
+    ...incoming,
+    id: incoming.id || existing.id || incoming.payload.id,
+    operation,
+    payload: { ...existing.payload, ...incoming.payload },
+  };
+  validateMutation(merged);
+  return merged;
+}
+
 export async function enqueueMutation(mutation) {
   validateMutation(mutation);
   const db = await openDb();
   if (!db) throw new Error('Armazenamento offline indisponível neste aparelho.');
   const key = await deviceKey(db);
   const id = mutation.id || mutation.payload.id;
-  const encrypted = await seal({ ...mutation, id }, key);
+  const previousRow = await requestValue(db.transaction('mutations', 'readonly').objectStore('mutations').get(id)).catch(() => null);
+  let previous = null;
+  if (previousRow?.encrypted && previousRow.status !== 'done' && previousRow.user_id === mutation.userId) {
+    try { previous = await unseal(previousRow.encrypted, key); } catch { /* Mantém a nova operação independente se o item anterior estiver ilegível. */ }
+  }
+  const merged = mergeQueuedMutation(previous, { ...mutation, id });
+  const encrypted = await seal(merged, key);
   await new Promise((resolve, reject) => {
     const tx = db.transaction('mutations', 'readwrite');
-    tx.objectStore('mutations').put({ id, user_id: mutation.userId || null, city_id: mutation.cityId || mutation.payload.city_id, encrypted, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' });
+    tx.objectStore('mutations').put({
+      id,
+      user_id: merged.userId || null,
+      city_id: merged.cityId || merged.payload.city_id,
+      encrypted,
+      created_at: previousRow?.status !== 'done' ? previousRow?.created_at || Date.now() : Date.now(),
+      attempts: 0,
+      next_attempt_at: 0,
+      status: 'pending',
+    });
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Não foi possível guardar a operação offline.'));
   });
   return id;
 }
@@ -219,7 +250,8 @@ export async function updatePendingPhoto(id, changes) {
   } catch { return false; }
 }
 
-export async function pendingMutationCount() {
+export async function pendingMutationCount(userId) {
+  if (!userId) return 0;
   const db = await openDb();
   if (!db) return 0;
   try {
@@ -240,7 +272,7 @@ async function updateMutation(db, id, changes) {
 }
 
 export async function syncPendingMutations(client, { userId, online = () => typeof navigator === 'undefined' || navigator.onLine } = {}) {
-  if (syncRunning || !client || !userId || !online()) return { synced: 0, failed: 0, remaining: await pendingMutationCount() };
+  if (syncRunning || !client || !userId || !online()) return { synced: 0, failed: 0, remaining: await pendingMutationCount(userId) };
   const db = await openDb();
   if (!db) return { synced: 0, failed: 0, remaining: 0 };
   syncRunning = true;
@@ -284,7 +316,7 @@ export async function syncPendingMutations(client, { userId, online = () => type
   } finally {
     syncRunning = false;
   }
-  return { synced, failed, remaining: await pendingMutationCount() };
+  return { synced, failed, remaining: await pendingMutationCount(userId) };
 }
 
 export async function cacheAppContext(userId, context, ttl = 24 * 60 * 60 * 1000) {
