@@ -43,3 +43,15 @@ test('rolagem e renderização não criam filas paralelas sem limite', () => {
   assert.match(main, /finally\{recordPhotoLoadRunning=false/);
   assert.match(main, /Object\.values\(pendingRecordPhotoLoads\)\.forEach\(queue=>queue\.clear\(\)\)/);
 });
+
+
+test('cards carregam o enquadramento salvo da capa mesmo quando photo_path principal está preenchido', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const list = await readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../src/react/RecordsList.jsx.css', import.meta.url), 'utf8');
+  assert.match(main, /const lookupIds=records\.map\(record=>record\.id\)/);
+  assert.match(main, /crop_position,created_at/);
+  assert.match(list, /photo\?\.crop_position \|\| record\.photo_position/);
+  assert.doesNotMatch(styles, /object-position:center 50%!important/);
+  assert.doesNotMatch(styles, /object-position:center 20%!important/);
+});
