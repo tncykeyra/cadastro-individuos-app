@@ -9,6 +9,12 @@ async function notifyMissingAsset(request) {
   for (const client of clients) client.postMessage({ type: 'OFFLINE_ASSET_MISSING', url: request.url });
 }
 
+function missingScriptResponse() {
+  const target = JSON.stringify(ONLINE_APP_URL);
+  const source = `(()=>{const target=${target};const openOnline=()=>{if(location.href!==target)location.replace(target)};if(navigator.onLine)openOnline();else addEventListener('online',openOnline,{once:true})})();`;
+  return new Response(source, { status: 200, headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
@@ -54,6 +60,7 @@ self.addEventListener('fetch', event => {
       if (response.status === 404) {
         await notifyMissingAsset(request);
         if (isNavigation) return Response.redirect(ONLINE_APP_URL, 302);
+        if (request.destination === 'script' || request.destination === 'worker') return missingScriptResponse();
       }
       return response;
     } catch {
@@ -65,6 +72,7 @@ self.addEventListener('fetch', event => {
         return Response.redirect(ONLINE_APP_URL, 302);
       }
       await notifyMissingAsset(request);
+      if (request.destination === 'script' || request.destination === 'worker') return missingScriptResponse();
       return new Response('Recurso não disponível offline. A versão online será aberta quando a conexão retornar.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
