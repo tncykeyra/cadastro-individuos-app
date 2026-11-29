@@ -68,7 +68,7 @@ test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade d
   assert.match(main, /function getPhotoBatchSize\(\)/);
   assert.match(main, /b\.priority-a\.priority/);
   assert.match(main, /window\.addEventListener\('online',scheduleRecordPhotoDrain\)/);
-  assert.match(records, /onPhotoVisible\\(record, entity, onScreen \\? 2 : 1\\)/);
+  assert.ok(records.includes('onPhotoVisible(record, entity, onScreen ? 2 : 1)'));
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
   assert.match(main, /slice\(0,getPhotoBatchSize\(\)\)/);
   assert.match(main, /listProps\.onPhotoVisible=/);
