@@ -542,8 +542,8 @@ async function clearPhotoCache(userId){
  for(const key of photoCachedKeys)if(key.startsWith(prefix))photoCachedKeys.delete(key);
  const db=await openPhotoDb();if(!db)return;
  await new Promise(resolve=>{try{
-  const tx=db.transaction(['photos','card_thumbnails','photo_previews','records'],'readwrite');
-  for(const name of ['photos','card_thumbnails','photo_previews','records']){const store=tx.objectStore(name),request=store.getAllKeys();request.onsuccess=()=>{for(const key of request.result)if(String(key).startsWith(prefix))store.delete(key)}}
+  const tx=db.transaction(['photos','card_thumbnails','photo_previews','card_photo_refs','records'],'readwrite');
+  for(const name of ['photos','card_thumbnails','photo_previews','card_photo_refs','records']){const store=tx.objectStore(name),request=store.getAllKeys();request.onsuccess=()=>{for(const key of request.result)if(String(key).startsWith(prefix))store.delete(key)}}
   tx.oncomplete=tx.onerror=()=>resolve()
  }catch{resolve()}})
 }
