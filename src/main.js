@@ -2683,7 +2683,7 @@ function scheduleRecordPhotoDrain(){
  },25)
 }
 function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=recordsPhotoRenderToken){
- if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photosLoaded===true||token!==recordsPhotoRenderToken)return;
+ if(!pendingRecordPhotoLoads[entity]||!record?.id||(navigator.onLine&&record.photosLoaded===true)||token!==recordsPhotoRenderToken)return;
  const key=String(record.id),queue=pendingRecordPhotoLoads[entity],existing=queue.get(key);
  if(existing){if(priority>existing.priority)existing.priority=priority}
  else queue.set(key,{record,loadBatch,priority,token,sequence:++recordPhotoLoadSequence});
