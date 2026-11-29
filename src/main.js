@@ -1975,7 +1975,7 @@ async function renderDashboardReact(forceRefresh=false){
     }else{
       renderContent(stats,identityCount,error);
     }
-    dashboardStatsCache.set(cacheKey,{stats:failed&&cached?cached.stats:stats,identityCount:failed&&cached?cached.identityCount:identityCount,error:failed?'Não foi possível atualizar os indicadores. Exibindo os últimos dados disponíveis.':'',updatedAt:Date.now()});
+    dashboardStatsCache.set(cacheKey,{stats:failed&&cached?cached.stats:stats,identityCount:failed&&cached?cached.identityCount:identityCount,error:failed?'Não foi possível atualizar os indicadores. Exibindo os últimos dados disponíveis.':'',updatedAt:failed&&cached?cached.updatedAt:Date.now()});
     while(dashboardStatsCache.size>20)dashboardStatsCache.delete(dashboardStatsCache.keys().next().value);
     if(stalePhotoStats)void refreshDashboardPhotoStats().then(next=>{
       if(next&&current()){photoStats=next;const latest=dashboardStatsCache.get(cacheKey);if(latest)renderContent(latest.stats,latest.identityCount,latest.error||'')}
