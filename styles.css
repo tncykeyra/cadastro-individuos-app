@@ -2252,3 +2252,39 @@ button .app-icon{width:1.05em;height:1.05em}
 .search-control .app-icon{width:18px;height:18px}
 .warrant-alert-icon .app-icon,.dashboard-icon .app-icon{width:22px;height:22px}
 .smart-bundle-thumb .app-icon,.duplicate-record-photo .app-icon,.smart-candidate-photo .app-icon{width:24px;height:24px}
+
+
+/* Status de conexão em linha própria: não sobrepor os controles do cabeçalho. */
+.topbar{
+  height:92px!important;
+  min-height:92px!important;
+  position:sticky;
+}
+.topbar .offline-status{
+  position:absolute!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:6px!important;
+  left:50%!important;
+  transform:translateX(-50%)!important;
+  z-index:8!important;
+  margin:0!important;
+  max-width:calc(100% - 24px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:10px!important;
+  line-height:1.2;
+}
+.drawer{top:92px!important}
+.drawer-backdrop{top:92px!important;inset:92px 0 0!important}
+@media(min-width:900px){
+  .topbar{height:92px!important;min-height:92px!important}
+  .drawer{top:92px!important;max-height:calc(100dvh - 92px)}
+  .drawer-backdrop{top:92px!important;inset:92px 0 0!important}
+}
+@media(max-width:620px){
+  .topbar{height:92px!important;min-height:92px!important}
+  .topbar .offline-status{max-width:calc(100% - 20px);font-size:9px!important}
+  .drawer{top:92px!important}
+  .drawer-backdrop{top:92px!important;inset:92px 0 0!important}
+}
