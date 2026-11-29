@@ -64,7 +64,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
@@ -90,8 +90,8 @@ async function syncOfflineWork(){
  return{records,photos};
 }
 function updatePhotoOfflineReadiness(){
- const node=document.querySelector('#offlinePhotoReadiness');
- if(!node)return;
+ let node=document.querySelector('#offlinePhotoReadiness');
+ if(!node){node=document.createElement('span');node.id='offlinePhotoReadiness';node.className='offline-photo-readiness';node.hidden=true;node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(node)}
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  if(!userId||!cityId){node.hidden=true;return}
  node.hidden=false;
@@ -100,18 +100,22 @@ function updatePhotoOfflineReadiness(){
  if(progress?.status==='ready'){
   node.textContent='Fotos offline prontas';
   node.dataset.state='ready';
+  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:#39724f;';
   node.title='Todas as fotos de capa dos cards de indivíduos e veículos desta cidade foram armazenadas em baixa qualidade neste aparelho.';
  }else if(progress?.status==='loading'){
   node.textContent='Preparando fotos offline · '+count+'/'+(total||'…');
   node.dataset.state='loading';
+  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:var(--muted,#737b80);';
   node.title='O aplicativo está baixando e armazenando as miniaturas dos cards em segundo plano.';
  }else if(progress?.status==='partial'){
   node.textContent='Fotos offline pendentes · '+count+'/'+(total||'…');
   node.dataset.state='pending';
+  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:#9a6a20;';
   node.title='Ainda existem miniaturas que não foram armazenadas. Mantenha o aplicativo aberto e conectado à internet.';
  }else{
   node.textContent='Preparando fotos offline…';
   node.dataset.state='loading';
+  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:var(--muted,#737b80);';
   node.title='Aguarde o download das miniaturas de indivíduos e veículos.';
  }
 }
@@ -727,7 +731,7 @@ async function cacheCityCardThumbnail(path,url){
  photoBlobInflight.set(key,pending);
  try{return await pending}finally{photoBlobInflight.delete(key)}
 }
-const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set(),cityPhotoPrefetchProgress=new Map();
+const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
 let cityPhotoPrefetchTimer=null;
 function scheduleCityPhotoPrefetch(){
  if(cityPhotoPrefetchTimer!==null)clearTimeout(cityPhotoPrefetchTimer);
