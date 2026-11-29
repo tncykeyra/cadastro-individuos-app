@@ -19,7 +19,7 @@ test('PWA usa um novo cache de shell para descartar os arquivos da versão anter
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=158/);
+  assert.match(main, /sw\.js\?v=162/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -31,11 +31,9 @@ test('nova versão pública do aplicativo é identificada na interface', () => {
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {
-  assert.match(main, /status\.className='offline-status'/);
-  assert.match(main, /topbar\?\.append\(status\)/);
-  assert.match(main, /status\.textContent=online\?'Online':'Offline'/);
-  assert.match(main, /function getConnectionStatusRow\(\)\{return null\}/);
-  assert.match(main, /function updatePhotoOfflineReadiness\(\)\{return\}/);
+  assert.match(index, /connection-status-dot/);
+  assert.match(styles, /\.header-brand-mark \.connection-status-dot\.is-online/);
+  assert.match(styles, /\.header-brand-mark \.connection-status-dot\.is-offline/);
   assert.doesNotMatch(main, /connection-status-row/);
   assert.doesNotMatch(main, /Miniaturas offline: prontas|Baixando miniaturas|Miniaturas pendentes/);
 });
