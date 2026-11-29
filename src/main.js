@@ -627,6 +627,14 @@ async function loadPagedActive(entity,orderColumn){
    return warm.data;
   }
  }
+ // Fecha a pequena janela de corrida em que o pré-carregamento gravou o cache
+ // entre a primeira leitura do IndexedDB e a consulta ao mapa de promessas.
+ const cachedAfterPrefetch=await readCachedRecords(cacheKey,{allowStale:true});
+ if(cachedAfterPrefetch){
+  state.listTotal=cachedAfterPrefetch.count||0;state.serverPaged=true;
+  refreshExactCount(cachedAfterPrefetch.data||[]);
+  return cachedAfterPrefetch.data||[];
+ }
  const countPromise=countExact();
  let result=await buildQuery(page,true);
  if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await buildQuery(0,true)}
