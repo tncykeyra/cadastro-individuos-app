@@ -81,13 +81,13 @@ async function unseal(value, key) {
   return JSON.parse(new TextDecoder().decode(clear));
 }
 
-export async function cacheRecords({ userId, cityId, table, rows }) {
+export async function cacheRecords({ userId, cityId, table, rows, scope = 'all' }) {
   if (!userId || !cityId || !ALLOWED_TABLES.has(table) || !Array.isArray(rows)) return false;
   const db = await openDb();
   if (!db) return false;
   try {
     const key = await deviceKey(db);
-    const cacheKey = [userId, cityId, table].join(':');
+    const cacheKey = [userId, cityId, table, scope].join(':');
     const encrypted = await seal(rows, key);
     await new Promise((resolve, reject) => {
       const tx = db.transaction('records', 'readwrite');
@@ -99,12 +99,12 @@ export async function cacheRecords({ userId, cityId, table, rows }) {
   } catch { return false; }
 }
 
-export async function getCachedRecords({ userId, cityId, table }) {
+export async function getCachedRecords({ userId, cityId, table, scope = 'all' }) {
   if (!userId || !cityId || !ALLOWED_TABLES.has(table)) return null;
   const db = await openDb();
   if (!db) return null;
   try {
-    const cacheKey = [userId, cityId, table].join(':');
+    const cacheKey = [userId, cityId, table, scope].join(':');
     const item = await requestValue(db.transaction('records', 'readonly').objectStore('records').get(cacheKey));
     if (!item?.encrypted || item.user_id !== userId || item.city_id !== cityId) return null;
     return await unseal(item.encrypted, await deviceKey(db));
@@ -120,7 +120,7 @@ export async function enqueueMutation(mutation) {
   const encrypted = await seal({ ...mutation, id }, key);
   await new Promise((resolve, reject) => {
     const tx = db.transaction('mutations', 'readwrite');
-    tx.objectStore('mutations').put({ id, encrypted, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' });
+    tx.objectStore('mutations').put({ id, user_id: mutation.userId || null, city_id: mutation.payload.city_id, encrypted, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' });
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
