@@ -100,22 +100,22 @@ function updatePhotoOfflineReadiness(){
  if(progress?.status==='ready'){
   node.textContent='Fotos offline prontas';
   node.dataset.state='ready';
-  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:#39724f;';
+  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:#39724f;';
   node.title='Todas as fotos de capa dos cards de indivíduos e veículos desta cidade foram armazenadas em baixa qualidade neste aparelho.';
  }else if(progress?.status==='loading'){
   node.textContent='Preparando fotos offline · '+count+'/'+(total||'…');
   node.dataset.state='loading';
-  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:var(--muted,#737b80);';
+  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:var(--muted,#737b80);';
   node.title='O aplicativo está baixando e armazenando as miniaturas dos cards em segundo plano.';
  }else if(progress?.status==='partial'){
   node.textContent='Fotos offline pendentes · '+count+'/'+(total||'…');
   node.dataset.state='pending';
-  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:#9a6a20;';
+  node.style.cssText='font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:#9a6a20;';
   node.title='Ainda existem miniaturas que não foram armazenadas. Mantenha o aplicativo aberto e conectado à internet.';
  }else{
   node.textContent=navigator.onLine?'Preparando fotos offline…':'Fotos offline não verificadas';
   node.dataset.state=navigator.onLine?'loading':'pending';
-  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;margin-left:6px;color:var(--muted,#737b80);';
+  node.style.cssText='font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;margin-left:6px;color:var(--muted,#737b80);';
   node.title=navigator.onLine?'Aguarde o download das miniaturas de indivíduos e veículos.':'Conecte-se à internet para verificar e concluir o armazenamento das miniaturas.';
  }
 }
