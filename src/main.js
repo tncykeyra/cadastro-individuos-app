@@ -2891,8 +2891,8 @@ let recordPhotoLoadTimer=null,recordPhotoLoadRunning=false;
 function getPhotoBatchSize(){
  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection,type=String(connection?.effectiveType||'');
  if(connection?.saveData||type==='slow-2g'||type==='2g')return 2;
- if(type==='3g')return 3;
- return 5
+ if(type==='3g')return 2;
+ return 3
 }
 function scheduleRecordPhotoDrain(){
  if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning||!navigator.onLine)return;
