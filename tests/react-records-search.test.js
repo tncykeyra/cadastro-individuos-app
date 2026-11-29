@@ -16,7 +16,7 @@ test('pesquisa React oferece botão explícito e acionamento por Enter', () => {
 });
 
 test('pesquisa preserva limpeza automática, limite mínimo e orientação ao operador', () => {
-  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 40\)/);
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 5\)/);
   assert.match(component, /Digite ao menos 3 caracteres úteis/);
   assert.match(domain, /export function isUsefulSearch\(value, minimum = 3\)/);
   assert.match(main, /search_people_list/);
@@ -50,7 +50,7 @@ test('alfabeto fica logo abaixo da pesquisa em uma faixa horizontal deslizável'
 });
 
 test('pesquisa React usa debounce de 5 ms e inicia a consulta remota sem aguardar o cache para evitar consultas por tecla', () => {
-  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 40\)/);
+  assert.match(component, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 5\)/);
 });
 
 test('consulta remota começa em paralelo à leitura do cache local', () => {
