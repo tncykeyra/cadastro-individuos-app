@@ -30,7 +30,7 @@ test('a consulta e a contagem exata preservam o isolamento por cidade, letra e s
   const end = main.indexOf('async function loadRelatedSearch', start);
   const source = main.slice(start, end);
   assert.equal((source.match(/\.eq\('city_id',cityId\)/g) || []).length, 2);
-  assert.equal((source.match(/\.is\('archived_at',null'\)/g) || []).length, 2);
+  assert.equal((source.match(/\.is\('archived_at',null\)/g) || []).length, 2);
   assert.equal((source.match(/\.or\(/g) || []).length, 2);
   assert.match(source, /state\.session\?\.user\?\.id===userId/);
   assert.match(source, /state\.activeCityId===cityId/);
