@@ -128,7 +128,7 @@ function updateOfflineStatus(){
  status.textContent=online?'Online':'Offline · dados salvos neste aparelho';
  status.dataset.state=online?'online':'offline';
  status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';status.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;padding:5px 8px;border-radius:999px;margin-left:auto;color:'+(online?'#16734a':'#9a5b00')+';background:'+(online?'#e8f5ed':'#fff3d8')+';';
- void pendingMutationCount().then(count=>{if(count&&status.isConnected)status.textContent=(navigator.onLine?'Online':'Offline · dados salvos neste aparelho')+' · '+count+' pendência(s)'});
+ void pendingMutationCount(state.session?.user?.id).then(count=>{if(count&&status.isConnected)status.textContent=(navigator.onLine?'Online':'Offline · dados salvos neste aparelho')+' · '+count+' pendência(s)'});
  updatePhotoOfflineReadiness();
 }
 window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error))});
@@ -718,7 +718,7 @@ async function resolveCachedCardPreview(path,url){
  })();
  photoBlobInflight.set(key,pending);try{return await pending||''}finally{photoBlobInflight.delete(key)}
 }
-async function isWifiForPhotoPrefetch(){
+function isWifiForPhotoPrefetch(){
  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
  // Sem informação confiável do tipo de rede, não inicia downloads automáticos.
  return navigator.onLine&&String(connection?.type||'').toLowerCase()==='wifi'&&!connection?.saveData;
@@ -946,10 +946,26 @@ async function loadPagedActive(entity,orderColumn){
   return cachedRows;
  }
  if(!navigator.onLine){
-  const local=await getCachedRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter});
-  const pending=await getPendingMutations({userId,table:entity,cityId});
-  if(local||pending.length){const visible=await mergePendingRecords(local||[],entity,userId,cityId,orderColumn);state.listTotal=visible.length;state.serverPaged=true;if(visible.length||local)return visible}
-  throw new Error('Esta página ainda não foi armazenada neste aparelho. Conecte-se à internet para carregá-la.');
+  const [cachedPages,exactPage,pending]=await Promise.all([
+   getCachedRecordPages({userId,cityId,table:entity}),
+   getCachedRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter}),
+   getPendingMutations({userId,table:entity,cityId}),
+  ]);
+  const byId=new Map((cachedPages||[]).map(record=>[String(record.id),record]));
+  for(const record of exactPage||[])if(record?.id)byId.set(String(record.id),record);
+  for(const mutation of pending){
+   const record=mutation.payload;if(!record?.id)continue;
+   byId.set(String(record.id),{...(byId.get(String(record.id))||{}),...record,_offlinePending:true});
+  }
+  let localRows=[...byId.values()];
+  if(entity==='people'&&letter!=='all'){
+   const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
+   localRows=localRows.filter(record=>fold(record.full_name).startsWith(letter));
+  }
+  localRows.sort((a,b)=>String(a[orderColumn]||'').localeCompare(String(b[orderColumn]||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
+  state.listTotal=localRows.length;state.serverPaged=true;
+  if(localRows.length)return localRows.slice(page*pageSize,(page+1)*pageSize);
+  throw new Error('Nenhum cadastro desta cidade foi armazenado neste aparelho. Conecte-se à internet para carregar os registros antes de trabalhar offline.');
  }
  const prefetched=alphabetPagePrefetches.get(cacheKey);
  if(prefetched){
@@ -2138,6 +2154,16 @@ async function openSmartExisting(id,kind){
 }
 async function loadPage(){if(!state.session){authPage();return}if(state.page==='photoSearch')state.page='people';if(state.page==='team'&&!isAdmin())state.page='dashboard';if(state.page==='fiscalization'&&!canUseFiscalization()){state.page='dashboard';toast('A aba Fiscalização está disponível somente para Lençóis Paulista.')}if(state.page==='cities'&&!isMasterAdmin())state.page='dashboard';if(state.page==='systemTests')state.page=isAdmin()?'maintenance':'dashboard';if(state.page==='history'&&!isAdmin())state.page='dashboard';if(['review','maintenance'].includes(state.page)&&!isAdmin())state.page='dashboard';if(state.page==='warrants'&&!['operator','admin'].includes(state.profile?.role))state.page='people';if(state.page!=='dashboard'&&cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}if(state.page!=='warrants'&&warrantReactRoot){warrantReactRoot.unmount();warrantReactRoot=null}state.selected=null;saveLastView();nav();loadingPage();try{if(state.page==='dashboard')await renderDashboard();else if(['people','vehicles'].includes(state.page)){await loadRecords();await renderRecords()}else if(state.page==='warrants')await renderWarrants();else if(state.page==='vehicleInterest'){const {renderVehicleInterestPage,wireVehicleInterestActions}=await loadVehicleInterestModule();const city=state.cities.find(item=>item.id===state.activeCityId);frame(await renderVehicleInterestPage(state.client,{cityId:state.activeCityId,cityName:city?.name||'',userId:state.session.user.id,resolvePhoto:signedPhoto}));wireVehicleInterestActions(state.client,{cityId:state.activeCityId,cityName:city?.name||'',userId:state.session.user.id,resolvePhoto:signedPhoto,onRefresh:async()=>{const input=$('#interestSearch'),restore=input&&document.activeElement===input,selection=restore?{start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection}:null;await loadPage();if(restore){const next=$('#interestSearch');if(next){next.focus({preventScroll:true});if(selection)next.setSelectionRange(selection.start,selection.end,selection.direction)}}}})}else if(state.page==='fiscalization'){const {renderFiscalizationPage,wireFiscalizationActions}=await loadFiscalizationModule();if(!fiscalizationActionsWired){wireFiscalizationActions(state.client,isAdmin,async()=>{if(state.page==='fiscalization')await loadPage()},toast);fiscalizationActionsWired=true}frame(await renderFiscalizationPage(state.client,isAdmin()))}else if(state.page==='team')await renderTeam();else if(state.page==='cities')await renderCities();else if(state.page==='history')await renderHistory();else if(state.page==='smart')frame(renderIntelligentEntry(state.smartInitialKind));else if(state.page==='review')await renderSmartReviewPage();else if(state.page==='maintenance')await renderMaintenancePage()}catch(e){frame('<div class="error-box">'+esc(msg(e))+'</div>')}}
 async function galleryPhotos(entity,record){
+  if(!navigator.onLine){
+    const cachedRefs=await readCardPhotoRefs(entity,[record]);
+    const saved=cachedRefs.get(String(record.id))||[];
+    const sources=saved.length?saved:(record.photos?.length?record.photos:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]));
+    const normalized=normalizeRecordPhotos(sources,record.photo_path);
+    const urls=await galleryPhotoUrls(normalized.map(photo=>photo.photo_path));
+    const resolved=normalized.map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
+    const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
+    return resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+  }
   const {data,error}=await state.client.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).eq('entity_id',record.id).order('created_at',{ascending:true});
   if(error)console.warn('A galeria unificada não está disponível; vou tentar as fotos antigas.',error);
   const sources=error?[]:[...(data||[])],legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
@@ -2153,7 +2179,9 @@ async function galleryPhotos(entity,record){
   const normalized=normalizeRecordPhotos(sources,record.photo_path),urls=await galleryPhotoUrls(normalized.map(photo=>photo.photo_path));
   const resolved=normalized.map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-  return resolved.map(photo=>({...photo,is_cover:photo===cover}))
+  record.photos=resolved.map(photo=>({...photo,is_cover:photo===cover}));
+  await cacheCardPhotoRefs(entity,[record]);
+  return record.photos;
 }
 function parsePhotoCrop(value,portrait=false){const parts=String(value||'').match(/^(\d{1,3}(?:\.\d+)?)%\s+(\d{1,3}(?:\.\d+)?)%(?:\|z=([\d.]+))?$/);if(!parts)return{position:portrait?'50% 20%':'50% 50%',scale:1};let x=Math.max(0,Math.min(100,Number(parts[1]))),y=Math.max(0,Math.min(100,Number(parts[2])));if(portrait&&x===50&&y===50)y=20;return{position:x+'% '+y+'%',scale:Math.max(1,Math.min(3,Number(parts[3]||1)))}}
 function photoPosition(value,portrait=false){return parsePhotoCrop(value,portrait).position}
@@ -3397,14 +3425,14 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=154',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=155',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
   window.setInterval(()=>{if(document.visibilityState==='visible'){void checkForAppUpdate();applyAvailableUpdate()}},60*1000);
   window.addEventListener('focusout',applyAvailableUpdate,true);
 }
-async function initialize(){void openPhotoDb();if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});await loadUser(session);if(navigator.onLine)void syncPendingMutations(state.client).then(updateOfflineStatus).catch(()=>{});setTimeout(()=>void refreshDriveConnectionAlert(),1500)}}
+async function initialize(){void openPhotoDb();if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});await loadUser(session);if(navigator.onLine)void syncOfflineWork().catch(error=>console.warn('Sincronização offline inicial pendente.',error));setTimeout(()=>void refreshDriveConnectionAlert(),1500)}}
 
 document.addEventListener('click',async event=>{const target=event.target instanceof Element?event.target:null;const button=target?.closest('[data-record-pdf]');if(!button)return;event.preventDefault();event.stopPropagation();if(button.dataset.shareBusy==='true')return;const [entity,id]=String(button.dataset.recordPdf||'').split(':');if(!['people','vehicles'].includes(entity)||!id){toast('Não foi possível identificar o cadastro para compartilhar.');return}button.dataset.shareBusy='true';button.disabled=true;button.setAttribute('aria-busy','true');try{await generateRecordPdf(entity,id)}finally{if(button.isConnected){button.dataset.shareBusy='false';button.disabled=false;button.removeAttribute('aria-busy')}}},true);
 
