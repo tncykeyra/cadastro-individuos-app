@@ -560,7 +560,7 @@ async function resolveCachedCardPhoto(path,url){
   try{
    const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return '';
    const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return '';
-   const thumbnail=await makePhotoThumbnail(blob);await writeCachedPhoto(key,thumbnail,'card_thumbnails');
+   await writeCachedPhoto(key,blob,'card_thumbnails');
    const objectUrl=URL.createObjectURL(thumbnail);const previous=photoUrls.get(key);
    if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl
   }catch{return ''}
@@ -599,7 +599,7 @@ async function cacheCityCardThumbnail(path,url){
  try{
   const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return false;
   const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return false;
-  await writeCachedPhoto(key,await makeCardThumbnail(blob),'card_thumbnails');return true
+  await writeCachedPhoto(key,blob,'card_thumbnails');return true
  }catch{return false}
 }
 const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
