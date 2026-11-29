@@ -13,7 +13,7 @@ test('pesquisa de veículos usa paginação no servidor e transmite cidade, desl
   assert.match(main, /target_city_id:cityId,result_offset:page\*pageSize,result_limit:pageSize/);
   assert.match(main, /state\.serverPaged=true;state\.listTotal=total/);
   assert.match(main, /total_count/);
-  assert.match(main, /scope:'search:'\+normalizedQuery\+': '\+page/);
+  assert.match(main, /scope:'search:'\+normalizedQuery\+':'\+page/);
 });
 
 test('contagem de veículos é exata na listagem normal', () => {
