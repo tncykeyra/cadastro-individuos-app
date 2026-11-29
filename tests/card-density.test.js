@@ -43,8 +43,8 @@ test('modo miniatura fica limitado aos cartões das duas abas', () => {
 });
 
 test('versão, cache e atualização do service worker acompanham a correção', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.48');
-  assert.match(worker, /cadastro-app-shell-v185/);
+  assert.equal(JSON.parse(pkg).version, '2.52.49');
+  assert.match(worker, /cadastro-app-shell-v186/);
   assert.match(main, /sw\.js\?v=147/);
   assert.match(index, /card-density\.css\?v=5/);
 });
@@ -67,7 +67,7 @@ test('modo miniatura reduz também os cartões de indivíduos na listagem React 
 });
 
 test('miniaturas de cards ficam permanentes em 480px e prévias melhores são temporárias', () => {
-  assert.match(main, /cadastro-photo-cache-v1',4/);
+  assert.match(main, /cadastro-photo-cache-v1',5/);
   assert.match(main, /max=480/);
   assert.match(main, /quality:\.68/);
   assert.match(main, /max=1280/);

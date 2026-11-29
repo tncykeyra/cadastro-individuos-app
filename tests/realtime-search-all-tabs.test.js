@@ -77,7 +77,7 @@ test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade d
 
 
 test('cache local ampliado guarda miniaturas otimizadas, usa LRU e respeita a quota do aparelho', () => {
-  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',4\)/);
+  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',5\)/);
   assert.match(main, /createObjectStore\('records'/);
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
   assert.match(main, /max=640/);
@@ -115,7 +115,7 @@ test('cards carregam somente a capa em lotes de cinco e persistem a imagem no In
   assert.ok(main.includes('slice(0,getPhotoBatchSize())'));
   assert.ok(main.includes('galleryPhotosForRecords(photoEntity,batch,{coverOnly:true})'));
   assert.ok(main.includes('async function resolveCachedCardPhoto(path,url)'));
-  assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',4)"));
+  assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',5)"));
   assert.ok(main.includes("writeCachedPhoto(key,blob,'card_thumbnails')"));
   assert.ok(main.includes('URL.createObjectURL(thumbnail||blob)'));
   assert.ok(records.includes("'760px 0px'"));
