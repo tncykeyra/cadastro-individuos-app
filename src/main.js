@@ -89,6 +89,32 @@ async function syncOfflineWork(){
  if(records.synced||photos.synced)toast((records.synced+photos.synced)+' operação(ões) offline sincronizada(s).');
  return{records,photos};
 }
+function updatePhotoOfflineReadiness(){
+ const node=document.querySelector('#offlinePhotoReadiness');
+ if(!node)return;
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!userId||!cityId){node.hidden=true;return}
+ node.hidden=false;
+ const progress=cityPhotoPrefetchProgress.get(userId+':'+cityId);
+ const count=progress?.cached||0,total=progress?.total||0;
+ if(progress?.status==='ready'){
+  node.textContent='Fotos offline prontas';
+  node.dataset.state='ready';
+  node.title='Todas as fotos de capa dos cards de indivíduos e veículos desta cidade foram armazenadas em baixa qualidade neste aparelho.';
+ }else if(progress?.status==='loading'){
+  node.textContent='Preparando fotos offline · '+count+'/'+(total||'…');
+  node.dataset.state='loading';
+  node.title='O aplicativo está baixando e armazenando as miniaturas dos cards em segundo plano.';
+ }else if(progress?.status==='partial'){
+  node.textContent='Fotos offline pendentes · '+count+'/'+(total||'…');
+  node.dataset.state='pending';
+  node.title='Ainda existem miniaturas que não foram armazenadas. Mantenha o aplicativo aberto e conectado à internet.';
+ }else{
+  node.textContent='Preparando fotos offline…';
+  node.dataset.state='loading';
+  node.title='Aguarde o download das miniaturas de indivíduos e veículos.';
+ }
+}
 function updateOfflineStatus(){
  let status=document.querySelector('#offlineStatus');
  if(!status){status=document.createElement('span');status.id='offlineStatus';status.className='offline-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(status)}
@@ -96,7 +122,8 @@ function updateOfflineStatus(){
  status.textContent=online?'Online':'Offline · dados salvos neste aparelho';
  status.dataset.state=online?'online':'offline';
  status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';status.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;padding:5px 8px;border-radius:999px;margin-left:auto;color:'+(online?'#16734a':'#9a5b00')+';background:'+(online?'#e8f5ed':'#fff3d8')+';';
- void pendingMutationCount().then(count=>{if(count)status.textContent+=' · '+count+' pendência(s)'});
+ void pendingMutationCount().then(count=>{if(count&&status.isConnected)status.textContent=(navigator.onLine?'Online':'Offline · dados salvos neste aparelho')+' · '+count+' pendência(s)'});
+ updatePhotoOfflineReadiness();
 }
 window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error))});
 window.addEventListener('offline',updateOfflineStatus);
@@ -700,7 +727,7 @@ async function cacheCityCardThumbnail(path,url){
  photoBlobInflight.set(key,pending);
  try{return await pending}finally{photoBlobInflight.delete(key)}
 }
-const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
+const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set(),cityPhotoPrefetchProgress=new Map();
 let cityPhotoPrefetchTimer=null;
 function scheduleCityPhotoPrefetch(){
  if(cityPhotoPrefetchTimer!==null)clearTimeout(cityPhotoPrefetchTimer);
@@ -711,10 +738,12 @@ async function prefetchCityCardThumbnails(){
  if(!userId||!cityId||!state.client||!navigator.onLine)return;
  const runKey=userId+':'+cityId;
  if(cityPhotoPrefetchRuns.has(runKey)){cityPhotoPrefetchReruns.add(runKey);return cityPhotoPrefetchRuns.get(runKey)}
+ const progress={status:'loading',total:0,cached:0,failed:0};
+ cityPhotoPrefetchProgress.set(runKey,progress);updatePhotoOfflineReadiness();
  const run=(async()=>{
   const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
   const type=String(connection?.effectiveType||''),chunkSize=connection?.saveData?1:['slow-2g','2g'].includes(type)?1:type==='3g'?2:4;
-  const pageSize=100;
+  const pageSize=100,seenPaths=new Set();let complete=true;
   for(const entity of ['people','vehicles']){
    let offset=0;
    while(navigator.onLine&&state.session?.user?.id===userId&&state.activeCityId===cityId){
@@ -723,7 +752,7 @@ async function prefetchCityCardThumbnails(){
      .select('id,photo_path,photo_position')
      .eq('city_id',cityId).is('archived_at',null)
      .order('id').range(offset,offset+pageSize-1);
-    if(error){console.warn('Não foi possível listar os cadastros para pré-carregar as miniaturas.',{entity,error});break}
+    if(error){complete=false;console.warn('Não foi possível listar os cadastros para pré-carregar as miniaturas.',{entity,error});break}
     const records=data||[];
     if(!records.length)break;
     try{
@@ -733,29 +762,36 @@ async function prefetchCityCardThumbnails(){
      const covers=[];
      for(const record of records){
       const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-      if(cover?.photo_path&&cover?.url)covers.push({path:String(cover.photo_path),url:cover.url});
+      if(cover?.photo_path&&cover?.url&&!seenPaths.has(String(cover.photo_path))){seenPaths.add(String(cover.photo_path));covers.push({path:String(cover.photo_path),url:cover.url})}
      }
-     const unique=[...new Map(covers.map(item=>[item.path,item])).values()];
      const missing=[];
-     for(const item of unique){
+     for(const item of covers){
+      progress.total++;
       const key=cardPhotoCacheKey(item.path,'thumb');
-      if(key&&!await readCachedPhoto(key,'card_thumbnails'))missing.push(item);
+      if(key&&await readCachedPhoto(key,'card_thumbnails'))progress.cached++;
+      else missing.push(item);
      }
+     updatePhotoOfflineReadiness();
      for(let i=0;i<missing.length&&navigator.onLine;i+=chunkSize){
       const batch=missing.slice(i,i+chunkSize);
       const results=await Promise.all(batch.map(item=>cacheCityCardThumbnail(item.path,item.url)));
+      results.forEach(ok=>{if(ok)progress.cached++;else progress.failed++});
       const failed=batch.filter((item,index)=>!results[index]);
       if(failed.length)console.warn('Algumas miniaturas ainda não foram armazenadas.',{entity,failed:failed.length});
+      updatePhotoOfflineReadiness();
       if(type==='3g'||['slow-2g','2g'].includes(type))await new Promise(resolve=>setTimeout(resolve,180));
      }
-    }catch(error){console.warn('Falha ao preparar as miniaturas dos cadastros.',{entity,offset,error})}
+     if(missing.length&&(!navigator.onLine||missing.length>0&&progress.cached<progress.total-progress.failed)){complete=false}
+    }catch(error){complete=false;console.warn('Falha ao preparar as miniaturas dos cadastros.',{entity,offset,error})}
     if(records.length<pageSize)break;
     offset+=pageSize;
    }
-   if(!navigator.onLine||state.session?.user?.id!==userId||state.activeCityId!==cityId)return;
+   if(!navigator.onLine||state.session?.user?.id!==userId||state.activeCityId!==cityId){complete=false;break}
   }
- })().catch(error=>console.warn('Pré-carregamento das miniaturas da cidade interrompido.',error))
+  progress.status=complete&&navigator.onLine&&progress.failed===0?'ready':'partial';
+ })().catch(error=>{progress.status='partial';console.warn('Pré-carregamento das miniaturas da cidade interrompido.',error)})
  .finally(()=>{
+  updatePhotoOfflineReadiness();
   cityPhotoPrefetchRuns.delete(runKey);
   if(cityPhotoPrefetchReruns.delete(runKey)&&state.session?.user?.id===userId&&state.activeCityId===cityId)scheduleCityPhotoPrefetch()
  });
