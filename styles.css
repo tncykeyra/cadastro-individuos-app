@@ -2287,3 +2287,7 @@ button .app-icon{width:1.05em;height:1.05em}
   .drawer{top:108px!important}
   .drawer-backdrop{top:108px!important;inset:108px 0 0!important}
 }
+
+.connection-status-row .offline-photo-retry{border:1px solid #ffffff66;border-radius:999px;background:#ffffff12;color:#fff;padding:4px 9px;font-size:10px;font-weight:700;line-height:1.2;cursor:pointer}
+.connection-status-row .offline-photo-retry[hidden]{display:none!important}
+.connection-status-row .offline-photo-retry:active{transform:scale(.97)}

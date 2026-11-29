@@ -9,14 +9,14 @@ const [worker, main, pkg] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v189/);
+  assert.match(worker, /cadastro-app-shell-v190/);
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
   assert.match(worker, /keys\.filter\(key=>key!==CACHE\)/);
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=149/);
+  assert.match(main, /sw\.js\?v=151/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -24,7 +24,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.52');
+  assert.equal(JSON.parse(pkg).version, '2.52.53');
 });
 
 test('indicadores de conexão e fotos offline usam uma faixa própria e legível', () => {
@@ -46,4 +46,18 @@ test('download de miniaturas retoma quando o aplicativo volta ao primeiro plano'
 
 test('status Online/Offline também fica na faixa própria abaixo do cabeçalho', () => {
   assert.match(main, /getConnectionStatusRow\(\)\?\.append\(status\)/);
+});
+
+test('pré-carregamento consulta apenas colunas necessárias e diferencia falha de lista vazia', () => {
+ assert.match(main,/select\('id,photo_path'\)/);
+ assert.doesNotMatch(main,/select\('id,photo_path,photo_position'\)/);
+ assert.match(main,/progress\.status=.*'error'/);
+ assert.match(main,/progress\.status=.*'empty'/);
+});
+test('indicador mostra localização e oferece nova tentativa', () => {
+ assert.match(main,/Localizando fotos offline/);
+ assert.match(main,/offlinePhotoRetry/);
+});
+test('miniaturas de Drive podem ser baixadas pelo endpoint autenticado', () => {
+ assert.match(main,/DRIVE_FUNCTION_URL\+'\/photo\?id='/);
 });
