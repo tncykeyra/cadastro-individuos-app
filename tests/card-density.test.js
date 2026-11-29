@@ -67,7 +67,7 @@ test('modo miniatura reduz também os cartões de indivíduos na listagem React 
 });
 
 test('miniaturas de cards ficam permanentes em 480px e prévias melhores são temporárias', () => {
-  assert.match(main, /cadastro-photo-cache-v1',4/);
+  assert.match(main, /cadastro-photo-cache-v1',5/);
   assert.match(main, /max=480/);
   assert.match(main, /quality:\.68/);
   assert.match(main, /max=1280/);
