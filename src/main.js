@@ -422,8 +422,8 @@ function showMenuHint(userId){if(!userId)return;const key='cadastro-menu-logo-hi
 function openPhotoDb(){
  if(!('indexedDB' in window))return Promise.resolve(null);
  if(!photoDbPromise)photoDbPromise=new Promise(resolve=>{
-  const request=indexedDB.open('cadastro-photo-cache-v1',4);
-  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('card_thumbnails'))db.createObjectStore('card_thumbnails',{keyPath:'key'});if(!db.objectStoreNames.contains('photo_previews'))db.createObjectStore('photo_previews',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
+  const request=indexedDB.open('cadastro-photo-cache-v1',5);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('card_thumbnails'))db.createObjectStore('card_thumbnails',{keyPath:'key'});if(!db.objectStoreNames.contains('photo_previews'))db.createObjectStore('photo_previews',{keyPath:'key'});if(!db.objectStoreNames.contains('card_photo_refs'))db.createObjectStore('card_photo_refs',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
   request.onsuccess=()=>{const db=request.result;void (async()=>{try{const rows=await new Promise(resolve=>{const q=db.transaction('records','readonly').objectStore('records').getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])});let migrated=true;for(const item of rows){const parsed=parseRecordCacheKey(item.key);if(!parsed||!await cacheRecords({...parsed,rows:item.data||[],count:item.count||0,ttl:Math.max(1000,Number(item.expires_at||Date.now()+300000)-Date.now())})){migrated=false;break}}if(migrated)db.transaction('records','readwrite').objectStore('records').clear()}catch{}})().finally(()=>{if(!photoCachePersistRequested&&navigator.storage?.persist){photoCachePersistRequested=true;void navigator.storage.persist().catch(()=>false)}resolve(db)})};request.onerror=()=>resolve(null)
  });
  return photoDbPromise
@@ -596,6 +596,38 @@ async function cacheDisplayedPhoto(path,url){
 
 // Cards usam URL de objeto do IndexedDB. Assim, a foto só aparece depois de
 // entrar no cache persistente e não precisa ser baixada novamente na próxima visita.
+async function cacheCardPhotoRefs(entity,records){
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!userId||!cityId||!['people','vehicles'].includes(entity)||!Array.isArray(records)||!records.length)return;
+ const db=await openPhotoDb();if(!db)return;
+ await Promise.all(records.filter(record=>record?.id).map(record=>new Promise(resolve=>{
+  try{
+   const key=[userId,cityId,entity,String(record.id)].join(':');
+   const tx=db.transaction('card_photo_refs','readwrite'),store=tx.objectStore('card_photo_refs'),request=store.get(key);
+   request.onsuccess=()=>{
+    const previous=request.result?.photos||[],incoming=(record.photos||[]).filter(photo=>photo?.photo_path).map(photo=>({photo_path:String(photo.photo_path),is_cover:Boolean(photo.is_cover),crop_position:photo.crop_position||'50% 50%',created_at:photo.created_at||null,sort_order:photo.sort_order??null,id:photo.id||null}));
+    const merged=new Map(previous.map(photo=>[photo.photo_path,photo]));
+    for(const photo of incoming)merged.set(photo.photo_path,{...merged.get(photo.photo_path),...photo});
+    const photos=[...merged.values()];
+    if(photos.length)store.put({key,user_id:userId,city_id:cityId,entity,record_id:String(record.id),photos,updated_at:Date.now()});
+   };
+   tx.oncomplete=resolve;tx.onerror=tx.onabort=resolve;
+  }catch{resolve()}
+ })));
+}
+async function readCardPhotoRefs(entity,records){
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!userId||!cityId||!Array.isArray(records)||!records.length)return new Map();
+ const db=await openPhotoDb();if(!db)return new Map();
+ return new Promise(resolve=>{
+  try{
+   const wanted=new Set(records.map(record=>[userId,cityId,entity,String(record.id)].join(':')));
+   const request=db.transaction('card_photo_refs','readonly').objectStore('card_photo_refs').getAll();
+   request.onsuccess=()=>resolve(new Map((request.result||[]).filter(item=>wanted.has(item.key)&&item.user_id===userId&&item.city_id===cityId&&item.entity===entity).map(item=>[String(item.record_id),item.photos||[]])));
+   request.onerror=()=>resolve(new Map());
+  }catch{resolve(new Map())}
+ });
+}
 function cardPhotoCacheKey(path,kind='thumb'){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  return userId&&cityId&&path?userId+':'+cityId+':card-'+kind+':'+String(path):''
@@ -2064,9 +2096,10 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   // Offline: não consulta Supabase. Usa o caminho da foto já salvo no registro
   // e recupera a miniatura de 480 px no IndexedDB para montar os cards.
   if(!navigator.onLine){
-    const offlineSources=new Map();
+    const offlineSources=new Map(),cachedRefs=await readCardPhotoRefs(entity,records);
     for(const record of records){
-      const sources=record.photos?.length?record.photos:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]);
+      const savedRefs=cachedRefs.get(String(record.id))||[];
+      const sources=savedRefs.length?savedRefs:(record.photos?.length?record.photos:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]));
       const photos=normalizeRecordPhotos(sources,record.photo_path);
       record.photo_count=photos.length;
       record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
@@ -2109,6 +2142,7 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
     record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
     pending.push(...record.photos.map(photo=>photo.photo_path))
   }
+  await cacheCardPhotoRefs(entity,records);
   const urls=await galleryPhotoUrls(pending);
   for(const record of records){
     const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
