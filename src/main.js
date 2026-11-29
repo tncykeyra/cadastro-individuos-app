@@ -131,8 +131,8 @@ function updateOfflineStatus(){
  void pendingMutationCount(state.session?.user?.id).then(count=>{if(count&&status.isConnected)status.textContent=(navigator.onLine?'Online':'Offline · dados salvos neste aparelho')+' · '+count+' pendência(s)'});
  updatePhotoOfflineReadiness();
 }
-window.addEventListener('online',()=>{updateOfflineStatus();if(state.client){void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error));scheduleCityOfflineSnapshotSync()}});
-window.addEventListener('offline',()=>{for(const progress of cityPhotoPrefetchProgress.values())if(progress.status==='loading')progress.status='partial';updateOfflineStatus()});
+window.addEventListener('online',()=>{updateOfflineStatus();updateOfflineDataReadiness();if(state.client){void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error));scheduleCityOfflineSnapshotSync()}});
+window.addEventListener('offline',()=>{for(const progress of cityPhotoPrefetchProgress.values())if(progress.status==='loading')progress.status='partial';updateOfflineStatus();updateOfflineDataReadiness()});
 updateOfflineStatus();
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
 function setCardDensity(value){
@@ -759,7 +759,7 @@ async function cacheCityCardThumbnail(path,url=''){
  photoBlobInflight.set(key,pending);
  try{return await pending}finally{photoBlobInflight.delete(key)}
 }
-const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map();
+const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map(),cityOfflineMetaLoads=new Set();
 let cityOfflineSyncTimer=null;
 function updateOfflineDataReadiness(){
  let node=document.querySelector('#offlineDataReadiness'),retry=document.querySelector('#offlineDataRetry');
@@ -769,7 +769,21 @@ function updateOfflineDataReadiness(){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  if(!userId||!cityId){node.hidden=true;retry.hidden=true;return}
  node.hidden=false;
- const p=cityOfflineSyncProgress.get(userId+':'+cityId);
+ const key=userId+':'+cityId;
+ let p=cityOfflineSyncProgress.get(key);
+ if(!p&&!cityOfflineMetaLoads.has(key)){
+  cityOfflineMetaLoads.add(key);
+  void Promise.all([
+   getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
+   getCachedRecords({userId,cityId,table:'vehicles',scope:'offline-sync-meta'})
+  ]).then(([peopleMeta,vehicleMeta])=>{
+   const a=peopleMeta?.[0],b=vehicleMeta?.[0];
+   if(a?.completed&&b?.completed){
+    const meta=a.completedAt>=b.completedAt?a:b;
+    cityOfflineSyncProgress.set(key,{status:'ready',people:Number(meta.people??a.count??0),vehicles:Number(meta.vehicles??b.count??0),photosReady:Boolean(a.photosReady&&b.photosReady),updatedAt:Number(meta.completedAt||0)});
+   }
+  }).finally(()=>{cityOfflineMetaLoads.delete(key);updateOfflineDataReadiness()});
+ }
  retry.hidden=!navigator.onLine||p?.status==='syncing';
  if(p?.status==='syncing'){
   node.textContent='Preparando dados offline · '+p.entityLabel+' · '+p.current+'/'+(p.total||'…');
@@ -798,14 +812,18 @@ async function syncCityOfflineSnapshot({force=false}={}){
  const runKey=userId+':'+cityId;
  if(cityOfflineSyncRuns.has(runKey))return cityOfflineSyncRuns.get(runKey);
  const last=cityOfflineSyncLastRun.get(runKey)||0;
- if(!force&&Date.now()-last<10*60*1000){
-  const [peopleMeta,vehicleMeta]=await Promise.all([
-   getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
-   getCachedRecords({userId,cityId,table:'vehicles',scope:'offline-sync-meta'})
-  ]);
-  const complete=peopleMeta?.[0]?.completed&&vehicleMeta?.[0]?.completed;
-  const photosPending=isWifiForPhotoPrefetch()&&(!peopleMeta?.[0]?.photosReady||!vehicleMeta?.[0]?.photosReady);
-  if(complete&&!photosPending)return;
+ const [peopleMeta,vehicleMeta]=await Promise.all([
+  getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
+  getCachedRecords({userId,cityId,table:'vehicles',scope:'offline-sync-meta'})
+ ]);
+ const metaComplete=peopleMeta?.[0]?.completed&&vehicleMeta?.[0]?.completed;
+ const completedAt=Math.min(Number(peopleMeta?.[0]?.completedAt||0),Number(vehicleMeta?.[0]?.completedAt||0));
+ const photosPending=isWifiForPhotoPrefetch()&&(!peopleMeta?.[0]?.photosReady||!vehicleMeta?.[0]?.photosReady);
+ if(!force&&metaComplete&&Date.now()-Math.max(last,completedAt)<10*60*1000&&!photosPending){
+  cityOfflineSyncLastRun.set(runKey,Math.max(last,completedAt));
+  const meta=peopleMeta[0];
+  cityOfflineSyncProgress.set(runKey,{status:'ready',people:Number(meta.people??peopleMeta[0].count??0),vehicles:Number(meta.vehicles??vehicleMeta[0].count??0),photosReady:Boolean(peopleMeta[0].photosReady&&vehicleMeta[0].photosReady),updatedAt:completedAt});
+  updateOfflineDataReadiness();return;
  }
  const progress={status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,updatedAt:0};
  cityOfflineSyncProgress.set(runKey,progress);updateOfflineDataReadiness();
