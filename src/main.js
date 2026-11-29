@@ -388,8 +388,8 @@ function showMenuHint(userId){if(!userId)return;const key='cadastro-menu-logo-hi
 function openPhotoDb(){
  if(!('indexedDB' in window))return Promise.resolve(null);
  if(!photoDbPromise)photoDbPromise=new Promise(resolve=>{
-  const request=indexedDB.open('cadastro-photo-cache-v1',3);
-  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('photo_previews'))db.createObjectStore('photo_previews',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
+  const request=indexedDB.open('cadastro-photo-cache-v1',4);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('card_thumbnails'))db.createObjectStore('card_thumbnails',{keyPath:'key'});if(!db.objectStoreNames.contains('photo_previews'))db.createObjectStore('photo_previews',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
   request.onsuccess=()=>{const db=request.result;if(!photoCachePersistRequested&&navigator.storage?.persist){photoCachePersistRequested=true;void navigator.storage.persist().catch(()=>false)}resolve(db)};request.onerror=()=>resolve(null)
  });
  return photoDbPromise
@@ -406,6 +406,16 @@ async function readCachedPhoto(key,storeName='photos'){
  }catch{resolve(null)}})
 }
 async function makePhotoThumbnail(blob){
+ try{
+  if(!('createImageBitmap' in window)||!('OffscreenCanvas' in window))return blob;
+  const bitmap=await createImageBitmap(blob),max=640,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+  if(scale>=1&&blob.size<180*1024){bitmap.close();return blob}
+  const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
+  const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  return await canvas.convertToBlob({type:'image/webp',quality:.74})
+ }catch{return blob}
+}
+async function makeCardThumbnail(blob){
  try{
   if(!('createImageBitmap' in window)||!('OffscreenCanvas' in window))return blob;
   const bitmap=await createImageBitmap(blob),max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
@@ -433,22 +443,22 @@ async function pruneLocalCache(db){
  photoCachePrunePromise=(async()=>{
   try{
    const readAll=name=>new Promise(resolve=>{const q=db.transaction(name).objectStore(name).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])});
-   const [photos,previews,records,byteLimit]=await Promise.all([readAll('photos'),readAll('photo_previews'),readAll('records'),photoCacheByteLimit()]);
+   const [photos,thumbnails,previews,records,byteLimit]=await Promise.all([readAll('photos'),readAll('card_thumbnails'),readAll('photo_previews'),readAll('records'),photoCacheByteLimit()]);
    let photoBytes=photos.reduce((sum,item)=>sum+(item.blob?.size||0),0);
    photos.sort((a,b)=>(a.last_access_at||a.updated_at||0)-(b.last_access_at||b.updated_at||0));
-   const removePhotos=[];
-   while(photos.length>10000||photoBytes>byteLimit){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
+   const removePhotos=[];while(photos.length>1000||photoBytes>256*1024*1024){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
+   let thumbnailBytes=thumbnails.reduce((sum,item)=>sum+(item.blob?.size||0),0);
+   thumbnails.sort((a,b)=>(a.last_access_at||a.updated_at||0)-(b.last_access_at||b.updated_at||0));
+   const removeThumbnails=[];while(thumbnails.length>PHOTO_CACHE_MAX_ITEMS||thumbnailBytes>byteLimit){const item=thumbnails.shift();if(!item)break;thumbnailBytes-=item.blob?.size||0;removeThumbnails.push(item.key);photoCachedKeys.delete(item.key)}
    let previewBytes=previews.reduce((sum,item)=>sum+(item.blob?.size||0),0);
    previews.sort((a,b)=>(a.last_access_at||a.updated_at||0)-(b.last_access_at||b.updated_at||0));
-   const removePreviews=[];
-   while(previews.length>300||previewBytes>128*1024*1024||(previews[0]&&Number(previews[0].expires_at||0)<=Date.now())){
-    const item=previews.shift();if(!item)break;previewBytes-=item.blob?.size||0;removePreviews.push(item.key)
-   }
+   const removePreviews=[];while(previews.length>300||previewBytes>128*1024*1024||(previews[0]&&Number(previews[0].expires_at||0)<=Date.now())){const item=previews.shift();if(!item)break;previewBytes-=item.blob?.size||0;removePreviews.push(item.key)}
    records.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
    const removeRecords=[];while(records.length>80){const item=records.shift();if(item)removeRecords.push(item.key)}
-   if(removePhotos.length||removePreviews.length||removeRecords.length){
-    const tx=db.transaction(['photos','photo_previews','records'],'readwrite');
+   if(removePhotos.length||removeThumbnails.length||removePreviews.length||removeRecords.length){
+    const tx=db.transaction(['photos','card_thumbnails','photo_previews','records'],'readwrite');
     removePhotos.forEach(key=>tx.objectStore('photos').delete(key));
+    removeThumbnails.forEach(key=>tx.objectStore('card_thumbnails').delete(key));
     removePreviews.forEach(key=>tx.objectStore('photo_previews').delete(key));
     removeRecords.forEach(key=>tx.objectStore('records').delete(key))
    }
@@ -458,7 +468,7 @@ async function pruneLocalCache(db){
 }
 async function writeCachedPhoto(key,blob,storeName='photos'){
  const db=await openPhotoDb();if(!db||!blob)return;
- const optimized=storeName==='photo_previews'?await makePhotoPreview(blob):await makePhotoThumbnail(blob);
+ const optimized=storeName==='photo_previews'?await makePhotoPreview(blob):storeName==='card_thumbnails'?await makeCardThumbnail(blob):await makePhotoThumbnail(blob);
  await new Promise(resolve=>{try{
   const item={key,blob:optimized,updated_at:Date.now(),last_access_at:Date.now()};
   if(storeName==='photo_previews')item.expires_at=Date.now()+24*60*60*1000;
@@ -489,8 +499,8 @@ async function clearPhotoCache(userId){
  for(const key of photoCachedKeys)if(key.startsWith(prefix))photoCachedKeys.delete(key);
  const db=await openPhotoDb();if(!db)return;
  await new Promise(resolve=>{try{
-  const tx=db.transaction(['photos','photo_previews','records'],'readwrite');
-  for(const name of ['photos','photo_previews','records']){const store=tx.objectStore(name),request=store.getAllKeys();request.onsuccess=()=>{for(const key of request.result)if(String(key).startsWith(prefix))store.delete(key)}}
+  const tx=db.transaction(['photos','card_thumbnails','photo_previews','records'],'readwrite');
+  for(const name of ['photos','card_thumbnails','photo_previews','records']){const store=tx.objectStore(name),request=store.getAllKeys();request.onsuccess=()=>{for(const key of request.result)if(String(key).startsWith(prefix))store.delete(key)}}
   tx.oncomplete=tx.onerror=()=>resolve()
  }catch{resolve()}})
 }
@@ -543,14 +553,14 @@ async function resolveCachedCardPhoto(path,url){
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
  if(!userId||!path||!url||externalPhotoUrl(path)||!key)return url||'';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
- const cached=await readCachedPhoto(key,'photos');
+ const cached=await readCachedPhoto(key,'card_thumbnails');
  if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||url}
  const pending=(async()=>{
   try{
    const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return '';
    const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return '';
-   const thumbnail=await makePhotoThumbnail(blob);await writeCachedPhoto(key,thumbnail,'photos');
+   const thumbnail=await makePhotoThumbnail(blob);await writeCachedPhoto(key,thumbnail,'card_thumbnails');
    const objectUrl=URL.createObjectURL(thumbnail);const previous=photoUrls.get(key);
    if(previous?.startsWith('blob:'))URL.revokeObjectURL(previous);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl
   }catch{return ''}
@@ -585,11 +595,11 @@ async function resolveCachedCardPreview(path,url){
 }
 async function cacheCityCardThumbnail(path,url){
  const key=cardPhotoCacheKey(path,'thumb');if(!key||!path||!url||externalPhotoUrl(path))return false;
- if(await readCachedPhoto(key,'photos'))return true;
+ if(await readCachedPhoto(key,'card_thumbnails'))return true;
  try{
   const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return false;
   const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return false;
-  await writeCachedPhoto(key,await makePhotoThumbnail(blob),'photos');return true
+  await writeCachedPhoto(key,await makeCardThumbnail(blob),'card_thumbnails');return true
  }catch{return false}
 }
 const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
@@ -612,7 +622,7 @@ async function prefetchCityCardThumbnails(){
     if(error){console.warn('Não foi possível listar as miniaturas da cidade.',error);break}
     const records=data||[];if(!records.length)break;
     const missing=[];
-    for(const record of records){if(!record.photo_path)continue;const key=cardPhotoCacheKey(record.photo_path,'thumb');if(key&&!await readCachedPhoto(key,'photos'))missing.push(record)}
+    for(const record of records){if(!record.photo_path)continue;const key=cardPhotoCacheKey(record.photo_path,'thumb');if(key&&!await readCachedPhoto(key,'card_thumbnails'))missing.push(record)}
     const paths=[...new Set(missing.map(record=>String(record.photo_path)))],urls=await galleryPhotoUrls(paths);
     for(let i=0;i<missing.length&&navigator.onLine;i+=chunkSize){
      const batch=missing.slice(i,i+chunkSize);
