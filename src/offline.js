@@ -133,6 +133,74 @@ export async function enqueueMutation(mutation) {
   return id;
 }
 
+export async function getPendingMutations({ userId, table, cityId } = {}) {
+  if (!userId) return [];
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    const rows = await requestValue(db.transaction('mutations', 'readonly').objectStore('mutations').getAll());
+    const key = await deviceKey(db);
+    const selected = rows.filter(row => row.user_id === userId && row.status !== 'done' && (!table || row.encrypted) && (!cityId || row.city_id === cityId));
+    const result = [];
+    for (const row of selected) {
+      try {
+        const mutation = await unseal(row.encrypted, key);
+        if (mutation && (!table || mutation.table === table)) result.push(mutation);
+      } catch { /* Um item corrompido não impede a leitura dos demais. */ }
+    }
+    return result;
+  } catch { return []; }
+}
+
+export async function enqueuePhoto({ userId, entity, recordId, file, forceCover = false, neverCover = false }) {
+  if (!userId || !['people', 'vehicles'].includes(entity) || !recordId || !file) throw new Error('Dados da foto offline inválidos.');
+  if (!String(file.type || '').startsWith('image/') || file.size > 5 * 1024 * 1024) throw new Error('A foto deve ser uma imagem de até 5 MB.');
+  const db = await openDb();
+  if (!db) throw new Error('Armazenamento offline indisponível neste aparelho.');
+  const id = crypto.randomUUID();
+  const key = await deviceKey(db);
+  const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+  const encrypted = await seal({ bytes, name: file.name || 'foto', type: file.type || 'image/jpeg' }, key);
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('blobs', 'readwrite');
+    tx.objectStore('blobs').put({ id, user_id: userId, entity, record_id: recordId, force_cover: forceCover, never_cover: neverCover, encrypted, status: 'pending', attempts: 0, created_at: Date.now() });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  return id;
+}
+
+export async function getPendingPhotos(userId) {
+  if (!userId) return [];
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    const rows = await requestValue(db.transaction('blobs', 'readonly').objectStore('blobs').getAll());
+    const key = await deviceKey(db), result = [];
+    for (const row of rows.filter(item => item.user_id === userId && item.status !== 'done')) {
+      try {
+        const content = await unseal(row.encrypted, key);
+        result.push({ ...row, file: new File([new Uint8Array(content.bytes)], content.name, { type: content.type }) });
+      } catch { /* Preserva o item para revisão, sem interromper a fila. */ }
+    }
+    return result.sort((a, b) => a.created_at - b.created_at);
+  } catch { return []; }
+}
+
+export async function updatePendingPhoto(id, changes) {
+  const db = await openDb();
+  if (!db || !id) return false;
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('blobs', 'readwrite'), store = tx.objectStore('blobs'), get = store.get(id);
+      get.onsuccess = () => { if (get.result) store.put({ ...get.result, ...changes }); };
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch { return false; }
+}
+
 export async function pendingMutationCount() {
   const db = await openDb();
   if (!db) return 0;
