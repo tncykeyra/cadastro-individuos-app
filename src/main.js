@@ -430,9 +430,10 @@ async function readCachedRecords(key,{allowStale=false}={}){
  const db=await openPhotoDb();if(!db)return null;
  return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;if(item&&(item.expires_at>Date.now()||allowStale)){recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);resolve(item)}else resolve(null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
 }
-async function writeCachedRecords(key,data,count){
+async function writeCachedRecords(key,data,count,ttl=300000){
  if(!Array.isArray(data))return;
  const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+300000};
+ if(Number.isFinite(ttl)&&ttl!==300000)item.expires_at=now+ttl;
  recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);
  const db=await openPhotoDb();if(!db)return;
  await new Promise(resolve=>{try{const q=db.transaction('records','readwrite').objectStore('records').put(item);q.onsuccess=q.onerror=()=>resolve()}catch{resolve()}});
