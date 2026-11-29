@@ -4,7 +4,7 @@ const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
 // Pré-cache de todas as capas dos cards para consulta offline.
 // O download automático de miniaturas exige conexão Wi-Fi.
 // A hidratação das capas também consulta o IndexedDB ao perder a conexão.
-const CACHE = 'cadastro-app-shell-v193';
+const CACHE = 'cadastro-app-shell-v194';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
@@ -33,6 +33,28 @@ self.addEventListener('install', event => {
         const response = await fetch(url, { cache: 'reload' });
         if (response.ok) await cache.put(url, response.clone());
       }));
+    }
+    // O manifesto do Vite lista também os módulos carregados por importação dinâmica.
+    // Pré-armazenar esses arquivos evita falhas ao abrir fichas e módulos pela primeira vez offline.
+    try {
+      const manifestUrl = new URL('.vite/manifest.json', self.registration.scope);
+      const manifestResponse = await fetch(manifestUrl, { cache: 'reload' });
+      if (manifestResponse.ok) {
+        const manifest = await manifestResponse.json();
+        const buildAssets = new Set();
+        for (const entry of Object.values(manifest)) {
+          if (entry.file) buildAssets.add(entry.file);
+          for (const file of [...(entry.css || []), ...(entry.assets || [])]) buildAssets.add(file);
+        }
+        await Promise.allSettled([...buildAssets].map(async file => {
+          const assetUrl = new URL(file, self.registration.scope);
+          if (assetUrl.origin !== self.location.origin || !assetUrl.pathname.startsWith(base)) return;
+          const response = await fetch(assetUrl, { cache: 'reload' });
+          if (response.ok) await cache.put(assetUrl.href, response.clone());
+        }));
+      }
+    } catch (error) {
+      console.warn('Não foi possível pré-carregar todos os módulos do aplicativo.', error);
     }
     await self.skipWaiting();
   })());
