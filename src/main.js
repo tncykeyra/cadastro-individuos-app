@@ -491,11 +491,12 @@ async function writeCachedPhoto(key,blob,storeName='photos'){
  void pruneLocalCache(db)
 }
 async function readCachedRecords(key,{allowStale=false}={}){
+ const useStale=allowStale||!navigator.onLine;
  const memory=recordMemoryCache.get(key);
- if(memory&&(memory.expires_at>Date.now()||allowStale)){recordMemoryCache.delete(key);recordMemoryCache.set(key,memory);return memory}
+ if(memory&&(memory.expires_at>Date.now()||useStale)){recordMemoryCache.delete(key);recordMemoryCache.set(key,memory);return memory}
  if(memory)recordMemoryCache.delete(key);
  const db=await openPhotoDb();if(!db)return null;
- return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;if(item&&(item.expires_at>Date.now()||allowStale)){recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);resolve(item)}else resolve(null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
+ return new Promise(resolve=>{try{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>{const item=q.result;if(item&&(item.expires_at>Date.now()||useStale)){recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);resolve(item)}else resolve(null)};q.onerror=()=>resolve(null)}catch{resolve(null)}})
 }
 async function writeCachedRecords(key,data,count,ttl=300000){
  if(!Array.isArray(data))return;
