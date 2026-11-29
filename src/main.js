@@ -59,7 +59,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map();let photoDbPromise=null;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map();let photoDbPromise=null;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
@@ -555,6 +555,26 @@ document.addEventListener('load',event=>{const image=event.target;if(!(image ins
 document.addEventListener('error',event=>{const image=event.target;if(!(image instanceof HTMLImageElement))return;const frame=image.closest('.card-photo-cover,.card-photo-thumbnail');if(frame){frame.classList.add('is-photo-loading');void retryCardPhotoImage(image)}},true)
 
 async function signedPhoto(path){if(!path)return '';const external=externalPhotoUrl(path);if(external)return external;const urls=await galleryPhotoUrls([path]);const url=urls.get(String(path))||'';if(!url||url.startsWith('blob:'))return url;try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(response.ok){const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/')){await writeCachedPhoto(state.session.user.id+':'+path,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(state.session.user.id+':'+path,objectUrl);return objectUrl}}}catch{}return url}
+function prefetchAlphabetPage(letter){
+ if(!/^[A-Z]$/.test(String(letter||''))||state.query.trim()||!state.client||!state.session?.user?.id||!state.activeCityId)return;
+ const userId=state.session.user.id,cityId=state.activeCityId,pageSize=state.listPageSize||30;
+ const cacheKey=userId+':'+String(cityId)+':people:0:'+pageSize+':'+letter;
+ if(alphabetPagePrefetches.has(cacheKey))return;
+ const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
+ const promise=(async()=>{
+  const cached=await readCachedRecords(cacheKey,{allowStale:true});
+  if(cached)return cached;
+  let query=state.client.from('people').select('id,full_name,cpf_digits,rg,photo_path',{count:'planned'}).is('archived_at',null).eq('city_id',cityId);
+  query=query.or((accents[letter]||[letter]).map(value=>'full_name.ilike.'+value+'%').join(','));
+  const result=await query.order('full_name').order('id').range(0,pageSize-1);
+  if(result.error)throw result.error;
+  if(state.session?.user?.id!==userId||state.activeCityId!==cityId)return null;
+  const data=result.data||[],count=Number(result.count)||Math.max(data.length,data.length===pageSize?pageSize+1:data.length);
+  await writeCachedRecords(cacheKey,data,count,7*24*60*60*1000);
+  return {data,count};
+ })().catch(error=>{console.warn('Pré-carregamento da letra não concluído.',error);return null}).finally(()=>alphabetPagePrefetches.delete(cacheKey));
+ alphabetPagePrefetches.set(cacheKey,promise);
+}
 async function loadPagedActive(entity,orderColumn){
  const page=Math.max(0,Number(state.listPage)||0),pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
  const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
@@ -576,11 +596,11 @@ async function loadPagedActive(entity,orderColumn){
   return query;
  };
  const stillCurrent=()=>!(requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId);
- const refreshExactCount=()=>{
+ const refreshExactCount=(dataOverride=null)=>{
   void countExact().then(async exact=>{
    if(exact.error||!stillCurrent())return;
    state.listTotal=Number(exact.count||0);
-   await writeCachedRecords(cacheKey,entity==='people'?state.people:state.vehicles,state.listTotal,7*24*60*60*1000);
+   await writeCachedRecords(cacheKey,dataOverride||(entity==='people'?state.people:state.vehicles),state.listTotal,7*24*60*60*1000);
    await renderRecords();
   }).catch(error=>console.warn('Não foi possível atualizar a quantidade de cadastros.',error));
  };
@@ -596,6 +616,15 @@ async function loadPagedActive(entity,orderColumn){
    refreshExactCount();
   }).catch(error=>console.warn('Falha ao atualizar a listagem em segundo plano.',error));
   return cached.data||[];
+ }
+ const prefetched=alphabetPagePrefetches.get(cacheKey);
+ if(prefetched){
+  const warm=await prefetched;
+  if(warm?.data&&stillCurrent()){
+   state.listTotal=Number(warm.count)||warm.data.length;state.serverPaged=true;
+   refreshExactCount(warm.data);
+   return warm.data;
+  }
  }
  const countPromise=countExact();
  let result=await buildQuery(page,true);
@@ -2297,7 +2326,7 @@ async function renderRecordsNative(){
   onSearch,onAdd:()=>void showForm(people?'person':'vehicle'),
   onExport:()=>void exportRecords(entity,null),
   onOpen:(id,recordEntity)=>recordEntity==='people'?void openPerson(id):void openVehicle(id),
-  onPageChange,onPageSizeChange,onLetterChange,
+  onPageChange,onPageSizeChange,onLetterChange,onLetterPrefetch:prefetchAlphabetPage,
  };
  // Cada card solicita sua foto somente quando se aproxima da área visível.
  // As solicitações são agrupadas em lotes pequenos para reduzir consultas e tráfego.
