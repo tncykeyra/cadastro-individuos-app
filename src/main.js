@@ -510,7 +510,8 @@ async function readCachedRecords(key,{allowStale=false}={}){
 }
 async function writeCachedRecords(key,data,count,ttl=300000){
  if(!Array.isArray(data))return;
- const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+ttl};
+ const now=Date.now(),item={key,data,count,updated_at:now,expires_at:now+300000};
+ if(Number.isFinite(ttl)&&ttl!==300000)item.expires_at=now+ttl;
  recordMemoryCache.set(key,item);while(recordMemoryCache.size>80)recordMemoryCache.delete(recordMemoryCache.keys().next().value);
  const parsed=parseRecordCacheKey(key);if(parsed)void cacheRecords({...parsed,rows:data,count,ttl});
 }
