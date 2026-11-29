@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cacheRecords, getCachedRecords, cacheAppContext, getAppContext, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto } from './offline.js';
+import { cacheRecords, getCachedRecords, getCachedRecordPages, cacheAppContext, getAppContext, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto } from './offline.js';
 import packageJson from '../package.json';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -888,7 +888,14 @@ async function loadRecords(requestId=state.searchRequest){
   const freshPromise=state.client.rpc(rpc,{search_term:query,result_limit:100});
   if(!navigator.onLine)void freshPromise.catch(()=>{});
   let cached=await cachedPromise;
-  if(!cached&&!navigator.onLine){const rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});if(rows)cached={data:rows,count:rows.length,expires_at:0}}
+  if(!cached&&!navigator.onLine){
+   let rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});
+   if(!rows){
+    const pages=await getCachedRecordPages({userId,cityId,table:entity}),fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'),term=fold(query),digits=String(query||'').replace(/\D/g,'');
+    rows=pages.filter(record=>{const fields=entity==='people'?[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration]:[record.plate,record.make,record.model,record.color];return fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)))});
+   }
+   if(rows)cached={data:rows,count:rows.length,expires_at:0}
+  }
   if(requestId!==state.searchRequest)return;
   if(cached){
    const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,entity==='people'?'full_name':'plate',query);
