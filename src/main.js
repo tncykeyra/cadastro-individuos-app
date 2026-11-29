@@ -135,7 +135,7 @@ function updatePhotoOfflineReadiness(){
 }
 function updateOfflineStatus(){
  let status=document.querySelector('#offlineStatus');
- if(!status){status=document.createElement('span');status.id='offlineStatus';status.className='offline-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(status)}
+ if(!status){status=document.createElement('span');status.id='offlineStatus';status.className='offline-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');getConnectionStatusRow()?.append(status)}
  const online=navigator.onLine;
  status.textContent=online?'Online':'Offline · dados salvos neste aparelho';
  status.dataset.state=online?'online':'offline';
@@ -3385,7 +3385,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=149',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=150',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
