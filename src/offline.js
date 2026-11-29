@@ -1,6 +1,6 @@
 const DB_NAME = 'cadastro-offline-first-v1';
 const DB_VERSION = 1;
-const ALLOWED_TABLES = new Set(['people', 'vehicles']);
+const ALLOWED_TABLES = new Set(['people', 'vehicles', 'person_vehicle_links']);
 const RETRY_BASE_MS = 2000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
 let dbPromise;
@@ -22,7 +22,7 @@ export function validateMutation(mutation) {
   if (!ALLOWED_TABLES.has(mutation.table)) throw new Error('Tabela não permitida para sincronização offline.');
   if (!['insert', 'update'].includes(mutation.operation)) throw new Error('Operação offline não permitida.');
   if (!mutation.payload || typeof mutation.payload !== 'object' || Array.isArray(mutation.payload)) throw new Error('Dados da operação inválidos.');
-  if (!mutation.payload.id || !mutation.payload.city_id) throw new Error('O registro precisa de identificador e cidade.');
+  if (!mutation.payload.id || !(mutation.cityId || mutation.payload.city_id)) throw new Error('O registro precisa de identificador e cidade.');
   return true;
 }
 
@@ -126,7 +126,7 @@ export async function enqueueMutation(mutation) {
   const encrypted = await seal({ ...mutation, id }, key);
   await new Promise((resolve, reject) => {
     const tx = db.transaction('mutations', 'readwrite');
-    tx.objectStore('mutations').put({ id, user_id: mutation.userId || null, city_id: mutation.payload.city_id, encrypted, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' });
+    tx.objectStore('mutations').put({ id, user_id: mutation.userId || null, city_id: mutation.cityId || mutation.payload.city_id, encrypted, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' });
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -243,7 +243,7 @@ export async function syncPendingMutations(client, { userId, online = () => type
           result = await client.from(mutation.table).upsert(mutation.payload, { onConflict: 'id' }).select('id').maybeSingle();
         } else {
           const { id, ...values } = mutation.payload;
-          result = await client.from(mutation.table).update(values).eq('id', id).eq('city_id', mutation.payload.city_id).select('id').maybeSingle();
+          result = client.from(mutation.table).update(values).eq('id', id);\n          if (mutation.table !== 'person_vehicle_links') result = result.eq('city_id', mutation.payload.city_id);\n          result = await result.select('id').maybeSingle();
         }
         if (result?.error) throw result.error;
         if (!result?.data?.id) throw new Error('O servidor não confirmou a gravação. A operação será tentada novamente.');
