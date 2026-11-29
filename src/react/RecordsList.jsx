@@ -16,11 +16,17 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     const node = cardRef.current;
     if (!node || record.photosLoaded === true || typeof onPhotoVisible !== 'function') return undefined;
     if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const type = String(connection?.effectiveType || '');
+    const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '100px 0px' : type === '3g' ? '320px 0px' : '760px 0px';
     const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
+      const entry = entries.find(item => item.isIntersecting);
+      if (!entry) return;
       observer.disconnect();
-      onPhotoVisible(record, entity);
-    }, { rootMargin: '450px 0px', threshold: 0.01 });
+      const rect = entry.boundingClientRect;
+      const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
+      onPhotoVisible(record, entity, onScreen ? 2 : 1);
+    }, { rootMargin, threshold: 0.01 });
     observer.observe(node);
     return () => observer.disconnect();
   }, [entity, record.id, record.photos, onPhotoVisible]);
