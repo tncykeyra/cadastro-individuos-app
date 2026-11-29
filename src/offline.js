@@ -17,7 +17,8 @@ export function retryDelay(attempts, random = Math.random) {
 }
 
 export function validateMutation(mutation) {
-  if (!mutation || !ALLOWED_TABLES.has(mutation.table)) throw new Error('Tabela não permitida para sincronização offline.');
+  if (!mutation || !mutation.userId) throw new Error('A operação precisa estar vinculada ao usuário autenticado.');
+  if (!ALLOWED_TABLES.has(mutation.table)) throw new Error('Tabela não permitida para sincronização offline.');
   if (!['insert', 'update'].includes(mutation.operation)) throw new Error('Operação offline não permitida.');
   if (!mutation.payload || typeof mutation.payload !== 'object' || Array.isArray(mutation.payload)) throw new Error('Dados da operação inválidos.');
   if (!mutation.payload.id || !mutation.payload.city_id) throw new Error('O registro precisa de identificador e cidade.');
@@ -131,7 +132,7 @@ export async function pendingMutationCount() {
   const db = await openDb();
   if (!db) return 0;
   try {
-    const rows = await requestValue(db.transaction('mutations', 'readonly').objectStore('mutations').getAll());
+    const rows = (await requestValue(db.transaction('mutations', 'readonly').objectStore('mutations').getAll())).filter(row => row.user_id === userId);
     return rows.filter(row => row.status !== 'done').length;
   } catch { return 0; }
 }
@@ -147,8 +148,8 @@ async function updateMutation(db, id, changes) {
   });
 }
 
-export async function syncPendingMutations(client, { online = () => typeof navigator === 'undefined' || navigator.onLine } = {}) {
-  if (syncRunning || !client || !online()) return { synced: 0, failed: 0, remaining: await pendingMutationCount() };
+export async function syncPendingMutations(client, { userId, online = () => typeof navigator === 'undefined' || navigator.onLine } = {}) {
+  if (syncRunning || !client || !userId || !online()) return { synced: 0, failed: 0, remaining: await pendingMutationCount() };
   const db = await openDb();
   if (!db) return { synced: 0, failed: 0, remaining: 0 };
   syncRunning = true;
@@ -166,12 +167,13 @@ export async function syncPendingMutations(client, { online = () => typeof navig
         validateMutation(mutation);
         let result;
         if (mutation.operation === 'insert') {
-          result = await client.from(mutation.table).upsert(mutation.payload, { onConflict: 'id' });
+          result = await client.from(mutation.table).upsert(mutation.payload, { onConflict: 'id' }).select('id').maybeSingle();
         } else {
           const { id, ...values } = mutation.payload;
-          result = await client.from(mutation.table).update(values).eq('id', id).eq('city_id', mutation.payload.city_id);
+          result = await client.from(mutation.table).update(values).eq('id', id).eq('city_id', mutation.payload.city_id).select('id').maybeSingle();
         }
         if (result?.error) throw result.error;
+        if (!result?.data?.id) throw new Error('O servidor não confirmou a gravação. A operação será tentada novamente.');
         await updateMutation(db, row.id, { status: 'done', synced_at: Date.now(), last_error: null });
         synced++;
       } catch (error) {
