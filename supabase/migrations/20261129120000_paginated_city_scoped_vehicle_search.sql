@@ -79,3 +79,5 @@ $function$;
 
 GRANT EXECUTE ON FUNCTION public.search_vehicles_page(text, uuid, integer, integer)
 TO authenticated, service_role;
+
+NOTIFY pgrst, 'reload schema';
