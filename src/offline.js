@@ -4,6 +4,7 @@ const ALLOWED_TABLES = new Set(['people', 'vehicles']);
 const RETRY_BASE_MS = 2000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
 let dbPromise;
+let deviceKeyPromise;
 let syncRunning = false;
 
 export function isOfflineSupported() {
@@ -55,18 +56,21 @@ function requestValue(request) {
 }
 
 async function deviceKey(db) {
-  const store = db.transaction('device', 'readonly').objectStore('device');
-  const saved = await requestValue(store.get('aes-gcm-v1')).catch(() => null);
-  if (saved?.key) return saved.key;
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('device', 'readwrite');
-    tx.objectStore('device').put({ id: 'aes-gcm-v1', key });
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error('Não foi possível proteger os dados locais.'));
-  });
-  return key;
+  if (!deviceKeyPromise) deviceKeyPromise = (async () => {
+    const store = db.transaction('device', 'readonly').objectStore('device');
+    const saved = await requestValue(store.get('aes-gcm-v1')).catch(() => null);
+    if (saved?.key) return saved.key;
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('device', 'readwrite');
+      tx.objectStore('device').put({ id: 'aes-gcm-v1', key });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Não foi possível proteger os dados locais.'));
+    });
+    return key;
+  })().catch(error => { deviceKeyPromise = null; throw error; });
+  return deviceKeyPromise;
 }
 
 async function seal(value, key) {
