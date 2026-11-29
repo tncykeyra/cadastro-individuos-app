@@ -609,20 +609,27 @@ async function cacheCardPhotoRefs(entity,records,{replace=false}={}){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  if(!userId||!cityId||!['people','vehicles'].includes(entity)||!Array.isArray(records)||!records.length)return;
  const db=await openPhotoDb();if(!db)return;
- await Promise.all(records.filter(record=>record?.id).map(record=>new Promise(resolve=>{
+ await new Promise(resolve=>{
+  let tx;
   try{
-   const key=[userId,cityId,entity,String(record.id)].join(':');
-   const tx=db.transaction('card_photo_refs','readwrite'),store=tx.objectStore('card_photo_refs'),request=store.get(key);
-   request.onsuccess=()=>{
-    const previous=replace?[]:(request.result?.photos||[]),incoming=(record.photos||[]).filter(photo=>photo?.photo_path).map(photo=>({photo_path:String(photo.photo_path),is_cover:Boolean(photo.is_cover),crop_position:photo.crop_position||'50% 50%',created_at:photo.created_at||null,sort_order:photo.sort_order??null,id:photo.id||null}));
-    const merged=new Map(previous.map(photo=>[photo.photo_path,photo]));
-    for(const photo of incoming)merged.set(photo.photo_path,{...merged.get(photo.photo_path),...photo});
-    const photos=[...merged.values()];
-    if(photos.length||replace)store.put({key,user_id:userId,city_id:cityId,entity,record_id:String(record.id),photos,updated_at:Date.now()});
-   };
+   tx=db.transaction('card_photo_refs','readwrite');
+   const store=tx.objectStore('card_photo_refs');
+   for(const record of records){
+    if(!record?.id)continue;
+    const key=[userId,cityId,entity,String(record.id)].join(':');
+    const request=store.get(key);
+    request.onsuccess=()=>{
+     const previous=replace?[]:(request.result?.photos||[]);
+     const incoming=(record.photos||[]).filter(photo=>photo?.photo_path).map(photo=>({photo_path:String(photo.photo_path),is_cover:Boolean(photo.is_cover),crop_position:photo.crop_position||'50% 50%',created_at:photo.created_at||null,sort_order:photo.sort_order??null,id:photo.id||null}));
+     const merged=new Map(previous.map(photo=>[photo.photo_path,photo]));
+     for(const photo of incoming)merged.set(photo.photo_path,{...merged.get(photo.photo_path),...photo});
+     const photos=[...merged.values()];
+     if(photos.length||replace)store.put({key,user_id:userId,city_id:cityId,entity,record_id:String(record.id),photos,updated_at:Date.now()});
+    };
+   }
    tx.oncomplete=resolve;tx.onerror=tx.onabort=resolve;
   }catch{resolve()}
- })));
+ });
 }
 async function readCardPhotoRefs(entity,records){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
@@ -630,10 +637,17 @@ async function readCardPhotoRefs(entity,records){
  const db=await openPhotoDb();if(!db)return new Map();
  return new Promise(resolve=>{
   try{
-   const wanted=new Set(records.map(record=>[userId,cityId,entity,String(record.id)].join(':')));
-   const request=db.transaction('card_photo_refs','readonly').objectStore('card_photo_refs').getAll();
-   request.onsuccess=()=>resolve(new Map((request.result||[]).filter(item=>wanted.has(item.key)&&item.user_id===userId&&item.city_id===cityId&&item.entity===entity).map(item=>[String(item.record_id),item.photos||[]])));
-   request.onerror=()=>resolve(new Map());
+   const tx=db.transaction('card_photo_refs','readonly'),store=tx.objectStore('card_photo_refs'),result=new Map();
+   for(const record of records){
+    if(!record?.id)continue;
+    const key=[userId,cityId,entity,String(record.id)].join(':');
+    const request=store.get(key);
+    request.onsuccess=()=>{
+     const item=request.result;
+     if(item&&item.user_id===userId&&item.city_id===cityId&&item.entity===entity)result.set(String(item.record_id),item.photos||[]);
+    };
+   }
+   tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>resolve(new Map());
   }catch{resolve(new Map())}
  });
 }
@@ -2320,70 +2334,73 @@ function photoStyle(value,portrait=false){return'object-position:'+photoPosition
 
 function orderedPhotos(photos){return [...photos].sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover)))}
 async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
-  if(!records.length)return;
-  // Offline: não consulta Supabase. Usa o caminho da foto já salvo no registro
-  // e recupera a miniatura de 480 px no IndexedDB para montar os cards.
-  if(!navigator.onLine){
-    const offlineSources=new Map(),cachedRefs=await readCardPhotoRefs(entity,records);
-    for(const record of records){
-      const savedRefs=cachedRefs.get(String(record.id))||[];
-      const sources=savedRefs.length?savedRefs:(record.photos?.length?record.photos:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]));
-      const photos=normalizeRecordPhotos(sources,record.photo_path);
-      record.photo_count=photos.length;
-      record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
-      for(const photo of record.photos)if(photo.photo_path)offlineSources.set(String(photo.photo_path),photo);
-    }
-    const urls=await galleryPhotoUrls([...offlineSources.keys()]);
-    for(const record of records){
-      const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
-      const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-      record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
-      record.photosLoaded=true;
-    }
-    return;
+ if(!records.length)return;
+ if(!navigator.onLine){
+  const offlineSources=new Map(),cachedRefs=await readCardPhotoRefs(entity,records);
+  for(const record of records){
+   const savedRefs=cachedRefs.get(String(record.id))||[];
+   const sources=[...savedRefs];
+   if(record.photo_path)sources.push({photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'});
+   if(!sources.length&&record.photos?.length)sources.push(...record.photos);
+   const photos=normalizeRecordPhotos(sources,record.photo_path);
+   record.photo_count=Math.max(Number(record.photo_count)||0,photos.length);
+   record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
+   for(const photo of record.photos)if(photo.photo_path)offlineSources.set(String(photo.photo_path),photo);
   }
-  const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
-  const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
-  // Consulta a galeria nova e a tabela legada em paralelo para evitar uma
-  // espera sequencial em cada lote, inclusive nos cadastros migrados.
-  const unifiedPromise=state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',ids).order('created_at',{ascending:true});
-  const legacyFirstPromise=state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,ids).order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+  const urls=await galleryPhotoUrls([...offlineSources.keys()]);
+  for(const record of records){
+   const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
+   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
+   record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+   record.photosLoaded=true;
+  }
+  return;
+ }
+ const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
+ const missingCoverRecords=coverOnly?records.filter(record=>!String(record.photo_path||'').trim()):records;
+ const lookupIds=missingCoverRecords.map(record=>record.id);
+ const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
+ // O photo_path principal é a capa canônica. Só consulta as galerias antiga/nova
+ // para registros sem capa principal, evitando duas consultas extras por lote.
+ if(lookupIds.length){
+  const unifiedPromise=state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',lookupIds).order('created_at',{ascending:true});
+  const legacyFirstPromise=state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,lookupIds).order('sort_order',{ascending:true}).order('created_at',{ascending:true});
   const [{data,error},legacyFirst]=await Promise.all([unifiedPromise,legacyFirstPromise]);
   if(error)console.warn('A galeria unificada não está disponível na listagem.',error);
   else for(const photo of data||[])byId.get(photo.entity_id)?.push(photo);
   let legacy=legacyFirst.error?null:(legacyFirst.data||[]);
   if(legacy===null){
-    for(const columns of ['photo_path,created_at,'+foreignKey,'photo_path,'+foreignKey]){
-      const result=await state.client.from(legacyTable).select(columns).in(foreignKey,ids);
-      if(!result.error){legacy=result.data||[];break}
-    }
+   for(const columns of ['photo_path,created_at,'+foreignKey,'photo_path,'+foreignKey]){
+    const result=await state.client.from(legacyTable).select(columns).in(foreignKey,lookupIds);
+    if(!result.error){legacy=result.data||[];break}
+   }
   }
-  const legacyById=new Map(ids.map(id=>[id,[]]));
-  for(const photo of legacy||[]){const group=legacyById.get(photo[foreignKey]);if(group)group.push(photo)}
-  const pending=[];
-  for(const record of records){
-    const sources=[...(byId.get(record.id)||[]),...(legacyById.get(record.id)||[])];
-    if(record.photo_path)sources.push({id:null,photo_path:record.photo_path,is_cover:false,crop_position:record.photo_position||'50% 50%'});
-    const photos=normalizeRecordPhotos(sources,record.photo_path);
-    record.photo_count=photos.length;
-    // Nos cards, buscar somente a foto de capa. A galeria completa fica para a ficha.
-    record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
-    pending.push(...record.photos.map(photo=>photo.photo_path))
-  }
-  await cacheCardPhotoRefs(entity,records);
-  const cachedThumbs=new Map();
-  if(coverOnly)await Promise.all([...new Set(pending)].map(async path=>{
-    const cached=await resolveCachedCardPhoto(path,'');
-    if(cached)cachedThumbs.set(String(path),cached);
-  }));
-  const urls=await galleryPhotoUrls(pending.filter(path=>!cachedThumbs.has(String(path))));
-  for(const record of records){
-    const resolved=(record.photos||[]).map(photo=>({...photo,url:cachedThumbs.get(String(photo.photo_path))||urls.get(String(photo.photo_path))||''}));
-    if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-    const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-    record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
-    record.photosLoaded=true;
-  }
+  for(const photo of legacy||[])byId.get(photo[foreignKey])?.push(photo);
+ }
+ const pending=[];
+ for(const record of records){
+  const sources=[...(byId.get(record.id)||[])];
+  if(record.photo_path)sources.push({id:null,photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'});
+  const photos=normalizeRecordPhotos(sources,record.photo_path);
+  if(!coverOnly)record.photo_count=photos.length;
+  else record.photo_count=Math.max(Number(record.photo_count)||0,photos.length);
+  record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
+  pending.push(...record.photos.map(photo=>photo.photo_path));
+ }
+ await cacheCardPhotoRefs(entity,records);
+ const cachedThumbs=new Map();
+ if(coverOnly)await Promise.all([...new Set(pending)].map(async path=>{
+  const cached=await resolveCachedCardPhoto(path,'');
+  if(cached)cachedThumbs.set(String(path),cached);
+ }));
+ const urls=await galleryPhotoUrls(pending.filter(path=>!cachedThumbs.has(String(path))));
+ for(const record of records){
+  const resolved=(record.photos||[]).map(photo=>({...photo,url:cachedThumbs.get(String(photo.photo_path))||urls.get(String(photo.photo_path))||''}));
+  if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
+  const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
+  record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+  record.photosLoaded=true;
+ }
 }
 function carouselMarkup(photos,{size='detail',label='Foto',portrait=false,zoom=true,autoRotate=false}={}){if(!photos?.length)return '<div class="photo-empty">Nenhuma foto cadastrada.</div>';const cover=photos.findIndex(photo=>photo.is_cover),selected=cover>=0?cover:0,active=photos[selected],id='gallery-'+Math.random().toString(36).slice(2),auto=autoRotate&&photos.length>1,thumbnails=size==='card'?photos.map((photo,index)=>({photo,index})).filter(entry=>entry.index!==selected):photos.map((photo,index)=>({photo,index}));return '<section class="record-gallery '+(size==='card'?'record-gallery-card':'record-gallery-detail')+(portrait?' portrait-gallery':'')+'" data-photo-carousel="'+id+'" data-current-photo="'+selected+'"'+(auto?' data-auto-rotate="true" data-auto-playing="true"':'')+'><div class="carousel-stage"><button type="button" class="carousel-main"'+(zoom?' data-photo-zoom="'+esc(active.url)+'"':'')+' aria-label="'+(zoom?'Ampliar ':'Ver ')+label+' '+(selected+1)+'"><img data-carousel-main data-cache-photo-path="'+esc(active.photo_path||'')+'" src="'+esc(active.url)+'" alt="'+label+' '+(selected+1)+'" '+(size==='card'?'loading="lazy" decoding="async" ':'')+'style="'+esc(photoStyle(active.crop_position,portrait))+'"><span class="carousel-count" data-carousel-count>'+(selected+1)+' / '+photos.length+'</span></button>'+(photos.length>1?'<button type="button" class="carousel-arrow carousel-previous" data-carousel-step="-1" aria-label="Foto anterior">‹</button><button type="button" class="carousel-arrow carousel-next" data-carousel-step="1" aria-label="Próxima foto">›</button>':'')+'</div>'+(photos.length>1?'<div class="carousel-thumbnails" aria-label="Galeria de fotos">'+thumbnails.map(({photo,index})=>'<button type="button" class="carousel-thumb '+(index===selected?'active':'')+'" data-carousel-photo="'+index+'" data-photo-url="'+esc(photo.url)+'" data-photo-path="'+esc(photo.photo_path||'')+'" data-photo-position="'+esc(photo.crop_position||'50% 50%')+'" aria-label="Mostrar '+label+' '+(index+1)+'"><img src="'+esc(photo.url)+'" data-cache-photo-path="'+esc(photo.photo_path||'')+'" alt="Miniatura '+(index+1)+'" loading="lazy"><span>'+(photo.is_cover?'Capa':String(index+1))+'</span></button>').join('')+'</div>':'')+(auto?'<div class="carousel-auto-control"><button type="button" class="carousel-control-icon" data-carousel-step="-1" aria-label="Foto anterior" title="Foto anterior">‹</button><button type="button" class="carousel-control-icon" data-carousel-toggle aria-label="Pausar carrossel" title="Pausar carrossel" aria-pressed="true">Ⅱ</button><button type="button" class="carousel-control-icon" data-carousel-step="1" aria-label="Próxima foto" title="Próxima foto">›</button></div>':'')+'</section>'}
 function galleryMarkup(photos,portrait=false){return carouselMarkup(orderedPhotos(photos),{portrait,label:portrait?'Foto do indivíduo':'Foto'})}
