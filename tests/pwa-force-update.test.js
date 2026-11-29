@@ -25,7 +25,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.57');
+  assert.equal(JSON.parse(pkg).version, '2.52.58');
 });
 
 test('indicadores de conexão e fotos offline usam uma faixa própria e legível', () => {
