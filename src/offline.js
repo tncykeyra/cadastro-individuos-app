@@ -1,6 +1,6 @@
 const DB_NAME = 'cadastro-offline-first-v1';
 const DB_VERSION = 1;
-const ALLOWED_TABLES = new Set(['people', 'vehicles', 'person_vehicle_links']);
+const ALLOWED_TABLES = new Set(['people', 'vehicles', 'person_vehicle_links', 'person_relationships']);
 const RETRY_BASE_MS = 2000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
 let dbPromise;
@@ -123,7 +123,9 @@ export async function getCachedRecordPages({ userId, cityId, table }) {
   if (!db) return [];
   try {
     const items = await requestValue(db.transaction('records', 'readonly').objectStore('records').getAll());
-    const selected = items.filter(item => item.user_id === userId && item.city_id === cityId && item.table === table && String(item.key).includes(':'+table+':page:'));
+    const allPages = items.filter(item => item.user_id === userId && item.city_id === cityId && item.table === table && String(item.key).includes(':'+table+':page:'));
+    const snapshotPages = allPages.filter(item => String(item.key).includes(':'+table+':page:offline-snapshot:'));
+    const selected = (snapshotPages.length ? snapshotPages : allPages).sort((a,b)=>Number(a.updated_at||0)-Number(b.updated_at||0));
     const key = await deviceKey(db), byId = new Map();
     for (const item of selected) {
       try {
@@ -133,6 +135,31 @@ export async function getCachedRecordPages({ userId, cityId, table }) {
     }
     return [...byId.values()];
   } catch { return []; }
+}
+
+export async function pruneCachedRecordSnapshots({ userId, cityId, table, generation }) {
+  if (!userId || !cityId || !['people', 'vehicles'].includes(table) || !generation) return false;
+  const db = await openDb();
+  if (!db) return false;
+  const prefix = [userId, cityId, table, 'page:offline-snapshot:'].join(':');
+  const keep = prefix + generation + ':';
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('records', 'readwrite');
+      const request = tx.objectStore('records').openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const key = String(cursor.key || '');
+        if (key.startsWith(prefix) && !key.startsWith(keep)) cursor.delete();
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Não foi possível atualizar o conjunto offline.'));
+    });
+    return true;
+  } catch { return false; }
 }
 
 export function mergeQueuedMutation(existing, incoming) {
