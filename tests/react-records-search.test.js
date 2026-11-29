@@ -59,3 +59,12 @@ test('consulta remota começa em paralelo à leitura do cache local', () => {
   assert.match(main, /state\.activeCityId!==cityId/);
   assert.match(main, /state\.session\?\.user\?\.id!==userId/);
 });
+
+test('pesquisa exibe indicador animado enquanto aguarda e remove ao atualizar os resultados', () => {
+  assert.match(component, /const isSearching = usefulSearchLength >= 3 && searchValue\.trim\(\) !== query\.trim\(\)/);
+  assert.match(component, /react-record-search-loader/);
+  assert.match(component, /Pesquisando registros\.\.\./);
+  assert.match(component, /Pesquisa concluída\./);
+  assert.match(css, /@keyframes react-record-search-spin/);
+  assert.match(css, /prefers-reduced-motion:reduce[^}]*react-record-search-loader/);
+});
