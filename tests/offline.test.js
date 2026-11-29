@@ -40,3 +40,14 @@ test('edições offline sucessivas preservam os campos anteriores e aplicam os v
   assert.equal(merged.payload.plate, 'ABC1D23');
   assert.equal(merged.payload.color, 'PRETO');
 });
+
+test('o cache offline permite armazenar vínculos declarativos de pessoas', () => {
+  assert.doesNotThrow(() => validateMutation({
+    id: 'relationship-1',
+    userId: 'user-1',
+    cityId: 'city-1',
+    table: 'person_relationships',
+    operation: 'insert',
+    payload: { id: 'relationship-1', city_id: 'city-1', person_a_id: 'person-1', person_b_id: 'person-2' }
+  }));
+});
