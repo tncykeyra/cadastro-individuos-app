@@ -67,7 +67,7 @@ test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade d
   assert.match(records, /onScreen \? 2 : 1/);
   assert.match(main, /function getPhotoBatchSize\(\)/);
   assert.match(main, /b\.priority-a\.priority/);
-  assert.match(main, /window\.addEventListener\('online',scheduleRecordPhotoDrain\)/);
+  assert.match(main, /window\.addEventListener\('online',\(\)=>\{scheduleRecordPhotoDrain\(\);scheduleCityPhotoPrefetch\(\)\}\)/);
   assert.ok(records.includes('onPhotoVisible(record, entity, onScreen ? 2 : 1)'));
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
   assert.match(main, /slice\(0,getPhotoBatchSize\(\)\)/);
@@ -77,14 +77,15 @@ test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade d
 
 
 test('cache local ampliado guarda miniaturas otimizadas, usa LRU e respeita a quota do aparelho', () => {
-  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',2\)/);
+  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',4\)/);
   assert.match(main, /createObjectStore\('records'/);
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
   assert.match(main, /max=640/);
-  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=600/);
-  assert.match(main, /PHOTO_CACHE_MAX_BYTES=256\*1024\*1024/);
+  assert.match(main, /max=480/);
+  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
+  assert.match(main, /PHOTO_CACHE_MAX_BYTES=512\*1024\*1024/);
   assert.match(main, /last_access_at/);
-  assert.match(main, /quota\*\.25/);
+  assert.match(main, /quota\*\.4/);
   assert.match(main, /navigator\.storage\.persist/);
   assert.match(main, /expires_at:now\+300000/);
   assert.match(main, /readCachedRecords\(cacheKey\)/);
@@ -114,8 +115,8 @@ test('cards carregam somente a capa em lotes de cinco e persistem a imagem no In
   assert.ok(main.includes('slice(0,getPhotoBatchSize())'));
   assert.ok(main.includes('galleryPhotosForRecords(photoEntity,batch,{coverOnly:true})'));
   assert.ok(main.includes('async function resolveCachedCardPhoto(path,url)'));
-  assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',2)"));
-  assert.ok(main.includes('writeCachedPhoto(key,blob)'));
-  assert.ok(main.includes('URL.createObjectURL(optimized||blob)'));
+  assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',4)"));
+  assert.ok(main.includes("writeCachedPhoto(key,blob,'card_thumbnails')"));
+  assert.ok(main.includes('URL.createObjectURL(thumbnail||blob)'));
   assert.ok(records.includes("'760px 0px'"));
 });
