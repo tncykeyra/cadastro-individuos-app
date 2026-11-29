@@ -61,23 +61,23 @@ test('cards React carregam fotos em segundo plano e atualizam a mesma raiz sem p
 });
 
 
-test('fotos de indivíduos e veículos são carregadas progressivamente ao aproximar os cards da tela', () => {
+test('fotos priorizam cartões visíveis e ajustam antecipação à velocidade da conexão', () => {
   assert.match(records, /new IntersectionObserver/);
-  assert.match(records, /rootMargin: '450px 0px'/);
+  assert.match(records, /rootMargin = connection\?\.saveData \? '0px'/);\n  assert.match(records, /onScreen \? 2 : 1/);\n  assert.match(main, /function getPhotoBatchSize\(\)/);\n  assert.match(main, /b\.priority-a\.priority/);\n  assert.match(main, /window\.addEventListener\('online',scheduleRecordPhotoDrain\)/);
   assert.match(records, /onPhotoVisible\(record, entity\)/);
   assert.match(main, /pendingRecordPhotoLoads=\{people:new Map\(\),vehicles:new Map\(\)\}/);
-  assert.match(main, /slice\(0,5\)/);
+  assert.match(main, /slice\(0,getPhotoBatchSize\(\)\)/);
   assert.match(main, /listProps\.onPhotoVisible=/);
   assert.doesNotMatch(main, /galleryPhotosForRecords\(entity,visible\)/);
 });
 
 
-test('cache local guarda miniaturas otimizadas e dados recentes por usuário', () => {
+test('cache local ampliado guarda miniaturas otimizadas, usa LRU e respeita a quota do aparelho', () => {
   assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',2\)/);
   assert.match(main, /createObjectStore\('records'/);
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
-  assert.match(main, /max=480/);
-  assert.match(main, /32\*1024\*1024/);
+  assert.match(main, /max=640/);
+  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=600/);\n  assert.match(main, /PHOTO_CACHE_MAX_BYTES=256\*1024\*1024/);\n  assert.match(main, /last_access_at/);\n  assert.match(main, /quota\*\.25/);\n  assert.match(main, /navigator\.storage\.persist/);
   assert.match(main, /expires_at:now\+300000/);
   assert.match(main, /readCachedRecords\(cacheKey\)/);
   assert.match(records, /data-cache-photo-path=\{cover\.photo_path/);
@@ -103,11 +103,11 @@ test('cache de listagens é isolado por usuário/cidade e mantém até 80 págin
 });
 
 test('cards carregam somente a capa em lotes de cinco e persistem a imagem no IndexedDB antes de exibi-la', () => {
-  assert.ok(main.includes('slice(0,5)'));
+  assert.ok(main.includes('slice(0,getPhotoBatchSize())'));
   assert.ok(main.includes('galleryPhotosForRecords(photoEntity,batch,{coverOnly:true})'));
   assert.ok(main.includes('async function resolveCachedCardPhoto(path,url)'));
   assert.ok(main.includes("indexedDB.open('cadastro-photo-cache-v1',2)"));
   assert.ok(main.includes('writeCachedPhoto(key,blob)'));
   assert.ok(main.includes('URL.createObjectURL(optimized||blob)'));
-  assert.ok(records.includes("rootMargin: '450px 0px'"));
+  assert.ok(records.includes("'760px 0px'"));
 });
