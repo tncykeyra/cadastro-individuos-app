@@ -61,3 +61,10 @@
   #sideNav .react-sidebar-item{gap:10px;padding-right:12px}
   #sideNav .react-sidebar-item .nav-alert-badge{min-width:23px;height:23px}
 }
+
+
+/* Menu mobile em tela cheia: remove o recuo superior antigo e respeita as áreas seguras do aparelho. */
+@media(max-width:899px){
+  .drawer{top:0;bottom:0;height:100dvh;max-height:100dvh;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));border-radius:0 18px 18px 0;}
+  .drawer-backdrop{inset:0;}
+}
