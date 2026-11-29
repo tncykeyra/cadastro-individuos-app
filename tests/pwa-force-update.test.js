@@ -9,7 +9,7 @@ const [worker, main, pkg] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v188/);
+  assert.match(worker, /cadastro-app-shell-v189/);
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
   assert.match(worker, /keys\.filter\(key=>key!==CACHE\)/);
@@ -24,7 +24,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.51');
+  assert.equal(JSON.parse(pkg).version, '2.52.52');
 });
 
 test('indicadores de conexão e fotos offline usam uma faixa própria e legível', () => {
@@ -42,4 +42,8 @@ test('pré-carregamento não declara pronto quando uma capa não tem URL dispon�
 test('download de miniaturas retoma quando o aplicativo volta ao primeiro plano', () => {
   assert.match(main, /addEventListener\('focus',[^\n]*scheduleCityPhotoPrefetch/);
   assert.match(main, /visibilitychange',[^\n]*scheduleCityPhotoPrefetch/);
+});
+
+test('status Online/Offline também fica na faixa própria abaixo do cabeçalho', () => {
+  assert.match(main, /getConnectionStatusRow\(\)\?\.append\(status\)/);
 });
