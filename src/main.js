@@ -723,7 +723,7 @@ async function isWifiForPhotoPrefetch(){
  // Sem informação confiável do tipo de rede, não inicia downloads automáticos.
  return navigator.onLine&&String(connection?.type||'').toLowerCase()==='wifi'&&!connection?.saveData;
 }
-function cacheCityCardThumbnail(path,url=''){
+async function cacheCityCardThumbnail(path,url=''){
  const key=cardPhotoCacheKey(path,'thumb');
  if(!key||!path)return false;
  if(await readCachedPhoto(key,'card_thumbnails'))return true;
