@@ -903,7 +903,7 @@ async function loadPagedActive(entity,orderColumn){
  const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
-  let query=state.client.from(entity).select(columns,withCount?{count:'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
+  let query=state.client.from(entity).select(columns,withCount?{count:'exact'}:undefined).is('archived_at',null).eq('city_id',cityId);
   if(entity==='people'&&letter!=='all'){
    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
    const prefixes=accents[letter]||[letter];query=query.or(prefixes.map(value=>'full_name.ilike.'+value+'%').join(','));
@@ -1014,6 +1014,51 @@ async function loadRecords(requestId=state.searchRequest){
  if(isUsefulSearch(query)){
   const entity=state.page==='people'?'people':'vehicles';
   const cacheKey=userId+':'+String(state.activeCityId||'')+':search:'+entity+':'+query.toLocaleLowerCase('pt-BR');
+  if(entity==='vehicles'){
+   const page=Math.max(0,Number(state.listPage)||0),pageSize=Math.max(1,Math.min(50,Number(state.listPageSize)||30));
+   const normalizedQuery=query.toLocaleLowerCase('pt-BR');
+   const searchCacheKey=userId+':'+String(cityId||'')+':search:vehicles:'+normalizedQuery+':'+page+':'+pageSize;
+   if(!navigator.onLine){
+    const [cachedPage,cachedPages,pending]=await Promise.all([
+     readCachedRecords(searchCacheKey,{allowStale:true}),
+     getCachedRecordPages({userId,cityId,table:'vehicles'}),
+     getPendingMutations({userId,table:'vehicles',cityId}),
+    ]);
+    const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+    const byId=new Map();
+    for(const record of cachedPages||[]){
+     const fields=[record.plate,record.make,record.model,record.color,record.notes];
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),record);
+    }
+    for(const mutation of pending||[]){
+     const record=mutation.payload;if(!record?.id)continue;
+     const merged={...(byId.get(String(record.id))||{}),...record};
+     const fields=[merged.plate,merged.make,merged.model,merged.color,merged.notes];
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+    }
+    const all=[...byId.values()].sort((a,b)=>String(a.plate||'').localeCompare(String(b.plate||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
+    const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
+    state.serverPaged=true;state.listTotal=all.length;
+    state.vehicles=await mergePendingRecords(rows,'vehicles',userId,cityId,'plate',query);
+    if(!state.vehicles.length&&all.length)state.vehicles=all.slice(page*pageSize,(page+1)*pageSize);
+    return state.vehicles;
+   }
+   const {data,error}=await state.client.rpc('search_vehicles_page',{
+    search_term:query,target_city_id:cityId,result_offset:page*pageSize,result_limit:pageSize,
+   });
+   if(requestId!==state.searchRequest)return;
+   if(error)throw error;
+   const responseRows=data||[];
+   const total=Number(responseRows[0]?.total_count||0);
+   const rawRows=responseRows.map(({total_count,...record})=>record);
+   state.serverPaged=true;state.listTotal=total;
+   state.vehicles=await mergePendingRecords(rawRows,'vehicles',userId,cityId,'plate',query);
+   await writeCachedRecords(searchCacheKey,rawRows,total,7*24*60*60*1000);
+   void cacheRecords({userId,cityId,table:'vehicles',scope:'search:'+normalizedQuery+':'+page+':'+pageSize,rows:rawRows,count:total,ttl:7*24*60*60*1000});
+   state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest&&state.query.trim()===query)void loadRelatedSearch(requestId,'people',query)},750);
+   return state.vehicles;
+  }
   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
   // Dispara a consulta ao banco junto com a leitura do cache. A abertura do IndexedDB
   // não deve atrasar o início da pesquisa remota.
