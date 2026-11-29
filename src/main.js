@@ -861,19 +861,20 @@ async function loadPagedActive(entity,orderColumn){
  let result=await buildQuery(page,true);
  if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await buildQuery(0,true)}
  if(result.error)throw result.error;
- const data=result.data||[];
+ const rawData=result.data||[];
+ const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);
  const estimatedCount=Number(result.count)||Math.max(data.length,page*pageSize+(data.length===pageSize?1:0));
  state.listTotal=estimatedCount;state.serverPaged=true;
- void writeCachedRecords(cacheKey,data,estimatedCount,7*24*60*60*1000);
- void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data});
+ void writeCachedRecords(cacheKey,rawData,estimatedCount,7*24*60*60*1000);
+ void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:rawData,count:estimatedCount,ttl:7*24*60*60*1000});
  void countPromise.then(async exact=>{
   if(exact.error||!stillCurrent())return;
   if(entity==='people')state.people=data;else state.vehicles=data;
   state.listTotal=Number(exact.count||0);
-  await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
+  await writeCachedRecords(cacheKey,rawData,state.listTotal,7*24*60*60*1000);
   await renderRecords();
  }).catch(error=>console.warn('Não foi possível atualizar a quantidade de cadastros.',error));
- return await mergePendingRecords(data,entity,userId,cityId,orderColumn);
+ return data;
 }
 async function loadRelatedSearch(requestId,entity,query){if(!navigator.onLine)return;try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
 async function loadRecords(requestId=state.searchRequest){
