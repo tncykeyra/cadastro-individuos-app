@@ -1,7 +1,7 @@
 const scope = new URL('.', self.registration.scope);
 const base = scope.pathname;
 const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
-const CACHE = 'cadastro-app-shell-v163';
+const CACHE = 'cadastro-app-shell-v184';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
@@ -32,7 +32,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('cadastro-app-shell-') && key !== CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
