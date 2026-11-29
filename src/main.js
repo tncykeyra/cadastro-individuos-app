@@ -2354,8 +2354,9 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   return;
  }
  const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[id,[]]));
- const missingCoverRecords=coverOnly?records.filter(record=>!String(record.photo_path||'').trim()):records;
- const lookupIds=missingCoverRecords.map(record=>record.id);
+ // A capa principal também possui enquadramento próprio em record_photos.
+ // Consultar todos os IDs é necessário mesmo quando photo_path já está preenchido.
+ const lookupIds=records.map(record=>record.id);
  const legacyTable=entity==='people'?'person_photos':'vehicle_photos',foreignKey=entity==='people'?'person_id':'vehicle_id';
  // O photo_path principal é a capa canônica. Só consulta as galerias antiga/nova
  // para registros sem capa principal, evitando duas consultas extras por lote.
