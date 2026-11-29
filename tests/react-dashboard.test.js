@@ -46,7 +46,7 @@ test('Estilos preservam a paleta institucional e oferecem layout responsivo', as
 
 test('Painel moderno é padrão para todos os usuários, ignorando preferência clássica antiga', async () => {
   const main = await readFile(mainUrl, 'utf8');
-  const dashboardEntry = main.slice(main.indexOf('async function renderDashboard(){'), main.indexOf('async function renderDashboardReact(){'));
+  const dashboardEntry = main.slice(main.indexOf('async function renderDashboard(){'), main.indexOf('async function renderDashboardReact(forceRefresh=false){'));
   assert.ok(dashboardEntry.includes('return renderDashboardReact()'));
   assert.ok(!dashboardEntry.includes('localStorage'));
   assert.ok(!main.includes('cadastro-painel-cidade-mode-v1'));
