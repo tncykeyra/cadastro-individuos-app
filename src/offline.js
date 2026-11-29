@@ -271,8 +271,8 @@ export async function clearOfflineUserData(userId) {
   const db = await openDb();
   if (!db) return;
   await new Promise(resolve => {
-    const tx = db.transaction(['records', 'mutations'], 'readwrite');
-    for (const name of ['records', 'mutations']) {
+    const tx = db.transaction(['records', 'mutations', 'blobs'], 'readwrite');
+    for (const name of ['records', 'mutations', 'blobs']) {
       const store = tx.objectStore(name);
       const request = store.openCursor();
       request.onsuccess = () => {
