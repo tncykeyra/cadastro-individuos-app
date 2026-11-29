@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cacheRecords, getCachedRecords, getCachedRecordPages, cacheAppContext, getAppContext, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto } from './offline.js';
+import { cacheRecords, getCachedRecords, getCachedRecordPages, cacheAppContext, getAppContext, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto, pruneCachedRecordSnapshots } from './offline.js';
 import packageJson from '../package.json';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -131,7 +131,7 @@ function updateOfflineStatus(){
  void pendingMutationCount(state.session?.user?.id).then(count=>{if(count&&status.isConnected)status.textContent=(navigator.onLine?'Online':'Offline · dados salvos neste aparelho')+' · '+count+' pendência(s)'});
  updatePhotoOfflineReadiness();
 }
-window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error))});
+window.addEventListener('online',()=>{updateOfflineStatus();if(state.client){void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error));scheduleCityOfflineSnapshotSync()}});
 window.addEventListener('offline',()=>{for(const progress of cityPhotoPrefetchProgress.values())if(progress.status==='loading')progress.status='partial';updateOfflineStatus()});
 updateOfflineStatus();
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
@@ -181,7 +181,7 @@ async function loadCityContext(){
       const changed=await state.client.rpc('set_active_city',{p_city_id:active.id});
       if(changed.error)throw changed.error;
     }
-    state.activeCityId=active.id;state.cityRole=active.role;updatePhotoOfflineReadiness();scheduleCityPhotoPrefetch();
+    state.activeCityId=active.id;state.cityRole=active.role;updatePhotoOfflineReadiness();updateOfflineDataReadiness();scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();
   }catch(error){
     // Fail closed: a failed city lookup must never grant fallback/global access.
     state.cityContextReady=true;state.cityRole=null;state.activeCityId=null;state.cities=[];
@@ -632,7 +632,7 @@ async function cacheDisplayedPhoto(path,url){
 
 // Cards usam URL de objeto do IndexedDB. Assim, a foto só aparece depois de
 // entrar no cache persistente e não precisa ser baixada novamente na próxima visita.
-async function cacheCardPhotoRefs(entity,records){
+async function cacheCardPhotoRefs(entity,records,{replace=false}={}){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
  if(!userId||!cityId||!['people','vehicles'].includes(entity)||!Array.isArray(records)||!records.length)return;
  const db=await openPhotoDb();if(!db)return;
@@ -641,11 +641,11 @@ async function cacheCardPhotoRefs(entity,records){
    const key=[userId,cityId,entity,String(record.id)].join(':');
    const tx=db.transaction('card_photo_refs','readwrite'),store=tx.objectStore('card_photo_refs'),request=store.get(key);
    request.onsuccess=()=>{
-    const previous=request.result?.photos||[],incoming=(record.photos||[]).filter(photo=>photo?.photo_path).map(photo=>({photo_path:String(photo.photo_path),is_cover:Boolean(photo.is_cover),crop_position:photo.crop_position||'50% 50%',created_at:photo.created_at||null,sort_order:photo.sort_order??null,id:photo.id||null}));
+    const previous=replace?[]:(request.result?.photos||[]),incoming=(record.photos||[]).filter(photo=>photo?.photo_path).map(photo=>({photo_path:String(photo.photo_path),is_cover:Boolean(photo.is_cover),crop_position:photo.crop_position||'50% 50%',created_at:photo.created_at||null,sort_order:photo.sort_order??null,id:photo.id||null}));
     const merged=new Map(previous.map(photo=>[photo.photo_path,photo]));
     for(const photo of incoming)merged.set(photo.photo_path,{...merged.get(photo.photo_path),...photo});
     const photos=[...merged.values()];
-    if(photos.length)store.put({key,user_id:userId,city_id:cityId,entity,record_id:String(record.id),photos,updated_at:Date.now()});
+    if(photos.length||replace)store.put({key,user_id:userId,city_id:cityId,entity,record_id:String(record.id),photos,updated_at:Date.now()});
    };
    tx.oncomplete=resolve;tx.onerror=tx.onabort=resolve;
   }catch{resolve()}
@@ -759,6 +759,148 @@ async function cacheCityCardThumbnail(path,url=''){
  photoBlobInflight.set(key,pending);
  try{return await pending}finally{photoBlobInflight.delete(key)}
 }
+const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map();
+let cityOfflineSyncTimer=null;
+function updateOfflineDataReadiness(){
+ let node=document.querySelector('#offlineDataReadiness'),retry=document.querySelector('#offlineDataRetry');
+ const row=getConnectionStatusRow();
+ if(!node){node=document.createElement('span');node.id='offlineDataReadiness';node.className='offline-data-readiness';node.setAttribute('role','status');node.setAttribute('aria-live','polite');row?.append(node)}
+ if(!retry){retry=document.createElement('button');retry.id='offlineDataRetry';retry.type='button';retry.className='offline-photo-retry';retry.textContent='Sincronizar dados';retry.addEventListener('click',()=>{const key=state.session?.user?.id+':'+state.activeCityId;cityOfflineSyncLastRun.delete(key);scheduleCityOfflineSnapshotSync(true)});row?.append(retry)}
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!userId||!cityId){node.hidden=true;retry.hidden=true;return}
+ node.hidden=false;
+ const p=cityOfflineSyncProgress.get(userId+':'+cityId);
+ retry.hidden=!navigator.onLine||p?.status==='syncing';
+ if(p?.status==='syncing'){
+  node.textContent='Preparando dados offline · '+p.entityLabel+' · '+p.current+'/'+(p.total||'…');
+  node.dataset.state='loading';
+ }else if(p?.status==='ready'){
+  node.textContent='Dados offline atualizados · '+p.people+' indivíduos · '+p.vehicles+' veículos'+(p.photosReady?' · galerias armazenadas':' · fotos completas aguardando Wi-Fi');
+  node.dataset.state=p.photosReady?'ready':'pending';
+  node.title='Última sincronização: '+new Date(p.updatedAt).toLocaleString('pt-BR')+'. Registros completos, vínculos e referências das fotos armazenados neste aparelho.';
+ }else if(p?.status==='partial'){
+  node.textContent='Dados offline parciais · '+p.people+' indivíduos · '+p.vehicles+' veículos';
+  node.dataset.state='pending';node.title=p.error||'A sincronização será retomada quando houver conexão.';
+ }else{
+  node.textContent=navigator.onLine?'Dados offline ainda não sincronizados':'Dados offline serão preparados na próxima conexão';
+  node.dataset.state='pending';
+ }
+}
+function scheduleCityOfflineSnapshotSync(force=false){
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!navigator.onLine||!userId||!cityId||!state.client)return;
+ if(cityOfflineSyncTimer!==null)clearTimeout(cityOfflineSyncTimer);
+ cityOfflineSyncTimer=setTimeout(()=>{cityOfflineSyncTimer=null;void syncCityOfflineSnapshot({force}).catch(error=>console.warn('Falha ao preparar os dados offline da cidade.',error))},force?50:1200);
+}
+async function syncCityOfflineSnapshot({force=false}={}){
+ const userId=state.session?.user?.id,cityId=state.activeCityId;
+ if(!navigator.onLine||!userId||!cityId||!state.client)return;
+ const runKey=userId+':'+cityId;
+ if(cityOfflineSyncRuns.has(runKey))return cityOfflineSyncRuns.get(runKey);
+ const last=cityOfflineSyncLastRun.get(runKey)||0;
+ if(!force&&Date.now()-last<10*60*1000){
+  const [peopleMeta,vehicleMeta]=await Promise.all([
+   getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
+   getCachedRecords({userId,cityId,table:'vehicles',scope:'offline-sync-meta'})
+  ]);
+  const complete=peopleMeta?.[0]?.completed&&vehicleMeta?.[0]?.completed;
+  const photosPending=isWifiForPhotoPrefetch()&&(!peopleMeta?.[0]?.photosReady||!vehicleMeta?.[0]?.photosReady);
+  if(complete&&!photosPending)return;
+ }
+ const progress={status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,updatedAt:0};
+ cityOfflineSyncProgress.set(runKey,progress);updateOfflineDataReadiness();
+ const run=(async()=>{
+  const generation=String(Date.now()),pageSize=100;
+  let allPhotosReady=true;
+  for(const entity of ['people','vehicles']){
+   const isPeople=entity==='people',label=isPeople?'indivíduos':'veículos';
+   progress.entityLabel=label;progress.current=0;progress.total=0;updateOfflineDataReadiness();
+   let offset=0,entityComplete=true,totalCount=0;
+   while(navigator.onLine&&state.session?.user?.id===userId&&state.activeCityId===cityId){
+    const result=await state.client.from(entity).select('*',{count:'planned'}).eq('city_id',cityId).is('archived_at',null).order('id').range(offset,offset+pageSize-1);
+    if(result.error)throw result.error;
+    const records=result.data||[];
+    if(!offset)totalCount=Number(result.count||0);
+    progress.total=totalCount||progress.total;progress.current=Math.min(offset+records.length,progress.total||offset+records.length);
+    if(!records.length)break;
+    const saved=await cacheRecords({userId,cityId,table:entity,scope:'page:offline-snapshot:'+generation+':'+offset,rows:records,count:totalCount||records.length,ttl:30*24*60*60*1000});
+    if(!saved)throw new Error('O armazenamento local recusou o lote de '+label+'. Libere espaço no aparelho e tente novamente.');
+    if(isPeople)progress.people+=records.length;else progress.vehicles+=records.length;
+
+    const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[String(id),[]]));
+    const unified=await state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',ids).order('created_at',{ascending:true});
+    if(!unified.error)for(const photo of unified.data||[])byId.get(String(photo.entity_id))?.push(photo);
+    const legacyTable=isPeople?'person_photos':'vehicle_photos',foreignKey=isPeople?'person_id':'vehicle_id';
+    let legacy=[];
+    for(const columns of ['photo_path,created_at,sort_order,'+foreignKey,'photo_path,created_at,'+foreignKey,'photo_path,'+foreignKey]){
+     const response=await state.client.from(legacyTable).select(columns).in(foreignKey,ids);
+     if(!response.error){legacy=response.data||[];break}
+    }
+    for(const photo of legacy){const group=byId.get(String(photo[foreignKey]));if(group)group.push({...photo,is_cover:Boolean(photo.is_cover)})}
+    for(const record of records){
+     const sources=byId.get(String(record.id))||[];
+     if(record.photo_path)sources.push({photo_path:record.photo_path,is_cover:false,crop_position:record.photo_position||'50% 50%'});
+     record.photos=normalizeRecordPhotos(sources,record.photo_path);
+    }
+    await cacheCardPhotoRefs(entity,records,{replace:true});
+    const photoPaths=[...new Set(records.flatMap(record=>(record.photos||[]).map(photo=>String(photo.photo_path||'')).filter(Boolean)))];
+    if(isWifiForPhotoPrefetch()&&photoPaths.length){
+     const urls=await galleryPhotoUrls(photoPaths);
+     for(let i=0;i<photoPaths.length;i+=6){
+      if(!isWifiForPhotoPrefetch()){allPhotosReady=false;break}
+      await Promise.all(photoPaths.slice(i,i+6).map(async path=>{
+       const url=urls.get(path)||'';
+       if(!url){allPhotosReady=false;return}
+       await cacheDisplayedPhoto(path,url);
+       if(!await readCachedPhoto(userId+':'+path))allPhotosReady=false;
+      }));
+     }
+    }else if(photoPaths.length)allPhotosReady=false;
+
+    if(isPeople){
+     const links=await state.client.from('person_vehicle_links').select('id,person_id,vehicle_id,relation,notes,active,created_at,vehicles(id,plate,make,model,color,archived_at,photo_path)').in('person_id',ids).order('created_at',{ascending:false});
+     if(links.error)throw links.error;
+     const grouped=new Map(ids.map(id=>[String(id),[]]));
+     for(const link of links.data||[])grouped.get(String(link.person_id))?.push(link);
+     await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_vehicle_links',scope:'detail-links:people:'+id,rows:grouped.get(String(id))||[],ttl:30*24*60*60*1000})));
+     const relations=await state.client.from('person_relationships').select('id,person_a_id,person_b_id,relationship_type,notes,active,created_by,created_at').eq('active',true).or('person_a_id.in.('+ids.join(',')+'),person_b_id.in.('+ids.join(',')+')');
+     if(relations.error)throw relations.error;
+     const relationGroups=new Map(ids.map(id=>[String(id),[]]));
+     for(const relation of relations.data||[]){
+      if(relationGroups.has(String(relation.person_a_id)))relationGroups.get(String(relation.person_a_id)).push(relation);
+      if(relationGroups.has(String(relation.person_b_id)))relationGroups.get(String(relation.person_b_id)).push(relation);
+     }
+     await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_relationships',scope:'detail-relationships:people:'+id,rows:relationGroups.get(String(id))||[],ttl:30*24*60*60*1000})));
+    }else{
+     const links=await state.client.from('person_vehicle_links').select('id,person_id,vehicle_id,relation,notes,active,created_at,people(id,full_name,cpf_digits,rg,archived_at,photo_path)').in('vehicle_id',ids).order('created_at',{ascending:false});
+     if(links.error)throw links.error;
+     const grouped=new Map(ids.map(id=>[String(id),[]]));
+     for(const link of links.data||[])grouped.get(String(link.vehicle_id))?.push(link);
+     await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id,rows:grouped.get(String(id))||[],ttl:30*24*60*60*1000})));
+    }
+    offset+=records.length;updateOfflineDataReadiness();
+    if(records.length<pageSize)break;
+   }
+   if(!navigator.onLine||state.session?.user?.id!==userId||state.activeCityId!==cityId)entityComplete=false;
+   if(entityComplete){
+    await pruneCachedRecordSnapshots({userId,cityId,table:entity,generation});
+    await cacheRecords({userId,cityId,table:entity,scope:'offline-sync-meta',rows:[{completed:true,photosReady:allPhotosReady,completedAt:Date.now(),count:progress[isPeople?'people':'vehicles']}],ttl:30*24*60*60*1000});
+   }else throw new Error('A conexão foi interrompida antes de concluir a sincronização de '+label+'.');
+  }
+  progress.photosReady=allPhotosReady;progress.updatedAt=Date.now();progress.status='ready';
+  cityOfflineSyncLastRun.set(runKey,Date.now());
+  const meta={completed:true,photosReady:allPhotosReady,completedAt:Date.now(),people:progress.people,vehicles:progress.vehicles};
+  await Promise.all(['people','vehicles'].map(table=>cacheRecords({userId,cityId,table,scope:'offline-sync-meta',rows:[meta],ttl:30*24*60*60*1000})));
+  return progress;
+ })().catch(error=>{
+  progress.status='partial';progress.error=error?.message||'Falha na sincronização';
+  console.warn('Sincronização integral dos dados offline incompleta.',error);
+  return progress;
+ }).finally(()=>{cityOfflineSyncRuns.delete(runKey);updateOfflineDataReadiness();updateOfflineStatus()});
+ cityOfflineSyncRuns.set(runKey,run);
+ return run;
+}
+
 const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
 let cityPhotoPrefetchTimer=null;
 function scheduleCityPhotoPrefetch(){
@@ -2424,6 +2566,25 @@ function pageSizeControl(pageSize){const sizes=[30,50];return '<label class="pag
 function paginationMarkup(total,page,pageSize){const pages=Math.max(1,Math.ceil(total/pageSize));return '<div class="pagination-controls"><div class="pagination"><button class="button secondary small pagination-arrow" data-list-page="'+(page-1)+'" aria-label="Página anterior" title="Página anterior" '+(page===0?'disabled':'')+'>'+uiIcon('back')+'</button><label class="page-jump-control"><span>Página</span><select class="page-select" id="pageJump" aria-label="Ir para página">'+Array.from({length:pages},(_,index)=>'<option value="'+(index+1)+'" '+(page===index?'selected':'')+'>'+(index+1)+'</option>').join('')+'</select><span>de '+pages+'</span></label><button class="button secondary small pagination-arrow" data-list-page="'+(page+1)+'" aria-label="Próxima página" title="Próxima página" '+(page>=pages-1?'disabled':'')+'>'+uiIcon('arrow')+'</button></div></div>'}
 async function loadRecordCovers(entity,records){
   if(!records.length)return;
+  if(!navigator.onLine){
+    const refs=await readCardPhotoRefs(entity,records),paths=[];
+    for(const record of records){
+      const saved=refs.get(String(record.id))||[];
+      const source=saved.length?saved:(record.photo_path?[{photo_path:record.photo_path,is_cover:true,crop_position:record.photo_position||'50% 50%'}]:[]);
+      record.photos=normalizeRecordPhotos(source,record.photo_path);
+      const cover=record.photos.find(photo=>photo.is_cover)||record.photos[0];
+      if(cover?.photo_path)paths.push(String(cover.photo_path));
+    }
+    const urls=await galleryPhotoUrls(paths);
+    for(const record of records){
+      const cover=(record.photos||[]).find(photo=>photo.is_cover)||(record.photos||[])[0];
+      const path=cover?.photo_path||'';
+      record.photo_cache_path=path;
+      record.photo_url=path?urls.get(String(path))||'':'';
+      record.photo_position=cover?.crop_position||record.photo_position||'50% 50%';
+    }
+    return;
+  }
   const {data,error}=await state.client.from('record_photos').select('entity_id,photo_path,crop_position,is_cover,created_at').eq('entity',entity).in('entity_id',records.map(record=>record.id)).order('created_at',{ascending:true});
   if(error)throw error;
   const byRecord=new Map(records.map(record=>[String(record.id),[]]));
@@ -2726,9 +2887,9 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=records
 }
 window.addEventListener('online',()=>{scheduleRecordPhotoDrain();scheduleCityPhotoPrefetch()});
  const photoNetworkConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
- photoNetworkConnection?.addEventListener?.('change',()=>{updatePhotoOfflineReadiness();if(isWifiForPhotoPrefetch())scheduleCityPhotoPrefetch();else if(cityPhotoPrefetchTimer!==null){clearTimeout(cityPhotoPrefetchTimer);cityPhotoPrefetchTimer=null}});
- window.addEventListener('focus',()=>{if(navigator.onLine)scheduleCityPhotoPrefetch()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)scheduleCityPhotoPrefetch()});
+ photoNetworkConnection?.addEventListener?.('change',()=>{updatePhotoOfflineReadiness();if(navigator.onLine)scheduleCityOfflineSnapshotSync();if(isWifiForPhotoPrefetch())scheduleCityPhotoPrefetch();else if(cityPhotoPrefetchTimer!==null){clearTimeout(cityPhotoPrefetchTimer);cityPhotoPrefetchTimer=null}});
+ window.addEventListener('focus',()=>{if(navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}});
 async function renderRecordsNative(){
  const photoRenderToken=++recordsPhotoRenderToken;Object.values(pendingRecordPhotoLoads).forEach(queue=>queue.clear());
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
@@ -2911,15 +3072,26 @@ function pdfWarrantSummary(warrants){
 async function generateRecordPdf(entity,id){try{const table=entity==='people'?'people':'vehicles';const {data:record,error}=await state.client.from(table).select('*').eq('id',id).single();if(error)throw error;if(!record)throw new Error('Cadastro não encontrado.');const photos=await galleryPhotos(entity,record),pdfPhotos=photos.map(photo=>({...photo,dedupe_group:'record'}));let rows,associated=[];if(entity==='people'){associated=await loadPdfAssociations(entity,id);const personWarrants=await loadPdfWarrantsForPdf(id);const addresses=[record.address_primary,record.address_secondary,...(Array.isArray(record.additional_addresses)?record.additional_addresses:[])].filter(Boolean);rows=[['Nome completo',formatPersonName(record.full_name)],['CPF',record.cpf_digits?formatCpf(record.cpf_digits):''],['RG',record.rg],['Matrícula',record.registration],['Apelido/Vulgo',record.alias],['Nascimento',record.birthday?new Date(record.birthday+'T00:00:00').toLocaleDateString('pt-BR'):''],['Endereços',addresses.join('\n')],['Anotações',record.notes],['Crimes',crimesDisplayText(record.occurrence_notes)],['Referência da ocorrência',record.occurrence_reference],['Características',record.characteristics],['Veículos associados',pdfAssociationText(associated,'vehicles')],['Mandados de prisão',pdfWarrantSummary(personWarrants)],['Criado em',record.created_at?new Date(record.created_at).toLocaleString('pt-BR'):''],['Atualizado em',record.updated_at?new Date(record.updated_at).toLocaleString('pt-BR'):'']]}else{associated=await loadPdfAssociations(entity,id);await galleryPhotosForRecords('people',associated);for(const person of associated){const photo=person.photos?.find(item=>item.is_cover)||person.photos?.[0];if(photo)pdfPhotos.push({...photo,is_cover:false,association_photo:true,dedupe_group:'person:'+person.id,pdf_label:'Foto de '+(formatPersonName(person.full_name)||'pessoa associada')})}rows=[['Placa',record.plate],['Marca',record.make],['Modelo',record.model],['Cor',record.color],['Ano de fabricação',record.fabrication_year],['Ano do modelo',record.model_year],['Anotações',record.notes],['Pessoas associadas',pdfAssociationText(associated,'people')],['Criado em',record.created_at?new Date(record.created_at).toLocaleString('pt-BR'):''],['Atualizado em',record.updated_at?new Date(record.updated_at).toLocaleString('pt-BR'):'']]};const photoResult=await embedPdfPhotosBestEffort(pdfPhotos),embeddedPhotos=photoResult.photos,title=entity==='people'?'Ficha do indivíduo':'Ficha do veículo',recordName=entity==='people'?formatPersonName(record.full_name):record.plate;const sections=[{title:entity==='people'?'Identificação e informações do indivíduo':'Informações do veículo',rows:rows.filter(([,value])=>value!==null&&value!==undefined&&String(value).trim()!=='').map(([label,value])=>({label,value}))}];const {buildRecordPdf}=await import('./pdf.js');const bytes=buildRecordPdf({title,recordName,sections,photos:embeddedPhotos});const filename=((entity==='people'?record.full_name:record.plate)||'Cadastro').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf';openPdfShareDialog(new Blob([bytes],{type:'application/pdf'}),filename,title+' — '+recordName,bytes.previewPages||[],photoResult.failed.length)}catch(error){toast('Não foi possível gerar o PDF: '+msg(error))}}
 
 async function renderPersonRelationships(personId){
-  const {data:relations,error}=await state.client.from('person_relationships').select('id,person_a_id,person_b_id,relationship_type,notes,active,created_by,created_at').eq('active',true).or('person_a_id.eq.'+personId+',person_b_id.eq.'+personId).order('created_at',{ascending:false});
-  if(error)throw error;
-  const relatedIds=[...new Set((relations||[]).map(item=>String(item.person_a_id)===String(personId)?item.person_b_id:item.person_a_id))];
+  let relations=[];
+  if(navigator.onLine){
+    const result=await state.client.from('person_relationships').select('id,person_a_id,person_b_id,relationship_type,notes,active,created_by,created_at').eq('active',true).or('person_a_id.eq.'+personId+',person_b_id.eq.'+personId).order('created_at',{ascending:false});
+    if(result.error)throw result.error;
+    relations=result.data||[];
+    void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_relationships',scope:'detail-relationships:people:'+personId,rows:relations,ttl:30*24*60*60*1000});
+  }else relations=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_relationships',scope:'detail-relationships:people:'+personId})||[];
+  const relatedIds=[...new Set(relations.map(item=>String(item.person_a_id)===String(personId)?item.person_b_id:item.person_a_id))];
   let people=[];
   if(relatedIds.length){
-    const result=await state.client.from('people').select('id,full_name,cpf_digits,photo_path').in('id',relatedIds);
-    if(result.error)throw result.error;
-    people=result.data||[];
-    await Promise.all(people.map(async person=>{try{person.photo_url=person.photo_path?await signedPhoto(person.photo_path):''}catch{person.photo_url=''}}))
+    if(navigator.onLine){
+      const result=await state.client.from('people').select('id,full_name,cpf_digits,photo_path').in('id',relatedIds);
+      if(result.error)throw result.error;
+      people=result.data||[];
+    }else{
+      const cachedPeople=await getCachedRecordPages({userId:state.session.user.id,cityId:state.activeCityId,table:'people'});
+      people=cachedPeople.filter(person=>relatedIds.includes(String(person.id)));
+    }
+    await loadRecordCovers('people',people);
+    people.forEach(person=>{person.photo_url=person.photo_url||''});
   }
   const byId=new Map(people.map(person=>[String(person.id),person]));
   const labels={possible_group:'Possível vínculo com grupo · não confirmado',known_association:'Conhecido ou associado',family:'Familiar',other:'Outro vínculo informado'};
@@ -3145,7 +3317,7 @@ async function archiveRecord(table,id){if(!confirm('Arquivar este cadastro? Ele 
 async function deleteRecord(entity,id){if(!isAdmin())return;if(!confirm('Excluir permanentemente este cadastro e suas associações? Esta ação não pode ser desfeita.'))return;const {data:photos}=await state.client.from('record_photos').select('photo_path').eq('entity',entity).eq('entity_id',id);const {data:record}=await state.client.from(entity).select('photo_path').eq('id',id).maybeSingle();const paths=[...(photos||[]).map(photo=>photo.photo_path),record?.photo_path].filter(Boolean);const {error}=await state.client.rpc('admin_delete_record',{target_entity:entity,target_record_id:id});if(error){toast(msg(error));return}if(paths.length){const result=await removeUnreferencedPhotoFiles(paths);if(result.error)toast('Cadastro excluído; alguns arquivos foram mantidos porque não foi possível verificar se pertencem a outro registro.');else if(result.kept)toast('Cadastro excluído; fotos ainda vinculadas a outros registros foram preservadas.')}await clearPhotoCache(state.session.user.id);toast('Cadastro excluído.');dashboardPhotoStatsAt=0;state.selected=null;await loadPage()}
 async function dedupePeoplePhotos(){if(!isAdmin())return;const button=$('#dedupePeoplePhotos');if(button)button.disabled=true;try{const {data:preview,error:previewError}=await state.client.functions.invoke('dedupe-person-photos',{body:{dryRun:true}});if(previewError)throw previewError;if(!preview?.duplicateReferences){toast('Nenhuma foto duplicada foi encontrada.');return}const message='A verificação encontrou '+Number(preview.duplicateReferences).toLocaleString('pt-BR')+' referências repetidas em '+Number(preview.affectedPeople).toLocaleString('pt-BR')+' cadastros. O sistema mantém a foto de capa e uma cópia de cada imagem. Posso remover as duplicatas agora?';if(!confirm(message))return;const {data,error:resultError}=await state.client.functions.invoke('dedupe-person-photos',{body:{dryRun:false}});if(resultError)throw resultError;if(!data?.ok){toast(data?.error||'A limpeza terminou parcialmente. Verifique e tente novamente.');return}toast('Limpeza concluída: '+Number(data.duplicateReferencesRemoved||0).toLocaleString('pt-BR')+' referências removidas e '+Number(data.duplicateFilesDeleted||0).toLocaleString('pt-BR')+' arquivos duplicados excluídos.');await renderTeam()}catch(error){toast(msg(error))}finally{const active=$('#dedupePeoplePhotos');if(active)active.disabled=false}}
 async function clearRevisionHistory(){if(!isAdmin())return;if(!confirm('Limpar permanentemente todo o histórico de versões? Esta ação não pode ser desfeita.'))return;const {error}=await state.client.rpc('admin_clear_revision_history');if(error){toast(msg(error));return}toast('Histórico de versões limpo.');await renderHistory()}
-async function openPerson(id,restoring=false,saveView=true){if(!restoring&&!(state.page==='people'&&state.selected===id))pushAppRoute();state.page='people';state.selected=id;if(saveView)saveLastView();loadingPage('Abrindo cadastro…');try{let p,links=[];if(navigator.onLine){const result=await state.client.from('people').select('*').eq('id',id).single();if(result.error)throw result.error;p=result.data;void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'people',scope:'detail:'+id,rows:[p]});const related=await state.client.from('person_vehicle_links').select('id,relation,notes,active,vehicles(id,plate,make,model,color,archived_at,photo_path)').eq('person_id',id).order('created_at',{ascending:false});if(related.error)throw related.error;links=related.data||[];void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:people:'+id,rows:links})}else{const cachedPerson=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'people',scope:'detail:'+id});p=cachedPerson?.[0];if(!p)throw new Error('Este cadastro não foi armazenado neste aparelho. Conecte-se à internet para abri-lo.');links=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:people:'+id})||[]}try{await loadRecordCovers('vehicles',(links||[]).map(link=>link.vehicles).filter(Boolean))}catch(photoError){console.warn('Não foi possível carregar as fotos dos veículos associados.',photoError)}let photos=[];try{photos=await galleryPhotos('people',p)}catch(photoError){console.warn('Não foi possível carregar a galeria do indivíduo.',photoError);if(p.photo_path)photos=[{id:null,photo_path:p.photo_path,is_cover:true,crop_position:p.photo_position||'50% 20%',url:await signedPhoto(p.photo_path)}];toast('Cadastro aberto; algumas fotos não puderam ser carregadas.')}let relationshipMarkup='';try{relationshipMarkup=await renderPersonRelationships(id)}catch(relationshipError){console.warn('Não foi possível carregar as pessoas relacionadas.',relationshipError);relationshipMarkup='<div class="error-box">A área de vínculos não pôde ser carregada.</div>'}let identitySuggestionMarkup='';
+async function openPerson(id,restoring=false,saveView=true){if(!restoring&&!(state.page==='people'&&state.selected===id))pushAppRoute();state.page='people';state.selected=id;if(saveView)saveLastView();loadingPage('Abrindo cadastro…');try{let p,links=[];if(navigator.onLine){const result=await state.client.from('people').select('*').eq('id',id).single();if(result.error)throw result.error;p=result.data;void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'people',scope:'detail:'+id,rows:[p]});const related=await state.client.from('person_vehicle_links').select('id,relation,notes,active,vehicles(id,plate,make,model,color,archived_at,photo_path)').eq('person_id',id).order('created_at',{ascending:false});if(related.error)throw related.error;links=related.data||[];void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:people:'+id,rows:links})}else{const cachedPerson=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'people',scope:'detail:'+id});p=cachedPerson?.[0]||(await getCachedRecordPages({userId:state.session.user.id,cityId:state.activeCityId,table:'people'})).find(record=>String(record.id)===String(id));if(!p)throw new Error('Este cadastro não foi armazenado neste aparelho. Conecte-se à internet para abri-lo.');links=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:people:'+id})||[]}try{await loadRecordCovers('vehicles',(links||[]).map(link=>link.vehicles).filter(Boolean))}catch(photoError){console.warn('Não foi possível carregar as fotos dos veículos associados.',photoError)}let photos=[];try{photos=await galleryPhotos('people',p)}catch(photoError){console.warn('Não foi possível carregar a galeria do indivíduo.',photoError);if(p.photo_path)photos=[{id:null,photo_path:p.photo_path,is_cover:true,crop_position:p.photo_position||'50% 20%',url:await signedPhoto(p.photo_path)}];toast('Cadastro aberto; algumas fotos não puderam ser carregadas.')}let relationshipMarkup='';try{relationshipMarkup=await renderPersonRelationships(id)}catch(relationshipError){console.warn('Não foi possível carregar as pessoas relacionadas.',relationshipError);relationshipMarkup='<div class="error-box">A área de vínculos não pôde ser carregada.</div>'}let identitySuggestionMarkup='';
 if(isAdmin()){
   try{
     const {data:pendingSuggestions,error:suggestionError}=await state.client.from('person_identity_change_proposals').select('id,person_id,current_full_name,current_cpf_digits,proposed_full_name,proposed_cpf_digits,requested_by,created_at').eq('person_id',id).eq('status','pending').order('created_at',{ascending:true});
@@ -3157,7 +3329,7 @@ if(isAdmin()){
 }else try{
   const {data:pendingSuggestion,error:suggestionError}=await state.client.from('person_identity_change_proposals').select('id,created_at').eq('person_id',id).eq('requested_by',state.session.user.id).eq('status','pending').maybeSingle();
   if(!suggestionError&&pendingSuggestion)identitySuggestionMarkup='<section class="identity-suggestion-sent" role="status" aria-live="polite"><span class="identity-suggestion-sent-icon" aria-hidden="true">!</span><span><strong>Sugestão enviada ao administrador</strong><small>A alteração de nome/CPF está aguardando revisão e aprovação.</small></span></section>'
-}catch{}let warrantAlertMarkup='';try{warrantAlertMarkup=await personWarrantAlertMarkup(id)}catch{}const crossCityAlertMarkup='<section class="cross-city-person-alert cross-city-checking" data-cross-city-alert-slot role="status" aria-live="polite"><span class="cross-city-check-spinner" aria-hidden="true"></span><span>Verificando cadastros em outras cidades…</span></section>';nav();await renderPeopleWorkspace('<button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button><div class="detail-hero"><div>'+carouselMarkup(photos,{portrait:true,label:'Foto do indivíduo',autoRotate:true})+'</div><div><div class="detail-title"><div class="detail-name-copy"><h1>'+esc(formatPersonName(p.full_name))+'</h1><button class="copy-info-button" type="button" data-copy-info="'+esc(formatPersonName(p.full_name||''))+'" data-copy-label="Nome" title="Copiar nome" aria-label="Copiar nome">⧉</button></div><div class="detail-actions"><button class="button small people-share-button" type="button" data-record-pdf="people:'+id+'" title="Compartilhar ficha do indivíduo" aria-label="Compartilhar ficha do indivíduo">'+shareIcon()+'<span class="people-share-button-label">Compartilhar</span></button><button class="button" data-edit-person="'+id+'">✎ Editar</button>'+(isAdmin()?'<button class="button danger" data-delete-record="people:'+id+'">Excluir</button>':'')+'</div></div><p class="muted">Registro criado em '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</p>'+identitySuggestionMarkup+'</div></div>'+warrantAlertMarkup+crossCityAlertMarkup+'<div class="detail-sections">'+infoWithCopy('CPF',p.cpf_digits?formatCpf(p.cpf_digits):'—',p.cpf_digits)+infoWithCopy('RG',p.rg,p.rg)+info('Matrícula',p.registration)+info('Apelido/Vulgo',p.alias)+info('Aniversário',p.birthday?new Date(p.birthday+'T00:00:00').toLocaleDateString('pt-BR'):'')+personAddressInfo(p)+info('Anotações',p.notes,true)+info('Crimes',crimesDisplayText(p.occurrence_notes),true)+info('Referência da ocorrência',p.occurrence_reference,true)+'</div>'+relationshipMarkup+'<section class="person-relationships vehicle-relationships"><div class="section-heading association-section-heading"><h2>Veículos associados</h2><button class="button small" data-link-person="'+id+'">＋ Associar veículo</button></div><div class="list">'+(links?.length?links.map(l=>'<div class="list-row '+(!l.active?'inactive':'')+'" data-open-vehicle="'+l.vehicles?.id+'"><div class="vehicle-thumb">'+(l.vehicles?.photo_url?'<img class="linked-vehicle-photo" data-cache-photo-path="'+esc(l.vehicles.photo_cache_path||'')+'" loading="lazy" decoding="async" src="'+esc(l.vehicles.photo_url)+'" alt="Foto do veículo '+esc(l.vehicles.plate||'')+'">':carIcon())+'</div><div><div class="row-title">'+esc(l.vehicles?.plate||'Veículo removido')+'</div><div class="row-subtitle">'+esc([l.vehicles?.make,l.vehicles?.model,l.vehicles?.color].filter(Boolean).join(' · '))+(l.active?'':' · inativo')+'</div></div>'+(l.active?'<button class="more-button" data-unlink="'+l.id+'" title="Desativar vínculo">×</button>':'')+'</div>').join(''):'<div class="empty">Nenhum veículo associado.</div>')+'</div></section>', 'detail',id,{person:{...p,occurrence_notes:crimesDisplayText(p.occurrence_notes)},photos,vehicles:links||[],canDelete:isAdmin(),identityHtml:identitySuggestionMarkup,warrantHtml:warrantAlertMarkup,crossCityHtml:crossCityAlertMarkup,relationshipsHtml:relationshipMarkup});void loadCrossCityAlert(id);if(saveView)saveLastView();document.querySelectorAll('[data-identity-review]').forEach(button=>{button.onclick=async()=>{const approve=button.dataset.identityReview==='approve';if(approve&&!confirm('Aprovar a alteração de nome e/ou CPF deste indivíduo?'))return;button.disabled=true;try{const {error}=await state.client.rpc('admin_review_person_identity_change_proposal',{p_proposal_id:button.dataset.proposalId,p_approve:approve,p_review_note:approve?'':'Rejeitada pelo administrador.'});if(error)throw error;toast(approve?'Alterações de nome/CPF aprovadas.':'Sugestão rejeitada.');await openPerson(id,true)}catch(reviewError){toast(msg(reviewError));button.disabled=false}}})}catch(error){state.selected=null;nav();frame('<div class="error-box">Não foi possível abrir este cadastro: '+esc(msg(error))+'</div><button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button>')}wireCarousels()}
+}catch{}let warrantAlertMarkup='';try{warrantAlertMarkup=await personWarrantAlertMarkup(id)}catch{}const crossCityAlertMarkup='<section class="cross-city-person-alert cross-city-checking" data-cross-city-alert-slot role="status" aria-live="polite"><span class="cross-city-check-spinner" aria-hidden="true"></span><span>Verificando cadastros em outras cidades…</span></section>';nav();await renderPeopleWorkspace('<button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button><div class="detail-hero"><div>'+carouselMarkup(photos,{portrait:true,label:'Foto do indivíduo',autoRotate:true})+'</div><div><div class="detail-title"><div class="detail-name-copy"><h1>'+esc(formatPersonName(p.full_name))+'</h1><button class="copy-info-button" type="button" data-copy-info="'+esc(formatPersonName(p.full_name||''))+'" data-copy-label="Nome" title="Copiar nome" aria-label="Copiar nome">⧉</button></div><div class="detail-actions"><button class="button small people-share-button" type="button" data-record-pdf="people:'+id+'" title="Compartilhar ficha do indivíduo" aria-label="Compartilhar ficha do indivíduo">'+shareIcon()+'<span class="people-share-button-label">Compartilhar</span></button><button class="button" data-edit-person="'+id+'">✎ Editar</button>'+(isAdmin()?'<button class="button danger" data-delete-record="people:'+id+'">Excluir</button>':'')+'</div></div><p class="muted">Registro criado em '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</p>'+identitySuggestionMarkup+'</div></div>'+warrantAlertMarkup+crossCityAlertMarkup+'<div class="detail-sections">'+infoWithCopy('CPF',p.cpf_digits?formatCpf(p.cpf_digits):'—',p.cpf_digits)+infoWithCopy('RG',p.rg,p.rg)+info('Matrícula',p.registration)+info('Apelido/Vulgo',p.alias)+info('Aniversário',p.birthday?new Date(p.birthday+'T00:00:00').toLocaleDateString('pt-BR'):'')+personAddressInfo(p)+info('Anotações',p.notes,true)+info('Crimes',crimesDisplayText(p.occurrence_notes),true)+info('Referência da ocorrência',p.occurrence_reference,true)+'</div>'+relationshipMarkup+'<section class="person-relationships vehicle-relationships"><div class="section-heading association-section-heading"><h2>Veículos associados</h2><button class="button small" data-link-person="'+id+'">＋ Associar veículo</button></div><div class="list">'+(links?.length?links.map(l=>'<div class="list-row '+(!l.active?'inactive':'')+'" data-open-vehicle="'+l.vehicles?.id+'"><div class="vehicle-thumb">'+(l.vehicles?.photo_url?'<img class="linked-vehicle-photo" data-cache-photo-path="'+esc(l.vehicles.photo_cache_path||'')+'" loading="lazy" decoding="async" src="'+esc(l.vehicles.photo_url)+'" alt="Foto do veículo '+esc(l.vehicles.plate||'')+'">':carIcon())+'</div><div><div class="row-title">'+esc(l.vehicles?.plate||'Veículo removido')+'</div><div class="row-subtitle">'+esc([l.vehicles?.make,l.vehicles?.model,l.vehicles?.color].filter(Boolean).join(' · '))+(l.active?'':' · inativo')+'</div></div>'+(l.active?'<button class="more-button" data-unlink="'+l.id+'" title="Desativar vínculo">×</button>':'')+'</div>').join(''):'<div class="empty">Nenhum veículo associado.</div>')+'</div></section>', 'detail',id,{person:{...p,occurrence_notes:crimesDisplayText(p.occurrence_notes)},photos,vehicles:links||[],canDelete:isAdmin(),identityHtml:identitySuggestionMarkup,warrantHtml:warrantAlertMarkup,crossCityHtml:crossCityAlertMarkup,relationshipsHtml:relationshipMarkup});if(navigator.onLine)void loadCrossCityAlert(id);if(saveView)saveLastView();document.querySelectorAll('[data-identity-review]').forEach(button=>{button.onclick=async()=>{const approve=button.dataset.identityReview==='approve';if(approve&&!confirm('Aprovar a alteração de nome e/ou CPF deste indivíduo?'))return;button.disabled=true;try{const {error}=await state.client.rpc('admin_review_person_identity_change_proposal',{p_proposal_id:button.dataset.proposalId,p_approve:approve,p_review_note:approve?'':'Rejeitada pelo administrador.'});if(error)throw error;toast(approve?'Alterações de nome/CPF aprovadas.':'Sugestão rejeitada.');await openPerson(id,true)}catch(reviewError){toast(msg(reviewError));button.disabled=false}}})}catch(error){state.selected=null;nav();frame('<div class="error-box">Não foi possível abrir este cadastro: '+esc(msg(error))+'</div><button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button>')}wireCarousels()}
 function crimesDisplayText(value){
   let text=String(value||'');
   text=text.replace(/\b(?:(?:n[º°.]?|n[uú]mero)\s*(?:do\s*)?)?(?:processo|proc\.?)\s*[:#-]?\s*[\d./-]{8,}/gi,'');
@@ -3171,8 +3343,8 @@ async function openVehicle(id,restoring=false){
   state.page='vehicles';state.selected=id;saveLastView();
   loadingPage('Abrindo cadastro do veículo…');
   try{
-    let v,links=[];if(navigator.onLine){const result=await state.client.from('vehicles').select('*').eq('id',id).single();if(result.error)throw result.error;v=result.data;void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'vehicles',scope:'detail:'+id,rows:[v]});const related=await state.client.from('person_vehicle_links').select('id,relation,notes,active,people(id,full_name,cpf_digits,rg,photo_path,archived_at)').eq('vehicle_id',id).order('created_at',{ascending:false});if(related.error)throw related.error;links=related.data||[];void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id,rows:links})}else{const cachedVehicle=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'vehicles',scope:'detail:'+id});v=cachedVehicle?.[0];if(!v)throw new Error('Este veículo não foi armazenado neste aparelho. Conecte-se à internet para abri-lo.');links=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id})||[]}
-    await Promise.all((links||[]).map(async link=>{if(link.people)link.people.photo_url=await signedPhoto(link.people.photo_path)}));
+    let v,links=[];if(navigator.onLine){const result=await state.client.from('vehicles').select('*').eq('id',id).single();if(result.error)throw result.error;v=result.data;void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'vehicles',scope:'detail:'+id,rows:[v]});const related=await state.client.from('person_vehicle_links').select('id,relation,notes,active,people(id,full_name,cpf_digits,rg,photo_path,archived_at)').eq('vehicle_id',id).order('created_at',{ascending:false});if(related.error)throw related.error;links=related.data||[];void cacheRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id,rows:links})}else{const cachedVehicle=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'vehicles',scope:'detail:'+id});v=cachedVehicle?.[0]||(await getCachedRecordPages({userId:state.session.user.id,cityId:state.activeCityId,table:'vehicles'})).find(record=>String(record.id)===String(id));if(!v)throw new Error('Este veículo não foi armazenado neste aparelho. Conecte-se à internet para abri-lo.');links=await getCachedRecords({userId:state.session.user.id,cityId:state.activeCityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id})||[]}
+    await loadRecordCovers('people',(links||[]).map(link=>link.people).filter(Boolean));
     let photos=[];try{photos=await galleryPhotos('vehicles',v)}catch(photoError){console.warn('Não foi possível carregar a galeria do veículo.',photoError);if(v.photo_path)photos=[{id:null,photo_path:v.photo_path,is_cover:true,crop_position:v.photo_position||'50% 20%',url:await signedPhoto(v.photo_path)}]}
     let plateSuggestion=null;
     try{
