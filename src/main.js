@@ -74,7 +74,7 @@ function updateOfflineStatus(){
  const online=navigator.onLine;
  status.textContent=online?'Online':'Offline · dados salvos neste aparelho';
  status.dataset.state=online?'online':'offline';
- status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';
+ status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';status.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;padding:5px 8px;border-radius:999px;margin-left:auto;color:'+(online?'#16734a':'#9a5b00')+';background:'+(online?'#e8f5ed':'#fff3d8')+';';
  void pendingMutationCount().then(count=>{if(count)status.textContent+=' · '+count+' pendência(s)'});
 }
 window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncPendingMutations(state.client).then(updateOfflineStatus).catch(()=>{})});
@@ -755,6 +755,7 @@ async function loadPagedActive(entity,orderColumn){
  };
  const stillCurrent=()=>!(requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId);
  const refreshExactCount=(dataOverride=null)=>{
+  if(!navigator.onLine)return;
   void countExact().then(async exact=>{
    if(exact.error||!stillCurrent())return;
    if(dataOverride){if(entity==='people')state.people=dataOverride;else state.vehicles=dataOverride}
@@ -788,6 +789,7 @@ async function loadPagedActive(entity,orderColumn){
   const warm=await prefetched;
   if(warm?.data&&stillCurrent()){
    state.listTotal=Number(warm.count)||warm.data.length;state.serverPaged=true;
+   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:warm.data});
    refreshExactCount(warm.data);
    return warm.data;
   }
@@ -797,6 +799,7 @@ async function loadPagedActive(entity,orderColumn){
  const cachedAfterPrefetch=await readCachedRecords(cacheKey,{allowStale:true});
  if(cachedAfterPrefetch){
   state.listTotal=cachedAfterPrefetch.count||0;state.serverPaged=true;
+  void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cachedAfterPrefetch.data||[]});
   refreshExactCount(cachedAfterPrefetch.data||[]);
   return cachedAfterPrefetch.data||[];
  }
@@ -3158,7 +3161,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.setInterval(()=>{if(document.visibilityState==='visible'){void checkForAppUpdate();applyAvailableUpdate()}},60*1000);
   window.addEventListener('focusout',applyAvailableUpdate,true);
 }
-async function initialize(){if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});await loadUser(session);setTimeout(()=>void refreshDriveConnectionAlert(),1500)}}
+async function initialize(){if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});await loadUser(session);if(navigator.onLine)void syncPendingMutations(state.client).then(updateOfflineStatus).catch(()=>{});setTimeout(()=>void refreshDriveConnectionAlert(),1500)}}
 
 document.addEventListener('click',async event=>{const target=event.target instanceof Element?event.target:null;const button=target?.closest('[data-record-pdf]');if(!button)return;event.preventDefault();event.stopPropagation();if(button.dataset.shareBusy==='true')return;const [entity,id]=String(button.dataset.recordPdf||'').split(':');if(!['people','vehicles'].includes(entity)||!id){toast('Não foi possível identificar o cadastro para compartilhar.');return}button.dataset.shareBusy='true';button.disabled=true;button.setAttribute('aria-busy','true');try{await generateRecordPdf(entity,id)}finally{if(button.isConnected){button.dataset.shareBusy='false';button.disabled=false;button.removeAttribute('aria-busy')}}},true);
 
