@@ -243,7 +243,9 @@ export async function syncPendingMutations(client, { userId, online = () => type
           result = await client.from(mutation.table).upsert(mutation.payload, { onConflict: 'id' }).select('id').maybeSingle();
         } else {
           const { id, ...values } = mutation.payload;
-          result = client.from(mutation.table).update(values).eq('id', id);\n          if (mutation.table !== 'person_vehicle_links') result = result.eq('city_id', mutation.payload.city_id);\n          result = await result.select('id').maybeSingle();
+          result = client.from(mutation.table).update(values).eq('id', id);
+          if (mutation.table !== 'person_vehicle_links') result = result.eq('city_id', mutation.payload.city_id);
+          result = await result.select('id').maybeSingle();
         }
         if (result?.error) throw result.error;
         if (!result?.data?.id) throw new Error('O servidor não confirmou a gravação. A operação será tentada novamente.');
