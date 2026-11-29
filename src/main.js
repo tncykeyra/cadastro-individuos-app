@@ -599,6 +599,7 @@ async function loadPagedActive(entity,orderColumn){
  const refreshExactCount=(dataOverride=null)=>{
   void countExact().then(async exact=>{
    if(exact.error||!stillCurrent())return;
+   if(dataOverride){if(entity==='people')state.people=dataOverride;else state.vehicles=dataOverride}
    state.listTotal=Number(exact.count||0);
    await writeCachedRecords(cacheKey,dataOverride||(entity==='people'?state.people:state.vehicles),state.listTotal,7*24*60*60*1000);
    await renderRecords();
@@ -636,6 +637,7 @@ async function loadPagedActive(entity,orderColumn){
  void writeCachedRecords(cacheKey,data,estimatedCount,7*24*60*60*1000);
  void countPromise.then(async exact=>{
   if(exact.error||!stillCurrent())return;
+  if(entity==='people')state.people=data;else state.vehicles=data;
   state.listTotal=Number(exact.count||0);
   await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
   await renderRecords();
