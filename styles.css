@@ -2343,3 +2343,12 @@ button .app-icon{width:1.05em;height:1.05em}
     inset:0!important;
   }
 }
+
+
+/* Indicador único de conexão no logotipo do cabeçalho. */
+.header-brand-mark{position:relative;display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;overflow:visible}
+.header-brand-mark .menu-toggle-mark{width:32px;height:32px;max-width:32px;max-height:32px}
+.header-brand-mark .connection-status-dot{right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid var(--brand,#50595e);background:#ef4444}
+.header-brand-mark .connection-status-dot.is-online{background:#22c55e}
+.header-brand-mark .connection-status-dot.is-offline{background:#ef4444}
+.topbar .offline-status{display:none!important}
