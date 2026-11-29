@@ -1,0 +1,26 @@
+name: Validar Offline First
+on:
+  push:
+    branches: [feature/offline-first-complete-20261129]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate-offline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Executar todos os testes
+        run: npm test
+      - name: Conferir sintaxe dos módulos offline
+        run: node --check src/offline.js && node --check src/main.js && node --check sw.js && node --check public/sw.js
+      - name: Gerar build de produção
+        run: npm run build
