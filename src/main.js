@@ -759,7 +759,7 @@ async function cacheCityCardThumbnail(path,url=''){
  photoBlobInflight.set(key,pending);
  try{return await pending}finally{photoBlobInflight.delete(key)}
 }
-const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map(),cityOfflineMetaLoads=new Set();
+const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map(),cityOfflineMetaLoads=new Set(),cityOfflineMetaChecked=new Set();
 let cityOfflineSyncTimer=null;
 function updateOfflineDataReadiness(){
  let node=document.querySelector('#offlineDataReadiness'),retry=document.querySelector('#offlineDataRetry');
@@ -771,7 +771,7 @@ function updateOfflineDataReadiness(){
  node.hidden=false;
  const key=userId+':'+cityId;
  let p=cityOfflineSyncProgress.get(key);
- if(!p&&!cityOfflineMetaLoads.has(key)){
+ if(!p&&!cityOfflineMetaLoads.has(key)&&!cityOfflineMetaChecked.has(key)){
   cityOfflineMetaLoads.add(key);
   void Promise.all([
    getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
@@ -782,7 +782,7 @@ function updateOfflineDataReadiness(){
     const meta=a.completedAt>=b.completedAt?a:b;
     cityOfflineSyncProgress.set(key,{status:'ready',people:Number(meta.people??a.count??0),vehicles:Number(meta.vehicles??b.count??0),photosReady:Boolean(a.photosReady&&b.photosReady),updatedAt:Number(meta.completedAt||0)});
    }
-  }).finally(()=>{cityOfflineMetaLoads.delete(key);updateOfflineDataReadiness()});
+  }).finally(()=>{cityOfflineMetaLoads.delete(key);cityOfflineMetaChecked.add(key);updateOfflineDataReadiness()});
  }
  retry.hidden=!navigator.onLine||p?.status==='syncing';
  if(p?.status==='syncing'){
