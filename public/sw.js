@@ -2,7 +2,7 @@ const scope = new URL('.', self.registration.scope);
 const base = scope.pathname;
 const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
 // Pré-cache de todas as capas dos cards para consulta offline.
-const CACHE = 'cadastro-app-shell-v191';
+const CACHE = 'cadastro-app-shell-v192';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
