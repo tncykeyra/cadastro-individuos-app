@@ -77,7 +77,7 @@ function updateOfflineStatus(){
  status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';status.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;padding:5px 8px;border-radius:999px;margin-left:auto;color:'+(online?'#16734a':'#9a5b00')+';background:'+(online?'#e8f5ed':'#fff3d8')+';';
  void pendingMutationCount().then(count=>{if(count)status.textContent+=' · '+count+' pendência(s)'});
 }
-window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncPendingMutations(state.client).then(updateOfflineStatus).catch(()=>{})});
+window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncPendingMutations(state.client,{userId:state.session?.user?.id}).then(updateOfflineStatus).catch(()=>{})});
 window.addEventListener('offline',updateOfflineStatus);
 updateOfflineStatus();
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
