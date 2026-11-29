@@ -92,20 +92,15 @@ async function syncOfflineWork(){
 function getConnectionStatusRow(){return null}
 function updatePhotoOfflineReadiness(){return}
 function updateOfflineStatus(){
- let status=document.querySelector('#offlineStatus');
- const topbar=document.querySelector('.topbar');
- if(!status){
-  status=document.createElement('span');
-  status.id='offlineStatus';
-  status.className='offline-status';
-  status.setAttribute('role','status');
-  status.setAttribute('aria-live','polite');
-  topbar?.append(status);
- }
  const online=navigator.onLine;
- status.textContent=online?'Online':'Offline';
- status.dataset.state=online?'online':'offline';
- status.title=online?'Conexão disponível':'Sem conexão com a internet.';
+ document.querySelectorAll('.connection-status-dot').forEach(dot=>{
+  dot.classList.toggle('is-online',online);
+  dot.classList.toggle('is-offline',!online);
+  dot.title=online?'Conectado à internet':'Sem conexão com a internet';
+  dot.setAttribute('aria-label',dot.title);
+ });
+ const status=document.querySelector('#offlineStatus');
+ if(status)status.remove();
 }
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
 function setCardDensity(value){
@@ -401,7 +396,7 @@ async function renderWarrantWorkspace(contentHtml,stats,admin){
     toast('O módulo de mandados foi aberto no contêiner React de compatibilidade. Tente atualizar o aplicativo.');
   }
 }
-function syncConnectionStatus(){document.querySelectorAll('.connection-status-dot').forEach(dot=>{const online=navigator.onLine;dot.classList.toggle('is-online',online);dot.classList.toggle('is-offline',!online);dot.title=online?'Conectado à internet':'Sem conexão com a internet';dot.setAttribute('aria-label',dot.title)})}
+function syncConnectionStatus(){updateOfflineStatus()}
 if(!window.__connectionStatusListenersInstalled){window.__connectionStatusListenersInstalled=true;window.addEventListener('online',syncConnectionStatus);window.addEventListener('offline',syncConnectionStatus)}
 function authPage(error=''){document.body.classList.add('auth-mode');$('#drawer').hidden=true;$('#drawer').classList.remove('open');frame('<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><div class="brand-mark auth-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 51 13v14c0 13-7.7 22.8-19 29C20.7 49.8 13 40 13 27V13L32 6Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="24" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 43c1.5-6.5 5-9.5 11-9.5S41.5 36.5 43 43" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span class="connection-status-dot" aria-hidden="true"></span></div><div class="auth-brand-copy"><h1>Cadastro Criminal</h1><p>Indivíduos e veículos</p></div></div><p class="auth-caption">Entre com sua conta Google autorizada para acessar o banco de dados.</p>'+(error?'<div class="error-box">'+esc(error)+'</div>':'')+'<button class="google-login-button" id="googleLogin" type="button"><svg class="google-login-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.64 5.93c4.46-4.12 7.13-10.2 7.13-17.58Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.12.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.56 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.87l-7.64-5.93c-2.12 1.42-4.83 2.27-8.27 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continuar com Google</span></button><p class="auth-access-note">Acesso disponível para contas Google autorizadas pelo administrador.</p>'+(state.session?'<button class="button secondary auth-submit" id="authSwitchAccount" type="button">Trocar conta Google</button>':'')+'<p class="auth-foot">Para instalar no celular, use o menu do navegador e escolha “Adicionar à tela inicial”.</p></section></div>');syncConnectionStatus();$('#googleLogin').onclick=async()=>{const {error}=await state.client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)authPage('Não foi possível iniciar o login Google: '+msg(error))};if(state.session)$('#authSwitchAccount').onclick=async()=>{const {error}=await state.client.auth.signOut();if(error)authPage('Não foi possível trocar a conta: '+msg(error))}}
 function firstAccessPage(error='',email='',code=''){
@@ -3630,7 +3625,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=161',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=162',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
