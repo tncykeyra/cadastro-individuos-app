@@ -68,7 +68,7 @@ function Pagination({ page, pageSize, total, onChange }) {
 export default function RecordsList({
   entity, records = [], relatedRecords = [], total = 0, page = 0, pageSize = 30,
   query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onAdd, onExport,
-  onOpen, onPageChange, onPageSizeChange, onLetterChange, onPhotoVisible,
+  onOpen, onPageChange, onPageSizeChange, onLetterChange, onLetterPrefetch, onPhotoVisible,
 }) {
   const people = entity === 'people';
   const [density, setDensity] = useState(getCardDensity);
@@ -141,7 +141,7 @@ export default function RecordsList({
         </label>
         {people && <nav className="react-record-letters" aria-label="Filtrar indivíduos pela inicial">
           <Button size="small" variant={letter === 'all' ? 'primary' : 'secondary'} onClick={() => onLetterChange('all')}>Todas</Button>
-          {letters.map(item => <Button key={item} size="small" variant={letter === item ? 'primary' : 'secondary'} onClick={() => onLetterChange(item)}>{item}</Button>)}
+          {letters.map(item => <Button key={item} size="small" variant={letter === item ? 'primary' : 'secondary'} onPointerDown={() => onLetterPrefetch?.(item)} onClick={() => onLetterChange(item)}>{item}</Button>)}
         </nav>}
         {searchValue.trim() && <p className="react-record-search-hint" role="status" aria-live="polite">
           {searchValue.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').length < 3
