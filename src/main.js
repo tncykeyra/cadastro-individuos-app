@@ -63,7 +63,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map();let photoDbPromise=null;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=600,PHOTO_CACHE_MAX_BYTES=256*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
@@ -390,41 +390,48 @@ function openPhotoDb(){
  if(!photoDbPromise)photoDbPromise=new Promise(resolve=>{
   const request=indexedDB.open('cadastro-photo-cache-v1',2);
   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'key'});if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'key'})};
-  request.onsuccess=()=>resolve(request.result);request.onerror=()=>resolve(null)
+  request.onsuccess=()=>{const db=request.result;if(!photoCachePersistRequested&&navigator.storage?.persist){photoCachePersistRequested=true;void navigator.storage.persist().catch(()=>false)}resolve(db)};request.onerror=()=>resolve(null)
  });
  return photoDbPromise
 }
 async function readCachedPhoto(key){
  const db=await openPhotoDb();if(!db)return null;
- return new Promise(resolve=>{try{const request=db.transaction('photos').objectStore('photos').get(key);request.onsuccess=()=>{const blob=request.result?.blob||null;if(blob&&blob.size>220*1024)void makePhotoThumbnail(blob).then(async thumbnail=>{if(thumbnail&&thumbnail.size<blob.size)await writeCachedPhoto(key,thumbnail)});resolve(blob)};request.onerror=()=>resolve(null)}catch{resolve(null)}})
+ return new Promise(resolve=>{try{const tx=db.transaction('photos','readwrite'),store=tx.objectStore('photos'),request=store.get(key);request.onsuccess=()=>{const item=request.result,blob=item?.blob||null;if(item){item.last_access_at=Date.now();store.put(item)}if(blob&&blob.size>220*1024)void makePhotoThumbnail(blob).then(async thumbnail=>{if(thumbnail&&thumbnail.size<blob.size)await writeCachedPhoto(key,thumbnail)});resolve(blob)};request.onerror=()=>resolve(null)}catch{resolve(null)}})
 }
 async function makePhotoThumbnail(blob){
  try{
   if(!('createImageBitmap' in window)||!('OffscreenCanvas' in window))return blob;
-  const bitmap=await createImageBitmap(blob),max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+  const bitmap=await createImageBitmap(blob),max=640,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
   if(scale>=1&&blob.size<180*1024)return blob;
   const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
   const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
   return await canvas.convertToBlob({type:'image/webp',quality:.74})
  }catch{return blob}
 }
+async function photoCacheByteLimit(){
+ try{const estimate=await navigator.storage?.estimate?.(),quota=Number(estimate?.quota)||0;return quota?Math.min(PHOTO_CACHE_MAX_BYTES,Math.max(32*1024*1024,Math.floor(quota*.25))):PHOTO_CACHE_MAX_BYTES}catch{return PHOTO_CACHE_MAX_BYTES}
+}
 async function pruneLocalCache(db){
- try{
-  const readAll=name=>new Promise(resolve=>{const q=db.transaction(name).objectStore(name).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])});
-  const [photos,records]=await Promise.all([readAll('photos'),readAll('records')]);
-  let photoBytes=photos.reduce((sum,item)=>sum+(item.blob?.size||0),0);
-  photos.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
-  const removePhotos=[];
-  while(photos.length>140||photoBytes>32*1024*1024){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
-  records.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
-  const removeRecords=[];while(records.length>80){const item=records.shift();if(item)removeRecords.push(item.key)}
-  if(removePhotos.length||removeRecords.length){const tx=db.transaction(['photos','records'],'readwrite');removePhotos.forEach(key=>tx.objectStore('photos').delete(key));removeRecords.forEach(key=>tx.objectStore('records').delete(key))}
- }catch{}
+ if(photoCachePrunePromise)return photoCachePrunePromise;
+ photoCachePrunePromise=(async()=>{
+  try{
+   const readAll=name=>new Promise(resolve=>{const q=db.transaction(name).objectStore(name).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>resolve([])});
+   const [photos,records,byteLimit]=await Promise.all([readAll('photos'),readAll('records'),photoCacheByteLimit()]);
+   let photoBytes=photos.reduce((sum,item)=>sum+(item.blob?.size||0),0);
+   photos.sort((a,b)=>(a.last_access_at||a.updated_at||0)-(b.last_access_at||b.updated_at||0));
+   const removePhotos=[];
+   while(photos.length>PHOTO_CACHE_MAX_ITEMS||photoBytes>byteLimit){const item=photos.shift();if(!item)break;photoBytes-=item.blob?.size||0;removePhotos.push(item.key);photoCachedKeys.delete(item.key)}
+   records.sort((a,b)=>(a.updated_at||0)-(b.updated_at||0));
+   const removeRecords=[];while(records.length>80){const item=records.shift();if(item)removeRecords.push(item.key)}
+   if(removePhotos.length||removeRecords.length){const tx=db.transaction(['photos','records'],'readwrite');removePhotos.forEach(key=>tx.objectStore('photos').delete(key));removeRecords.forEach(key=>tx.objectStore('records').delete(key))}
+  }catch{}finally{photoCachePrunePromise=null}
+ })();
+ return photoCachePrunePromise
 }
 async function writeCachedPhoto(key,blob){
  const db=await openPhotoDb();if(!db||!blob)return;
  const thumbnail=await makePhotoThumbnail(blob);
- await new Promise(resolve=>{try{const request=db.transaction('photos','readwrite').objectStore('photos').put({key,blob:thumbnail,updated_at:Date.now()});request.onsuccess=()=>{photoCachedKeys.add(key);resolve()};request.onerror=()=>resolve()}catch{resolve()}});
+ await new Promise(resolve=>{try{const request=db.transaction('photos','readwrite').objectStore('photos').put({key,blob:thumbnail,updated_at:Date.now(),last_access_at:Date.now()});request.onsuccess=()=>{photoCachedKeys.add(key);resolve()};request.onerror=()=>resolve()}catch{resolve()}});
  void pruneLocalCache(db)
 }
 async function readCachedRecords(key,{allowStale=false}={}){
@@ -2282,32 +2289,49 @@ async function exportRecords(entity,button){
  }catch(error){toast('Não foi possível concluir a exportação completa: '+msg(error))}
  finally{exportInProgress=false;document.querySelector('[data-export-progress]')?.remove();if(button?.isConnected){button.disabled=false;button.textContent=oldText||'⇩ Exportar planilha'}}
 }
-let recordsPhotoRenderToken=0;
+let recordsPhotoRenderToken=0,recordPhotoLoadSequence=0;
 const pendingRecordPhotoLoads={people:new Map(),vehicles:new Map()};
 let recordPhotoLoadTimer=null,recordPhotoLoadRunning=false;
-function enqueueRecordPhotoLoad(entity,record,loadBatch){
- if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photosLoaded===true)return;
- pendingRecordPhotoLoads[entity].set(String(record.id),record);
- if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning)return;
+function getPhotoBatchSize(){
+ const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection,type=String(connection?.effectiveType||'');
+ if(connection?.saveData||type==='slow-2g'||type==='2g')return 2;
+ if(type==='3g')return 3;
+ return 5
+}
+function scheduleRecordPhotoDrain(){
+ if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning||!navigator.onLine)return;
+ const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
  recordPhotoLoadTimer=setTimeout(async()=>{
-  recordPhotoLoadTimer=null;
-  if(recordPhotoLoadRunning)return;
+  recordPhotoLoadTimer=null;if(recordPhotoLoadRunning||!navigator.onLine)return;
   recordPhotoLoadRunning=true;
   try{
-   while(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){
-    const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);
-    const queue=pendingRecordPhotoLoads[nextEntity],batch=[...queue.values()].slice(0,5);
-    batch.forEach(item=>queue.delete(String(item.id)));
-    await loadBatch(nextEntity,batch);
+   while(navigator.onLine&&Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){
+    const candidates=[];
+    for(const entity of ['people','vehicles'])for(const [id,item] of pendingRecordPhotoLoads[entity]){
+     if(item.token!==recordsPhotoRenderToken){pendingRecordPhotoLoads[entity].delete(id);continue}
+     candidates.push({entity,id,...item})
+    }
+    if(!candidates.length)break;
+    candidates.sort((a,b)=>b.priority-a.priority||a.sequence-b.sequence);
+    const first=candidates[0],batch=candidates.filter(item=>item.entity===first.entity&&item.loadBatch===first.loadBatch&&item.token===first.token).slice(0,getPhotoBatchSize());
+    batch.forEach(item=>pendingRecordPhotoLoads[item.entity].delete(item.id));
+    await first.loadBatch(first.entity,batch.map(item=>item.record));
+    const currentConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    if(currentConnection?.saveData||['slow-2g','2g','3g'].includes(String(currentConnection?.effectiveType||'')))await new Promise(resolve=>setTimeout(resolve,90));
    }
-  }finally{
-   recordPhotoLoadRunning=false;
-   if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size)){const nextEntity=['people','vehicles'].find(key=>pendingRecordPhotoLoads[key].size);const nextRecord=pendingRecordPhotoLoads[nextEntity].values().next().value;enqueueRecordPhotoLoad(nextEntity,nextRecord,loadBatch)}
-  }
- },20);
+  }finally{recordPhotoLoadRunning=false;if(Object.values(pendingRecordPhotoLoads).some(queue=>queue.size))scheduleRecordPhotoDrain()}
+ },25)
 }
+function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=recordsPhotoRenderToken){
+ if(!pendingRecordPhotoLoads[entity]||!record?.id||record.photosLoaded===true||token!==recordsPhotoRenderToken)return;
+ const key=String(record.id),queue=pendingRecordPhotoLoads[entity],existing=queue.get(key);
+ if(existing){if(priority>existing.priority)existing.priority=priority}
+ else queue.set(key,{record,loadBatch,priority,token,sequence:++recordPhotoLoadSequence});
+ scheduleRecordPhotoDrain()
+}
+window.addEventListener('online',scheduleRecordPhotoDrain);
 async function renderRecordsNative(){
- const photoRenderToken=++recordsPhotoRenderToken;
+ const photoRenderToken=++recordsPhotoRenderToken;Object.values(pendingRecordPhotoLoads).forEach(queue=>queue.clear());
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
  const source=(people?state.people:state.vehicles).slice();
  const cmp=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
@@ -2387,7 +2411,7 @@ async function renderRecordsNative(){
    renderRoot.render(React.createElement(RecordsList,listProps));
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
- listProps.onPhotoVisible=(record,photoEntity)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch);
+ listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
  renderRoot.render(React.createElement(RecordsList,listProps));
  // Não transferir o foco para o container: o campo pode estar em edição.
 }
@@ -2947,7 +2971,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=139',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=140',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
