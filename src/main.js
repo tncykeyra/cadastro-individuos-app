@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cacheRecords, getCachedRecords, syncPendingMutations, pendingMutationCount } from './offline.js';
+import { cacheRecords, getCachedRecords, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto } from './offline.js';
 import packageJson from '../package.json';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -68,6 +68,27 @@ const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
+async function syncOfflinePhotos(){
+ const userId=state.session?.user?.id;if(!userId||!navigator.onLine)return{synced:0,failed:0};
+ const queue=await getPendingPhotos(userId);let synced=0,failed=0;
+ for(const item of queue){
+  if(!navigator.onLine)break;
+  if(Number(item.next_attempt_at||0)>Date.now())continue;
+  const ok=await uploadPhotoToDrive(item.entity,item.record_id,item.file,item.force_cover,item.never_cover);
+  if(ok){await updatePendingPhoto(item.id,{status:'done',synced_at:Date.now(),last_error:null});synced++}
+  else{const attempts=Number(item.attempts||0)+1;await updatePendingPhoto(item.id,{attempts,status:'pending',next_attempt_at:Date.now()+Math.min(300000,2000*(2**Math.min(attempts,8))),last_error:'Falha no envio da fotografia'});failed++}
+ }
+ return{synced,failed};
+}
+async function syncOfflineWork(){
+ const userId=state.session?.user?.id;if(!userId||!state.client||!navigator.onLine)return;
+ const records=await syncPendingMutations(state.client,{userId});
+ const photos=await syncOfflinePhotos();
+ updateOfflineStatus();
+ if((records.synced||photos.synced)&&['people','vehicles'].includes(state.page))await loadPage();
+ if(records.synced||photos.synced)toast((records.synced+photos.synced)+' operação(ões) offline sincronizada(s).');
+ return{records,photos};
+}
 function updateOfflineStatus(){
  let status=document.querySelector('#offlineStatus');
  if(!status){status=document.createElement('span');status.id='offlineStatus';status.className='offline-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(status)}
@@ -77,7 +98,7 @@ function updateOfflineStatus(){
  status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';status.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;padding:5px 8px;border-radius:999px;margin-left:auto;color:'+(online?'#16734a':'#9a5b00')+';background:'+(online?'#e8f5ed':'#fff3d8')+';';
  void pendingMutationCount().then(count=>{if(count)status.textContent+=' · '+count+' pendência(s)'});
 }
-window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncPendingMutations(state.client,{userId:state.session?.user?.id}).then(updateOfflineStatus).catch(()=>{})});
+window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncOfflineWork().catch(error=>console.warn('Sincronização offline pendente.',error))});
 window.addEventListener('offline',updateOfflineStatus);
 updateOfflineStatus();
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
