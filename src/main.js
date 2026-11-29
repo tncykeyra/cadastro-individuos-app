@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { cacheRecords, getCachedRecords, syncPendingMutations, pendingMutationCount } from './offline.js';
 import packageJson from '../package.json';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -67,6 +68,18 @@ const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 mountToastViewport($('#toast'));
+function updateOfflineStatus(){
+ let status=document.querySelector('#offlineStatus');
+ if(!status){status=document.createElement('span');status.id='offlineStatus';status.className='offline-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.querySelector('.topbar')?.append(status)}
+ const online=navigator.onLine;
+ status.textContent=online?'Online':'Offline · dados salvos neste aparelho';
+ status.dataset.state=online?'online':'offline';
+ status.title=online?'Conexão disponível':'Sem conexão. Os dados previamente sincronizados continuam disponíveis.';
+ void pendingMutationCount().then(count=>{if(count)status.textContent+=' · '+count+' pendência(s)'});
+}
+window.addEventListener('online',()=>{updateOfflineStatus();if(state.client)void syncPendingMutations(state.client).then(updateOfflineStatus).catch(()=>{})});
+window.addEventListener('offline',updateOfflineStatus);
+updateOfflineStatus();
 const cardDensityStorageKey='cadastro-criminal-card-density-v1';
 function setCardDensity(value){
   const density=value==='compact'?'compact':'large';
@@ -753,15 +766,22 @@ async function loadPagedActive(entity,orderColumn){
  const cached=await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
   state.listTotal=cached.count||0;state.serverPaged=true;
-  void buildQuery(page,true).then(async fresh=>{
+  void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cached.data||[]});
+  if(navigator.onLine)void buildQuery(page,true).then(async fresh=>{
    if(fresh.error||!stillCurrent())return;
    const data=fresh.data||[];
    if(entity==='people')state.people=data;else state.vehicles=data;
    await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
+   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data});
    await renderRecords();
    refreshExactCount();
   }).catch(error=>console.warn('Falha ao atualizar a listagem em segundo plano.',error));
   return cached.data||[];
+ }
+ if(!navigator.onLine){
+  const local=await getCachedRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter});
+  if(local){state.listTotal=local.length;state.serverPaged=true;return local}
+  throw new Error('Esta página ainda não foi armazenada neste aparelho. Conecte-se à internet para carregá-la.');
  }
  const prefetched=alphabetPagePrefetches.get(cacheKey);
  if(prefetched){
@@ -788,6 +808,7 @@ async function loadPagedActive(entity,orderColumn){
  const estimatedCount=Number(result.count)||Math.max(data.length,page*pageSize+(data.length===pageSize?1:0));
  state.listTotal=estimatedCount;state.serverPaged=true;
  void writeCachedRecords(cacheKey,data,estimatedCount,7*24*60*60*1000);
+ void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data});
  void countPromise.then(async exact=>{
   if(exact.error||!stillCurrent())return;
   if(entity==='people')state.people=data;else state.vehicles=data;
@@ -797,7 +818,7 @@ async function loadPagedActive(entity,orderColumn){
  }).catch(error=>console.warn('Não foi possível atualizar a quantidade de cadastros.',error));
  return data;
 }
-async function loadRelatedSearch(requestId,entity,query){try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
+async function loadRelatedSearch(requestId,entity,query){if(!navigator.onLine)return;try{const rpc=entity==='people'?'search_people_list':'search_vehicles_list';const {data,error}=await state.client.rpc(rpc,{search_term:query,result_limit:8});if(error||requestId!==state.searchRequest||state.query.trim()!==query)return;if(entity==='people')state.people=data||[];else state.vehicles=data||[];await renderRecords()}catch(_error){/* A busca principal continua disponível mesmo se a busca relacionada falhar. */}}
 async function loadRecords(requestId=state.searchRequest){
  clearTimeout(state.relatedSearchTimer);state.relatedSearchTimer=null;state.serverPaged=false;state.listTotal=0;
  const query=state.query.trim(),userId=state.session?.user?.id,cityId=state.activeCityId;
@@ -807,25 +828,30 @@ async function loadRecords(requestId=state.searchRequest){
   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
   // Dispara a consulta ao banco junto com a leitura do cache. A abertura do IndexedDB
   // não deve atrasar o início da pesquisa remota.
-  const cachedPromise=readCachedRecords(cacheKey);
-  const freshPromise=state.client.rpc(rpc,{search_term:query,result_limit:100});
-  const cached=await cachedPromise;
+  const cachedPromise=readCachedRecords(cacheKey,{allowStale:!navigator.onLine});
+  const freshPromise=navigator.onLine?state.client.rpc(rpc,{search_term:query,result_limit:100}):Promise.resolve({data:null,error:new Error('offline')});
+  let cached=await cachedPromise;
+  if(!cached&&!navigator.onLine){const rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});if(rows)cached={data:rows,count:rows.length,expires_at:0}}
   if(requestId!==state.searchRequest)return;
   if(cached){
    if(entity==='people')state.people=cached.data||[];else state.vehicles=cached.data||[];
    state.listTotal=(cached.data||[]).length;
+   void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:cached.data||[]});
    // Exibe o resultado local imediatamente e atualiza em segundo plano.
-   void freshPromise.then(async fresh=>{
+   if(navigator.onLine)void freshPromise.then(async fresh=>{
     if(fresh.error||requestId!==state.searchRequest||state.query.trim()!==query||state.page!==entity||state.activeCityId!==cityId||state.session?.user?.id!==userId)return;
     void writeCachedRecords(cacheKey,fresh.data||[],(fresh.data||[]).length);
+    void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:fresh.data||[]});
     if(entity==='people')state.people=fresh.data||[];else state.vehicles=fresh.data||[];
     await renderRecords();
    }).catch(()=>{});
   }else{
+   if(!navigator.onLine)throw new Error('Não há resultados desta pesquisa armazenados neste aparelho. Conecte-se à internet e tente novamente.');
    const {data,error}=await freshPromise;
    if(requestId!==state.searchRequest)return;if(error)throw error;
    if(entity==='people')state.people=data||[];else state.vehicles=data||[];
    void writeCachedRecords(cacheKey,data||[],(data||[]).length);
+   void cacheRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR'),rows:data||[]});
   }
   // A pesquisa cruzada só roda depois que o operador para de digitar.
   if(entity==='people')state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest&&state.query.trim()===query)void loadRelatedSearch(requestId,'vehicles',query)},750);
@@ -3116,7 +3142,16 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=147',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',event=>{
+    if(event.data?.type==='OFFLINE_ASSET_MISSING'){
+      if(navigator.onLine)location.replace('https://tncykeyra.github.io/cadastro-individuos-app/');
+      else{state.onlineFallbackPending=true;toast('Um componente não está disponível neste aparelho. O app abrirá a versão online quando a conexão voltar.')}
+    }
+  });
+  window.addEventListener('online',()=>{
+    if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
+  });
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=148',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
