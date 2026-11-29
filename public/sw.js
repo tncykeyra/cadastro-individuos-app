@@ -37,7 +37,7 @@ self.addEventListener('install', event => {
     // O manifesto do Vite lista também os módulos carregados por importação dinâmica.
     // Pré-armazenar esses arquivos evita falhas ao abrir fichas e módulos pela primeira vez offline.
     try {
-      const manifestUrl = new URL('.vite/manifest.json', self.registration.scope);
+      const manifestUrl = new URL('build-manifest.json', self.registration.scope);
       const manifestResponse = await fetch(manifestUrl, { cache: 'reload' });
       if (manifestResponse.ok) {
         const manifest = await manifestResponse.json();
