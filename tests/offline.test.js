@@ -11,6 +11,7 @@ test('retryDelay aplica espera crescente e limita o máximo', () => {
 test('validateMutation aceita apenas operações seguras de indivíduos e veículos', () => {
   assert.equal(validateMutation({ table: 'people', operation: 'insert', userId: 'u1', payload: { id: 'p1', city_id: 'c1' } }), true);
   assert.equal(validateMutation({ table: 'vehicles', operation: 'update', userId: 'u1', payload: { id: 'v1', city_id: 'c1' } }), true);
+  assert.equal(validateMutation({ table: 'person_vehicle_links', operation: 'insert', userId: 'u1', cityId: 'c1', payload: { id: 'l1', person_id: 'p1', vehicle_id: 'v1' } }), true);
   assert.throws(() => validateMutation({ table: 'profiles', operation: 'insert', payload: { id: 'x', city_id: 'c1' } }));
   assert.throws(() => validateMutation({ table: 'people', operation: 'delete', payload: { id: 'x', city_id: 'c1' } }));
   assert.throws(() => validateMutation({ table: 'people', operation: 'insert', payload: { id: 'x' } }));
