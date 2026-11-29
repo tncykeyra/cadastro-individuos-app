@@ -32,8 +32,8 @@ test('a consulta e a contagem exata preservam o isolamento por cidade, letra e s
   assert.equal((source.match(/\.eq\('city_id',cityId\)/g) || []).length, 2);
   assert.equal((source.match(/\.is\('archived_at',null\)/g) || []).length, 2);
   assert.equal((source.match(/\.or\(/g) || []).length, 2);
-  assert.match(source, /state\.session\?\.user\?\.id===userId/);
-  assert.match(source, /state\.activeCityId===cityId/);
+  assert.match(source, /state\.session\?\.user\?\.id!==userId/);
+  assert.match(source, /state\.activeCityId!==cityId/);
 });
 
 test('índice composto atende cidade ativa e ordenação alfabética', () => {
