@@ -28,7 +28,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const type = String(connection?.effectiveType || '');
-    const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '100px 0px' : type === '3g' ? '320px 0px' : '760px 0px';
+    const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '80px 0px' : type === '3g' ? '140px 0px' : '220px 0px';
     const observer = new IntersectionObserver(entries => {
       const entry = entries.find(item => item.isIntersecting);
       if (!entry) return;
