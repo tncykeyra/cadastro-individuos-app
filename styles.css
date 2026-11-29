@@ -2306,3 +2306,9 @@ button .app-icon{width:1.05em;height:1.05em}
 @media(max-width:420px){.topbar .offline-status{left:58px;min-height:25px;padding:4px 7px;font-size:10px}.top-title{font-size:1rem}}
 :root[data-theme="dark"] .topbar .offline-status{background:#ffffff18;color:#fff}
 :root[data-theme="dark"] .topbar .offline-status[data-state="offline"]{background:#81501b;color:#fff}
+
+/* Indicador de conexão no logotipo da tela de autenticação. */
+.brand-mark{position:relative}
+.connection-status-dot{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border:2px solid var(--surface,#fff);border-radius:50%;background:#9ca3af;box-shadow:0 1px 4px #0004;z-index:2}
+.connection-status-dot.is-online{background:#22c55e}
+.connection-status-dot.is-offline{background:#ef4444}
