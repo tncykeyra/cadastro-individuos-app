@@ -2293,3 +2293,16 @@ button .app-icon{width:1.05em;height:1.05em}
 .connection-status-row .offline-photo-retry{border:1px solid #ffffff66;border-radius:999px;background:#ffffff12;color:#fff;padding:4px 9px;font-size:10px;font-weight:700;line-height:1.2;cursor:pointer}
 .connection-status-row .offline-photo-retry[hidden]{display:none!important}
 .connection-status-row .offline-photo-retry:active{transform:scale(.97)}
+
+/* Cabeçalho compacto: o único estado de conectividade fica na faixa principal. */
+.topbar .offline-status{
+  position:absolute;left:64px;display:inline-flex;align-items:center;justify-content:center;
+  min-height:27px;padding:4px 9px;border:1px solid #ffffff45;border-radius:999px;
+  background:#ffffff12;color:#fff;font-size:11px;font-weight:800;line-height:1;
+  letter-spacing:.02em;white-space:nowrap;z-index:1;
+}
+.topbar .offline-status[data-state="offline"]{background:#8b5b1d;color:#fff;border-color:#e7bd7a}
+@media(min-width:900px){.topbar .offline-status{left:18px}}
+@media(max-width:420px){.topbar .offline-status{left:58px;min-height:25px;padding:4px 7px;font-size:10px}.top-title{font-size:1rem}}
+:root[data-theme="dark"] .topbar .offline-status{background:#ffffff18;color:#fff}
+:root[data-theme="dark"] .topbar .offline-status[data-state="offline"]{background:#81501b;color:#fff}
