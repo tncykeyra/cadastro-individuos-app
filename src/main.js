@@ -832,7 +832,8 @@ async function loadPagedActive(entity,orderColumn){
  }
  if(!navigator.onLine){
   const local=await getCachedRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter});
-  if(local){const visible=await mergePendingRecords(local,entity,userId,cityId,orderColumn);state.listTotal=local.length;state.serverPaged=true;return visible}
+  const pending=await getPendingMutations({userId,table:entity,cityId});
+  if(local||pending.length){const visible=await mergePendingRecords(local||[],entity,userId,cityId,orderColumn);state.listTotal=visible.length;state.serverPaged=true;if(visible.length||local)return visible}
   throw new Error('Esta página ainda não foi armazenada neste aparelho. Conecte-se à internet para carregá-la.');
  }
  const prefetched=alphabetPagePrefetches.get(cacheKey);
