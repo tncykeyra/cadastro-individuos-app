@@ -58,7 +58,7 @@
 .react-records-module[data-card-density="large"] .react-record-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))!important;align-items:stretch}
 .react-records-module[data-card-density="large"] .react-record-card.is-vehicle{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:0!important;width:100%!important;min-width:0!important;min-height:100%!important;padding:10px!important}
 .react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-media{display:grid!important;place-items:center!important;width:100%!important;height:auto!important;min-height:0!important;max-height:290px!important;flex:0 0 auto!important;aspect-ratio:3/4!important;border-radius:11px!important;overflow:hidden!important}
-.react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-media img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 50%!important}
+.react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-media img{width:100%!important;height:100%!important;object-fit:cover!important}
 .react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-copy{width:100%!important;min-width:0!important;padding:10px 4px 5px!important}
 .react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-copy strong{font-size:14px!important}
 .react-records-module[data-card-density="large"] .react-record-card.is-vehicle .react-record-card-copy small{font-size:11px!important;white-space:normal!important}
@@ -108,7 +108,7 @@
  border-radius:9px!important;
 }
 .react-records-module[data-card-density="compact"] .react-record-card.is-person .react-record-card-media img{
- width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 20%!important;
+ width:100%!important;height:100%!important;object-fit:cover!important;
 }
 .react-records-module[data-card-density="compact"] .react-record-card.is-person .react-record-card-copy{
  min-width:0!important;padding:4px 18px 4px 0!important;
