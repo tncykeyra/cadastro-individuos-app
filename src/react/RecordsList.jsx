@@ -83,6 +83,8 @@ export default function RecordsList({
   const searchTimer = useRef(null);
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
+  const usefulSearchLength = searchValue.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').length;
+  const isSearching = usefulSearchLength >= 3 && searchValue.trim() !== query.trim();
   useEffect(() => setSearchValue(query), [query]);
   useEffect(() => {
     if (searchValue === query) return undefined;
@@ -150,11 +152,11 @@ export default function RecordsList({
           {letters.map(item => <Button key={item} size="small" variant={letter === item ? 'primary' : 'secondary'} onPointerDown={() => onLetterPrefetch?.(item)} onClick={() => onLetterChange(item)}>{item}</Button>)}
         </nav>}
         {searchValue.trim() && <p className="react-record-search-hint" role="status" aria-live="polite">
-          {searchValue.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').length < 3
+          {usefulSearchLength < 3
             ? 'Digite ao menos 3 caracteres úteis.'
-            : searchValue.trim() === query.trim()
-              ? 'Pesquisa concluída.'
-              : 'Os resultados serão atualizados automaticamente.'}
+            : isSearching
+              ? <><span className="react-record-search-loader" aria-hidden="true"><i /></span><span>Pesquisando registros...</span></>
+              : 'Pesquisa concluída.'}
         </p>}
       </div>
 
