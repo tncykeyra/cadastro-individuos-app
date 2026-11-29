@@ -123,7 +123,7 @@ async function loadCityContext(){
 }
 function nav(){
   const versionNode=$('.drawer-version');if(versionNode)versionNode.textContent='Versão '+APP_VERSION;
-  const allowed=!!state.session&&['operator','admin'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);
+  const allowed=!!state.session&&['operator','admin','master'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);
   const admin=isAdmin(),master=isMasterAdmin();
   const sideItems=allowed?[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[])]:[];
   const bottomItems=allowed?[['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados']]:[];

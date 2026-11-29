@@ -11,6 +11,11 @@ const [main, component, styles, index, serviceWorker, pkg] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8')
 ]);
 
+test('perfil Master também recebe acesso à navegação operacional', () => {
+  assert.match(main, /const allowed=!!state\\.session&&\\['operator','admin','master'\\]\\.includes\\(state\\.profile\\?\\.role\\)/);
+  assert.match(main, /const isMasterAdmin=\\(\\)=>state\\.profile\\?\\.role==='master'/);
+});
+
 test('menu lateral é renderizado em React e preserva os identificadores de navegação', () => {
   assert.match(main, /renderSidebar\(\$\('#sideNav'\)/);
   assert.match(main, /page:state\.page/);
@@ -59,6 +64,6 @@ test('menu lateral abre com gesto horizontal da borda esquerda no mobile', () =>
 test('cache, versão e seletor acessível de densidade são atualizados', () => {
   assert.match(index, /styles\.css\?v=169/);
   assert.match(serviceWorker, /cadastro-app-shell-v174/);
-  assert.equal(JSON.parse(pkg).version, '2.52.36');
+  assert.equal(JSON.parse(pkg).version, '2.52.37');
   assert.doesNotMatch(index, /card-density-control/);
 });
