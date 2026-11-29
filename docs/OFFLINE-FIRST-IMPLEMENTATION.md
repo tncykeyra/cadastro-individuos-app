@@ -16,3 +16,7 @@
 
 ## Testes
 Execute `npm test` e `npm run build`. Os testes de integração com IndexedDB, Supabase real, permissões RLS, uploads e dispositivos Android devem ser executados no ambiente de homologação antes do deploy.
+
+
+## Homologação desta branch
+A validação automatizada desta implementação é executada pelo fluxo `.github/workflows/offline-first-validation.yml`. A publicação continua bloqueada até que os testes automatizados e a validação funcional em navegador/dispositivo confirmem o comportamento esperado.
