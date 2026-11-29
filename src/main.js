@@ -1044,14 +1044,32 @@ async function loadRecords(requestId=state.searchRequest){
     if(!state.vehicles.length&&all.length)state.vehicles=all.slice(page*pageSize,(page+1)*pageSize);
     return state.vehicles;
    }
-   const {data,error}=await state.client.rpc('search_vehicles_page',{
+   let data,error,total=0;
+   const pagedSearch=await state.client.rpc('search_vehicles_page',{
     search_term:query,target_city_id:cityId,result_offset:page*pageSize,result_limit:pageSize,
    });
    if(requestId!==state.searchRequest)return;
+   if(pagedSearch.error&&['PGRST202','42883'].includes(pagedSearch.error.code)){
+    // Compatibilidade durante a implantação da migração: a pesquisa por campos
+    // do próprio veículo continua paginada e limitada à cidade ativa.
+    const safeTerm=query.replace(/[(),]/g,' ').replace(/\\s+/g,' ').trim();
+    const pattern='%'+safeTerm+'%';
+    const fallback=await state.client.from('vehicles')
+     .select('id,plate,make,model,color,photo_path',{count:'exact'})
+     .eq('city_id',cityId).is('archived_at',null)
+     .or(['plate','make','model','color','notes'].map(field=>field+'.ilike.'+pattern).join(','))
+     .order('plate').order('id')
+     .range(page*pageSize,(page+1)*pageSize-1);
+    data=fallback.data;error=fallback.error;total=Number(fallback.count||0);
+   }else{
+    data=pagedSearch.data;error=pagedSearch.error;
+    total=Number(data?.[0]?.total_count||0);
+   }
    if(error)throw error;
    const responseRows=data||[];
-   const total=Number(responseRows[0]?.total_count||0);
-   const rawRows=responseRows.map(({total_count,...record})=>record);
+   const rawRows=pagedSearch.error
+    ? responseRows
+    : responseRows.map(({total_count,...record})=>record);
    state.serverPaged=true;state.listTotal=total;
    state.vehicles=await mergePendingRecords(rawRows,'vehicles',userId,cityId,'plate',query);
    await writeCachedRecords(searchCacheKey,rawRows,total,7*24*60*60*1000);
