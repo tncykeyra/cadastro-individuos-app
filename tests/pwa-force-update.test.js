@@ -9,14 +9,14 @@ const [worker, main, pkg] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v193/);
+  assert.match(worker, /cadastro-app-shell-v194/);
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
   assert.match(worker, /keys\.filter\(key=>key!==CACHE\)/);
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=152/);
+  assert.match(main, /sw\.js\?v=155/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -24,7 +24,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.56');
+  assert.equal(JSON.parse(pkg).version, '2.52.57');
 });
 
 test('indicadores de conexão e fotos offline usam uma faixa própria e legível', () => {
@@ -85,8 +85,10 @@ test('cards reidratam as fotos pelo IndexedDB quando a conexão cai', async () =
 
 test('download automático de miniaturas ocorre somente em Wi-Fi', async () => {
  assert.match(main, /function isWifiForPhotoPrefetch\(\)/);
+ assert.doesNotMatch(main, /async function isWifiForPhotoPrefetch/);
  assert.match(main, /connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'/);
  assert.match(main, /if\(!isWifiForPhotoPrefetch\(\)\)return false/);
  assert.match(main, /Miniaturas aguardando Wi-Fi/);
+ assert.match(sw, /\.vite\/manifest\.json/);
  assert.match(main, /addEventListener\?\.\('change'/);
 });
