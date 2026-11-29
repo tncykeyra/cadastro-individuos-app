@@ -831,8 +831,9 @@ async function loadRecords(requestId=state.searchRequest){
   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
   // Dispara a consulta ao banco junto com a leitura do cache. A abertura do IndexedDB
   // não deve atrasar o início da pesquisa remota.
-  const cachedPromise=readCachedRecords(cacheKey,{allowStale:!navigator.onLine});
-  const freshPromise=navigator.onLine?state.client.rpc(rpc,{search_term:query,result_limit:100}):Promise.resolve({data:null,error:new Error('offline')});
+  const cachedPromise=readCachedRecords(cacheKey);
+  const freshPromise=state.client.rpc(rpc,{search_term:query,result_limit:100});
+  if(!navigator.onLine)void freshPromise.catch(()=>{});
   let cached=await cachedPromise;
   if(!cached&&!navigator.onLine){const rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});if(rows)cached={data:rows,count:rows.length,expires_at:0}}
   if(requestId!==state.searchRequest)return;
@@ -3154,7 +3155,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=148',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=147',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
