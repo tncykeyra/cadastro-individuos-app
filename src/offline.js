@@ -86,7 +86,7 @@ async function unseal(value, key) {
   return JSON.parse(new TextDecoder().decode(clear));
 }
 
-export async function cacheRecords({ userId, cityId, table, rows, scope = 'all' }) {
+export async function cacheRecords({ userId, cityId, table, rows, count = rows?.length || 0, scope = 'all' }) {
   if (!userId || !cityId || !ALLOWED_TABLES.has(table) || !Array.isArray(rows)) return false;
   const db = await openDb();
   if (!db) return false;
@@ -96,7 +96,7 @@ export async function cacheRecords({ userId, cityId, table, rows, scope = 'all' 
     const encrypted = await seal(rows, key);
     await new Promise((resolve, reject) => {
       const tx = db.transaction('records', 'readwrite');
-      tx.objectStore('records').put({ key: cacheKey, user_id: userId, city_id: cityId, table, encrypted, updated_at: Date.now() });
+      tx.objectStore('records').put({ key: cacheKey, user_id: userId, city_id: cityId, table, count, encrypted, updated_at: Date.now() });
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -104,7 +104,7 @@ export async function cacheRecords({ userId, cityId, table, rows, scope = 'all' 
   } catch { return false; }
 }
 
-export async function getCachedRecords({ userId, cityId, table, scope = 'all' }) {
+export async function getCachedRecords({ userId, cityId, table, scope = 'all', withMetadata = false }) {
   if (!userId || !cityId || !ALLOWED_TABLES.has(table)) return null;
   const db = await openDb();
   if (!db) return null;
@@ -112,7 +112,8 @@ export async function getCachedRecords({ userId, cityId, table, scope = 'all' })
     const cacheKey = [userId, cityId, table, scope].join(':');
     const item = await requestValue(db.transaction('records', 'readonly').objectStore('records').get(cacheKey));
     if (!item?.encrypted || item.user_id !== userId || item.city_id !== cityId) return null;
-    return await unseal(item.encrypted, await deviceKey(db));
+    const rows = await unseal(item.encrypted, await deviceKey(db));
+    return withMetadata ? { rows, count: Number(item.count ?? rows?.length ?? 0), updated_at: item.updated_at } : rows;
   } catch { return null; }
 }
 
