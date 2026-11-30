@@ -2507,7 +2507,7 @@ async function renderDashboardReact(forceRefresh=false){
     const current=()=>token===dashboardRenderToken&&state.page==='dashboard'&&state.activeCityId===cityId&&state.session?.user?.id===userId;
     const renderContent=(stats,identityCount,error='')=>{
       if(!current())return;
-      const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':'Acesso autorizado';
+      const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':isReadOnlyViewer()?'Consulta (somente leitura)':'Acesso autorizado';
       cityDashboardRoot.render(React.createElement(CityDashboard,{
         cityName:dashboardCityName,roleLabel:role,stats,photoStats,
         pendingIdentityCount:identityCount,
