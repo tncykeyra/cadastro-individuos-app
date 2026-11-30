@@ -1,6 +1,9 @@
 begin;
 
 alter table public.authorized_emails add column if not exists display_name text not null default '';
+alter table public.authorized_emails drop constraint if exists authorized_emails_allowed_role;
+alter table public.authorized_emails add constraint authorized_emails_allowed_role
+  check (role in ('operator','admin','viewer'));
 
 -- A viewer can read data in an assigned city, but cannot mutate any record.
 alter table public.city_memberships drop constraint if exists city_memberships_role_check;
@@ -108,19 +111,16 @@ drop policy if exists viewer_storage_update_guard on storage.objects;
 create policy viewer_storage_update_guard on storage.objects as restrictive
 for update to authenticated
 using (
-  bucket_id not in ('people-photos','warrant-documents','fiscalization-guides')
-  or public.can_write_app()
+  public.can_write_app()
 )
 with check (
-  bucket_id not in ('people-photos','warrant-documents','fiscalization-guides')
-  or public.can_write_app()
+  public.can_write_app()
 );
 drop policy if exists viewer_storage_delete_guard on storage.objects;
 create policy viewer_storage_delete_guard on storage.objects as restrictive
 for delete to authenticated
 using (
-  bucket_id not in ('people-photos','warrant-documents','fiscalization-guides')
-  or public.can_write_app()
+  public.can_write_app()
 );
 
 commit;
