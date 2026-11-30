@@ -648,6 +648,13 @@ Deno.serve(async (request) => {
       return respond({ error: 'Este e-mail já possui perfil de consulta. Utilize a opção de gerar novo código de primeiro acesso.' }, 409);
     }
 
+    const { data: existingAuthorization, error: existingAuthorizationError } = await admin
+      .from('authorized_emails').select('email, role').eq('email', email).maybeSingle();
+    if (existingAuthorizationError) return respond({ error: 'Não foi possível verificar a autorização atual deste e-mail.' }, 500);
+    if (existingAuthorization && !['pending', 'viewer'].includes(existingAuthorization.role)) {
+      return respond({ error: 'Este e-mail já possui uma autorização de Operador ou Administrador. Não alterei as permissões existentes.' }, 409);
+    }
+
     const { error: authorizationWriteError } = await admin.from('authorized_emails').upsert({
       email,
       role: 'viewer',
