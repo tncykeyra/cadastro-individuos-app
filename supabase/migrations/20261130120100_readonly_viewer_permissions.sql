@@ -1,5 +1,7 @@
 begin;
 
+alter table public.authorized_emails add column if not exists display_name text not null default '';
+
 -- A viewer can read data in an assigned city, but cannot mutate any record.
 alter table public.city_memberships drop constraint if exists city_memberships_role_check;
 alter table public.city_memberships add constraint city_memberships_role_check
@@ -94,8 +96,7 @@ drop policy if exists viewer_storage_insert_guard on storage.objects;
 create policy viewer_storage_insert_guard on storage.objects as restrictive
 for insert to authenticated
 with check (
-  bucket_id not in ('people-photos','warrant-documents','fiscalization-guides')
-  or public.can_write_app()
+  public.can_write_app()
 );
 drop policy if exists viewer_storage_update_guard on storage.objects;
 create policy viewer_storage_update_guard on storage.objects as restrictive
