@@ -12,7 +12,7 @@ const [main, component, styles, index, serviceWorker, pkg] = await Promise.all([
 ]);
 
 test('perfil Master também recebe acesso à navegação operacional', () => {
-  assert.ok(main.includes("const allowed=!!state.session&&['operator','admin','master'].includes(state.profile?.role)"));
+  assert.ok(main.includes("const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';const allowed=!!state.session&&['operator','admin','master','viewer'].includes(state.profile?.role)"));
   assert.match(main, /function isMasterAdmin\(\)/);
 });
 
