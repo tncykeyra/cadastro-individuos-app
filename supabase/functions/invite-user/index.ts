@@ -118,7 +118,7 @@ Deno.serve(async (request) => {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
     const [{ data: authorizationRow, error: authorizationError }, { data: profile, error: profileError }] = await Promise.all([
-      admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles').eq('email', email).maybeSingle(),
+      admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles, display_name').eq('email', email).maybeSingle(),
       admin.from('profiles').select('id, email, display_name, role').eq('email', email).maybeSingle(),
     ]);
     if (authorizationError || profileError) {
@@ -174,7 +174,7 @@ Deno.serve(async (request) => {
       if (error || !data.user) return respond({ error: 'Não foi possível definir a senha. Solicite um novo código ao administrador.' }, 500);
       userId = data.user.id;
     } else {
-      const displayName = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+      const displayName = String(authorizationRow.display_name ?? '').trim() || email.split('@')[0].replace(/[._-]+/g, ' ').trim();
       const { data, error } = await admin.auth.admin.createUser({
         email,
         password,
@@ -185,6 +185,7 @@ Deno.serve(async (request) => {
       userId = data.user.id;
       const { error: profileCreateError } = await admin.from('profiles').upsert({
         id: userId, email, display_name: displayName, role: authorizationRow.role,
+        display_name: displayName,
       }, { onConflict: 'id' });
       if (profileCreateError) {
         await admin.auth.admin.deleteUser(userId);
@@ -210,6 +211,7 @@ Deno.serve(async (request) => {
 
     const { error: profileUpdateError } = await admin.from('profiles').update({
       role: authorizationRow.role,
+      display_name: String(authorizationRow.display_name ?? '').trim() || profile?.display_name || email.split('@')[0],
       active_city_id: activeCityIds[0],
     }).eq('id', userId);
     if (profileUpdateError) return respond({ error: 'Senha definida, mas não foi possível liberar o perfil. Peça ao administrador para conferir o acesso.' }, 500);
@@ -269,7 +271,7 @@ Deno.serve(async (request) => {
     }
     if (payload.action === 'list_google_authorized') {
       const { data: rows, error } = await admin.from('authorized_emails')
-        .select('email, role, city_id, city_ids, city_roles, created_at')
+        .select('email, role, city_id, city_ids, city_roles, display_name, created_at')
         .order('created_at', { ascending: false }).limit(500);
       if (error) return respond({ error: 'Não foi possível carregar os operadores autorizados.' }, 500);
       const scoped = (rows ?? []).filter(row => {
@@ -650,6 +652,7 @@ Deno.serve(async (request) => {
     const { error: authorizationWriteError } = await admin.from('authorized_emails').upsert({
       email,
       role: 'viewer',
+      display_name: displayName,
       city_id: cityId,
       city_ids: [cityId],
       city_roles: [{ city_id: cityId, role: 'viewer' }],
