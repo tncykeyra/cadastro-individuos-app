@@ -28,6 +28,9 @@ test('criação de conta de consulta exige master e associa a cidade', () => {
 test('bloqueio de escrita é aplicado no banco e não somente na interface', () => {
   assert.match(permissions, /role in \('operator','admin','viewer'\)/);
   assert.match(permissions, /create or replace function public\.can_write_app\(\)/);
+  assert.match(permissions, /authorized_emails_allowed_role[\s\S]*?role in \('operator','admin','viewer'\)/);
+  assert.match(permissions, /viewer_storage_update_guard[\s\S]*?using \(\s*public\.can_write_app\(\)/);
+  assert.match(permissions, /viewer_storage_delete_guard[\s\S]*?using \(\s*public\.can_write_app\(\)/);
   assert.match(permissions, /create trigger guard_readonly_viewer_write before insert or update or delete/);
   assert.match(permissions, /create policy viewer_storage_insert_guard[\s\S]*?with check \(\s*public\.can_write_app\(\)/);
   assert.match(permissions, /provider'\)='email'[\s\S]*?p\.role='viewer'/);
