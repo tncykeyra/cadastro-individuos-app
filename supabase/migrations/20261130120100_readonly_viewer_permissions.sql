@@ -15,7 +15,13 @@ returns boolean
 language sql stable security definer
 set search_path=''
 as $$
-  select coalesce((select auth.jwt()->'app_metadata'->>'provider')='google',false)
+  select (
+      coalesce((select auth.jwt()->'app_metadata'->>'provider')='google',false)
+      or (
+        coalesce((select auth.jwt()->'app_metadata'->>'provider')='email',false)
+        and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='viewer')
+      )
+    )
     and exists(
       select 1 from public.profiles p
       where p.id=(select auth.uid()) and p.role in ('operator','admin','viewer')
