@@ -875,7 +875,7 @@ async function prefetchCityCardThumbnails(){
  cityPhotoPrefetchProgress.set(runKey,progress);updatePhotoOfflineReadiness();
  const run=(async()=>{
   const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  const type=String(connection?.effectiveType||''),chunkSize=connection?.saveData?1:['slow-2g','2g'].includes(type)?1:type==='3g'?2:4;
+  const type=String(connection?.effectiveType||''),chunkSize=connection?.saveData?1:['slow-2g','2g'].includes(type)?1:type==='3g'?3:4;
   const pageSize=100;let complete=true;
   for(const entity of ['people','vehicles']){
    let offset=0;
@@ -3645,7 +3645,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=162',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=163',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
