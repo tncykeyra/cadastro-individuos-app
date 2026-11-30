@@ -2352,3 +2352,24 @@ button .app-icon{width:1.05em;height:1.05em}
 .header-brand-mark .connection-status-dot.is-online{background:#22c55e}
 .header-brand-mark .connection-status-dot.is-offline{background:#ef4444}
 .topbar .offline-status{display:none!important}
+
+
+/* Perfis de consulta não exibem controles de alteração. O bloqueio real também
+   é aplicado no Supabase por políticas RLS e gatilhos de banco de dados. */
+body.readonly-viewer [data-edit-person],
+body.readonly-viewer [data-edit-vehicle],
+body.readonly-viewer [data-delete-record],
+body.readonly-viewer [data-link-vehicle],
+body.readonly-viewer [data-unlink],
+body.readonly-viewer [data-add],
+body.readonly-viewer [data-add-address],
+body.readonly-viewer [data-photo-cover],
+body.readonly-viewer [data-photo-crop-open],
+body.readonly-viewer [data-delete-photo],
+body.readonly-viewer [data-edit-delete-photo] {
+  display: none !important;
+}
+body.readonly-viewer .react-records-actions [data-readonly-hide],
+body.readonly-viewer .record-edit-actions {
+  display: none !important;
+}
