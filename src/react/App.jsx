@@ -137,15 +137,23 @@ export default function App() {
   const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState('');
   const [stats, setStats] = useState({ people: null, cpf: null, vehicles: null, warrants: null });
+  const [authorizedUsers, setAuthorizedUsers] = useState([]);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserCity, setNewUserCity] = useState('');
+  const [activationCode, setActivationCode] = useState('');
+  const [userBusy, setUserBusy] = useState(false);
   const recordsRequestRef = useRef(0);
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem('cadastro-criminal-appearance-v1') || 'light'; } catch { return 'light'; }
   });
 
+  const isMaster = activeCity?.role === 'master';
   const isAdmin = ['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role);
   const displayName = profile?.display_name || session?.user?.user_metadata?.full_name || session?.user?.email || 'Usuário';
   const effectiveRole = ['master', 'admin'].includes(profile?.role) ? profile.role : activeCity?.role;
-  const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master' })[effectiveRole] || 'Acesso autorizado';
+  const isViewer = effectiveRole === 'viewer';
+  const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
 
   const loadUser = useCallback(async (currentSession) => {
     setLoading(true);
@@ -188,7 +196,7 @@ export default function App() {
         if (changed.error) throw changed.error;
         userCities = userCities.map((city) => ({ ...city, active: city.id === currentCity.id }));
       }
-      if (!['operator', 'admin', 'master'].includes(currentCity.role) && !['admin', 'master'].includes(userProfile.role)) {
+      if (!['operator', 'admin', 'master', 'viewer'].includes(currentCity.role) && !['admin', 'master'].includes(userProfile.role)) {
         throw new Error('Sua conta não possui perfil operacional autorizado nesta cidade.');
       }
       setCities(userCities);
@@ -332,6 +340,46 @@ export default function App() {
     setBusy(false);
   };
 
+  const loadUsers = useCallback(async () => {
+    if (!isMaster) return;
+    setUserBusy(true);
+    const { data, error: loadError } = await supabase.functions.invoke('invite-user', {
+      body: { action: 'list_google_authorized' },
+    });
+    if (loadError || data?.error) setError(data?.error || cleanError(loadError));
+    else setAuthorizedUsers(data?.emails || []);
+    setUserBusy(false);
+  }, [isMaster]);
+
+  const createViewerUser = async (event) => {
+    event.preventDefault();
+    if (!isMaster || !newUserEmail.trim() || !newUserCity) return;
+    setUserBusy(true);
+    setError('');
+    setActivationCode('');
+    const { data, error: createError } = await supabase.functions.invoke('invite-user', {
+      body: {
+        action: 'create-email-user',
+        email: newUserEmail.trim().toLowerCase(),
+        displayName: newUserName.trim(),
+        city_id: newUserCity,
+      },
+    });
+    if (createError || data?.error) {
+      setError(data?.error || cleanError(createError));
+    } else {
+      setActivationCode(data.firstAccessCode || '');
+      setNewUserName('');
+      setNewUserEmail('');
+      await loadUsers();
+    }
+    setUserBusy(false);
+  };
+
+  useEffect(() => {
+    if (page === 'users' && isMaster) void loadUsers();
+  }, [page, isMaster, loadUsers]);
+
   const cpfCoverage = stats.people > 0 && stats.cpf !== null ? Math.min(100, Math.round((stats.cpf / stats.people) * 100)) : 0;
 
   if (!supabaseConfigured) {
@@ -350,11 +398,11 @@ export default function App() {
           <Button className={'react-nav-item ' + (page === 'dashboard' ? 'active' : '')} onClick={() => { setPage('dashboard'); setSelected(null); }}><span>▦</span>Painel da cidade</Button>
           <Button className={'react-nav-item ' + (page === 'people' ? 'active' : '')} onClick={() => { setPage('people'); setSelected(null); setSearch(''); }}><span>♙</span>Indivíduos</Button>
           <Button className={'react-nav-item ' + (page === 'vehicles' ? 'active' : '')} onClick={() => { setPage('vehicles'); setSelected(null); setSearch(''); }}><span>⌑</span>Veículos</Button>
-          <Button className={'react-nav-item ' + (page === 'vehicleInterest' ? 'active' : '')} onClick={() => { setPage('vehicleInterest'); setSelected(null); }}><span>🚘</span>Veículos de interesse</Button>
-          {activeCity.id === '10000000-0000-4000-8000-000000000001' && <Button className={'react-nav-item ' + (page === 'fiscalization' ? 'active' : '')} onClick={() => { setPage('fiscalization'); setSelected(null); }}><span>🚦</span>Fiscalização</Button>}
+          {!isViewer && <Button className={'react-nav-item ' + (page === 'vehicleInterest' ? 'active' : '')} onClick={() => { setPage('vehicleInterest'); setSelected(null); }}><span>🚘</span>Veículos de interesse</Button>}
+          {!isViewer && activeCity.id === '10000000-0000-4000-8000-000000000001' && <Button className={'react-nav-item ' + (page === 'fiscalization' ? 'active' : '')} onClick={() => { setPage('fiscalization'); setSelected(null); }}><span>🚦</span>Fiscalização</Button>}
           <Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>⚖</span>Mandados <small>em migração</small></Button>
           <Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>✦</span>Cadastro inteligente <small>em migração</small></Button>
-          {isAdmin && <><Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>⌕</span>Revisão inteligente <small>em migração</small></Button><Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>↺</span>Histórico <small>em migração</small></Button><Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>♧</span>Usuários <small>em migração</small></Button></>}
+          {isAdmin && <><Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>⌕</span>Revisão inteligente <small>em migração</small></Button><Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>↺</span>Histórico <small>em migração</small></Button></>}{isMaster && <Button className={'react-nav-item ' + (page === 'users' ? 'active' : '')} onClick={() => { setPage('users'); setSelected(null); }}><span>♧</span>Usuários</Button>}
           {profile?.role === 'master' && <Button className="react-nav-item" disabled title="Próxima etapa da migração"><span>⌖</span>Cidades e acessos <small>em migração</small></Button>}
         </nav>
         <div className="react-sidebar-footer">Acesso restrito · Uso autorizado</div>
@@ -362,7 +410,7 @@ export default function App() {
 
       <main className="react-main">
         <header className="react-topbar">
-          <div><span className="react-eyebrow">ÁREA DE TRABALHO</span><strong>{{ dashboard: 'Painel da cidade', people: 'Indivíduos', vehicles: 'Veículos', vehicleInterest: 'Veículos de interesse', fiscalization: 'Fiscalização' }[page] || 'Cadastro de Indivíduos'}</strong></div>
+          <div><span className="react-eyebrow">ÁREA DE TRABALHO</span><strong>{{ dashboard: 'Painel da cidade', people: 'Indivíduos', vehicles: 'Veículos', vehicleInterest: 'Veículos de interesse', fiscalization: 'Fiscalização', users: 'Usuários' }[page] || 'Cadastro de Indivíduos'}</strong></div>
           <div className="react-top-actions">
             {cities.length > 1 && <select aria-label="Cidade ativa" value={activeCity.id} onChange={(event) => void changeCity(event.target.value)} disabled={busy}>{cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select>}
             <Button className="react-icon-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Alternar tema"><DashboardIcon name={theme === 'dark' ? 'sun' : 'moon'} /></Button>
@@ -374,10 +422,33 @@ export default function App() {
         <section className="react-content">
           {error && <div className="react-alert error" role="alert">{error}</div>}
           <div className="react-page-heading">
-            <div className="react-heading-copy"><span className="react-eyebrow">{page === 'dashboard' ? 'CENTRAL OPERACIONAL' : activeCity.name.toUpperCase()}</span><h1>{selected ? 'Detalhes do cadastro' : ({ dashboard: 'Painel da cidade', people: 'Indivíduos cadastrados', vehicles: 'Veículos cadastrados', vehicleInterest: 'Veículos de interesse', fiscalization: 'Materiais de fiscalização' }[page] || 'Cadastro de Indivíduos')}</h1><p>{page === 'dashboard' ? 'Acompanhe os principais indicadores e acesse os módulos da unidade.' : 'Consulta protegida pelo mesmo acesso do sistema atual.'}</p></div>
+            <div className="react-heading-copy"><span className="react-eyebrow">{page === 'dashboard' ? 'CENTRAL OPERACIONAL' : activeCity.name.toUpperCase()}</span><h1>{selected ? 'Detalhes do cadastro' : ({ dashboard: 'Painel da cidade', people: 'Indivíduos cadastrados', vehicles: 'Veículos cadastrados', vehicleInterest: 'Veículos de interesse', fiscalization: 'Materiais de fiscalização', users: 'Gerenciar usuários' }[page] || 'Cadastro de Indivíduos')}</h1><p>{page === 'dashboard' ? 'Acompanhe os principais indicadores e acesse os módulos da unidade.' : 'Consulta protegida pelo mesmo acesso do sistema atual.'}</p></div>
             {page === 'dashboard' && <Button className="react-refresh-button" type="button" onClick={() => void loadDashboard()} disabled={busy} aria-busy={busy}><DashboardIcon name="refresh" />{busy ? 'Atualizando…' : 'Atualizar dados'}</Button>}
           </div>
 
+          {page === 'users' && isMaster && (
+            <div className="react-users-page">
+              <section className="react-panel">
+                <span className="react-eyebrow">NOVO ACESSO</span>
+                <h2>Criar usuário de consulta</h2>
+                <p>O usuário poderá pesquisar e visualizar os registros da cidade selecionada. Não poderá incluir, editar, arquivar ou excluir dados.</p>
+                <form className="react-user-create-form" onSubmit={createViewerUser}>
+                  <label>Nome do usuário<input className="react-search" value={newUserName} onChange={(event) => setNewUserName(event.target.value)} placeholder="Nome completo" maxLength={120} /></label>
+                  <label>E-mail<input className="react-search" type="email" required value={newUserEmail} onChange={(event) => setNewUserEmail(event.target.value)} placeholder="usuario@exemplo.com" /></label>
+                  <label>Cidade<select className="react-search" required value={newUserCity || activeCity.id} onChange={(event) => setNewUserCity(event.target.value)}>{cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
+                  <div className="react-user-role"><strong>Perfil: Consulta (somente leitura)</strong><small>Permissão aplicada no banco de dados, não apenas na interface.</small></div>
+                  <Button className="react-primary react-user-submit" type="submit" disabled={userBusy || !newUserEmail.trim()}>{userBusy ? 'Processando…' : 'Criar acesso e gerar código'}</Button>
+                </form>
+                {activationCode && <div className="react-activation-code"><strong>Código de primeiro acesso</strong><code>{activationCode}</code><p>Entregue este código ao usuário junto com o e-mail informado. O código expira em 7 dias e será usado para cadastrar a senha pessoal.</p></div>}
+              </section>
+              <section className="react-panel">
+                <div className="react-list-heading"><div><span className="react-eyebrow">ACESSOS AUTORIZADOS</span><h2>Contas cadastradas</h2></div><Button className="react-refresh-button" type="button" onClick={() => void loadUsers()} disabled={userBusy}>{userBusy ? 'Atualizando…' : 'Atualizar lista'}</Button></div>
+                {userBusy && <p className="react-loading-inline">Carregando usuários…</p>}
+                {!userBusy && authorizedUsers.length === 0 && <EmptyState title="Nenhuma autorização encontrada" detail="Os acessos autorizados aparecerão aqui." />}
+                <div className="react-authorized-list">{authorizedUsers.map((entry) => <div className="react-authorized-row" key={entry.email}><span><strong>{entry.email}</strong><small>{(entry.city_roles || []).map((item) => cities.find((city) => city.id === item.city_id)?.name || 'Cidade').join(', ') || 'Cidade não identificada'}</small></span><span className="react-user-role-pill">{entry.role === 'viewer' ? 'Consulta' : entry.role === 'admin' ? 'Administrador' : 'Operador'}</span></div>)}</div>
+              </section>
+            </div>
+          )}
           {(page === 'vehicleInterest' || page === 'fiscalization') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
           {page === 'dashboard' && (
             <div className="react-dashboard">
@@ -406,8 +477,8 @@ export default function App() {
                   <div className="react-quick-grid">
                     <Button className="react-quick-action" onClick={() => setPage('people')}><span className="react-quick-icon"><DashboardIcon name="people" /></span><span><strong>Indivíduos</strong><small>Pesquisar cadastros</small></span><DashboardIcon name="arrow" /></Button>
                     <Button className="react-quick-action" onClick={() => setPage('vehicles')}><span className="react-quick-icon"><DashboardIcon name="vehicle" /></span><span><strong>Veículos</strong><small>Consultar registros</small></span><DashboardIcon name="arrow" /></Button>
-                    <Button className="react-quick-action" onClick={() => setPage('vehicleInterest')}><span className="react-quick-icon"><DashboardIcon name="shield" /></span><span><strong>Veículos de interesse</strong><small>Consultar módulo</small></span><DashboardIcon name="arrow" /></Button>
-                    {activeCity.id === '10000000-0000-4000-8000-000000000001' && <Button className="react-quick-action" onClick={() => setPage('fiscalization')}><span className="react-quick-icon"><DashboardIcon name="document" /></span><span><strong>Fiscalização</strong><small>Acessar materiais</small></span><DashboardIcon name="arrow" /></Button>}
+                    {!isViewer && <Button className="react-quick-action" onClick={() => setPage('vehicleInterest')}><span className="react-quick-icon"><DashboardIcon name="shield" /></span><span><strong>Veículos de interesse</strong><small>Consultar módulo</small></span><DashboardIcon name="arrow" /></Button>}
+                    {!isViewer && activeCity.id === '10000000-0000-4000-8000-000000000001' && <Button className="react-quick-action" onClick={() => setPage('fiscalization')}><span className="react-quick-icon"><DashboardIcon name="document" /></span><span><strong>Fiscalização</strong><small>Acessar materiais</small></span><DashboardIcon name="arrow" /></Button>}
                   </div>
                 </section>
               </div>
