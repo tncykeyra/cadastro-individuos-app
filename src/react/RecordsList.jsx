@@ -135,8 +135,8 @@ export default function RecordsList({
         </div>
         <div className="react-records-actions">
           <CardDensityControl value={density} onChange={changeDensity} />
-          <Button variant="secondary" onClick={onExport}>Exportar planilha</Button>
-          <Button onClick={onAdd}>＋ Adicionar</Button>
+          {onExport && <Button variant="secondary" onClick={onExport}>Exportar planilha</Button>}
+          {onAdd && <Button onClick={onAdd}>＋ Adicionar</Button>}
         </div>
       </header>
 
