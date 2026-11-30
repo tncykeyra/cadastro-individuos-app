@@ -28,4 +28,4 @@ jobs:
             exit 1
           fi
       - name: Publicar função de usuários
-        run: supabase functions deploy invite-user --project-ref "$SUPABASE_PROJECT_REF"
+        run: supabase functions deploy invite-user --project-ref "$SUPABASE_PROJECT_REF" --yes
