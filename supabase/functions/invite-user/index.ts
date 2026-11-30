@@ -248,7 +248,7 @@ Deno.serve(async (request) => {
   const isCityAdmin = !profileError && profile?.role === 'admin' && !isMaster && !adminError && adminValue === true && !cityError && Boolean(activeCityId);
   if (!isMaster && !isCityAdmin) return respond({ error: 'Apenas administradores autorizados podem gerenciar acessos.' }, 403);
 
-  let payload: { action?: string; email?: string; temporaryPassword?: string; userId?: string; role?: string; city_id?: string; city_ids?: string[]; city_roles?: Array<{ city_id?: string; role?: string }> };
+  let payload: { action?: string; email?: string; displayName?: string; temporaryPassword?: string; userId?: string; role?: string; city_id?: string; city_ids?: string[]; city_roles?: Array<{ city_id?: string; role?: string }> };
   try {
     payload = await request.json();
   } catch {
