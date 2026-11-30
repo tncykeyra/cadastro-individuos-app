@@ -185,7 +185,6 @@ Deno.serve(async (request) => {
       userId = data.user.id;
       const { error: profileCreateError } = await admin.from('profiles').upsert({
         id: userId, email, display_name: displayName, role: authorizationRow.role,
-        display_name: displayName,
       }, { onConflict: 'id' });
       if (profileCreateError) {
         await admin.auth.admin.deleteUser(userId);
@@ -631,7 +630,7 @@ Deno.serve(async (request) => {
   if (payload.action === 'create-email-user') {
     if (!isMaster) return respond({ error: 'Somente o administrador master pode criar usuários de consulta.' }, 403);
     const cityId = String(payload.city_id ?? '').trim();
-    const displayName = String(payload.displayName ?? '').trim().replace(/\\s+/g, ' ').slice(0, 120);
+    const displayName = String(payload.displayName ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cityId)) {
       return respond({ error: 'Selecione uma cidade válida.' }, 400);
     }
