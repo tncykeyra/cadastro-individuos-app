@@ -33,7 +33,7 @@ function Info({ label, value, wide = false }) {
   return <div className={'vehicle-native-info' + (wide ? ' is-wide' : '')}><span>{label}</span><strong>{value || '—'}</strong></div>;
 }
 
-export default function VehicleDetail({ vehicle, photos, links, plateSuggestion, recordId, canDelete }) {
+export default function VehicleDetail({ vehicle, photos, links, plateSuggestion, recordId, canDelete, readOnly = false }) {
   return <div className="vehicles-react-shell is-detail">
     <header className="vehicles-react-hero">
       <div className="vehicles-react-heading">
@@ -54,7 +54,7 @@ export default function VehicleDetail({ vehicle, photos, links, plateSuggestion,
         <p>{[vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(' · ') || 'Dados complementares não informados'}</p>
         <div className="vehicle-native-actions">
           <Button type="button" className="vehicle-detail-action vehicle-share-action" data-record-pdf={'vehicles:' + recordId} title="Compartilhar ficha do veículo" aria-label="Compartilhar ficha do veículo"><svg className="detail-share-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg><span className="vehicle-action-label">Compartilhar</span></Button>
-          <Button type="button" className="vehicle-detail-action vehicle-edit-action" data-edit-vehicle={recordId}>✎ Editar</Button>
+          {!readOnly && <Button type="button" className="vehicle-detail-action vehicle-edit-action" data-edit-vehicle={recordId}>✎ Editar</Button>}
           {canDelete && <Button type="button" variant="danger" className="vehicle-detail-action vehicle-delete-action" data-delete-record={'vehicles:' + recordId}>Excluir</Button>}
         </div>
       </div>
@@ -71,7 +71,7 @@ export default function VehicleDetail({ vehicle, photos, links, plateSuggestion,
       </div>
     </section>
     <section className="vehicle-native-section">
-      <div className="vehicle-native-section-heading"><div><h3>Pessoas associadas</h3><p>Vínculos registrados para este veículo.</p></div><Button type="button" className="vehicle-detail-action vehicle-associate-action" data-link-vehicle={recordId}>＋ Associar pessoa</Button></div>
+      <div className="vehicle-native-section-heading"><div><h3>Pessoas associadas</h3><p>Vínculos registrados para este veículo.</p></div>{!readOnly && <Button type="button" className="vehicle-detail-action vehicle-associate-action" data-link-vehicle={recordId}>＋ Associar pessoa</Button>}</div>
       {links?.length ? <div className="vehicle-native-links">{links.map(link => <article className={'vehicle-native-link' + (!link.active ? ' is-inactive' : '')} key={link.id}>
         <button className="vehicle-native-person" type="button" data-open-person={link.people?.id}>
           <span className="vehicle-native-person-photo">{link.people?.photo_url ? <img src={link.people.photo_url} alt="" loading="lazy" /> : '♙'}</span>
