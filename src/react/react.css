@@ -185,3 +185,27 @@
 .react-record-avatar .react-dashboard-icon,.react-record-arrow .react-dashboard-icon{width:19px;height:19px}
 .react-back{display:inline-flex;align-items:center;gap:8px}
 .react-back .react-dashboard-icon{width:17px;height:17px;transform:rotate(180deg)}
+
+
+.react-users-page{display:grid;gap:16px}
+.react-users-page>.react-panel{min-width:0}
+.react-users-page h2{margin:7px 0 6px;font-size:17px}
+.react-users-page .react-panel>p{max-width:760px;line-height:1.6}
+.react-user-create-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.react-user-create-form label{display:grid;gap:7px;color:var(--react-muted);font-size:11px;font-weight:650}
+.react-user-create-form .react-search{min-width:0}
+.react-user-role{display:grid;align-content:center;gap:5px;padding:10px 12px;border:1px solid var(--react-line);border-radius:8px;background:var(--react-page)}
+.react-user-role strong{font-size:11px}
+.react-user-role small{color:var(--react-muted);font-size:10px;line-height:1.4}
+.react-user-submit{align-self:end;min-height:44px;padding:0 16px}
+.react-activation-code{display:grid;gap:8px;margin-top:18px;padding:15px;border:1px solid var(--react-line);border-radius:9px;background:var(--react-page)}
+.react-activation-code strong{font-size:12px}
+.react-activation-code code{width:fit-content;padding:9px 12px;border-radius:7px;color:var(--react-ink);background:var(--react-soft);font-size:17px;font-weight:800;letter-spacing:.08em;overflow-wrap:anywhere}
+.react-activation-code p{margin:0;color:var(--react-muted);font-size:11px;line-height:1.5}
+.react-authorized-list{display:grid;margin-top:8px}
+.react-authorized-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;border-top:1px solid var(--react-line)}
+.react-authorized-row>span:first-child{display:grid;gap:4px;min-width:0}
+.react-authorized-row strong{overflow-wrap:anywhere;font-size:12px}
+.react-authorized-row small{color:var(--react-muted);font-size:10px}
+.react-user-role-pill{flex:0 0 auto;padding:6px 9px;border:1px solid var(--react-line);border-radius:99px;color:var(--react-muted);font-size:10px}
+@media(max-width:700px){.react-user-create-form{grid-template-columns:1fr}.react-user-submit{width:100%}.react-authorized-row{align-items:flex-start;flex-direction:column}}
