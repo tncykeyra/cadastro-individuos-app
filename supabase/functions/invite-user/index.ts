@@ -118,13 +118,13 @@ Deno.serve(async (request) => {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
     const [{ data: authorizationRow, error: authorizationError }, { data: profile, error: profileError }] = await Promise.all([
-      admin.from('authorized_emails').select('email, role').eq('email', email).maybeSingle(),
+      admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles').eq('email', email).maybeSingle(),
       admin.from('profiles').select('id, email, display_name, role').eq('email', email).maybeSingle(),
     ]);
     if (authorizationError || profileError) {
       return respond({ error: 'Não foi possível validar o primeiro acesso agora. Tente novamente.' }, 503);
     }
-    if (!authorizationRow || !['operator', 'admin'].includes(authorizationRow.role) || profile?.role === 'disabled') {
+    if (!authorizationRow || !['operator', 'admin', 'viewer'].includes(authorizationRow.role) || profile?.role === 'disabled') {
       return respond({ error: 'E-mail ou código de primeiro acesso inválido ou expirado. Solicite um novo código ao administrador.' }, 400);
     }
 
@@ -192,11 +192,39 @@ Deno.serve(async (request) => {
       }
     }
 
-    if (profile?.role === 'pending') {
-      const { error } = await admin.from('profiles').update({ role: authorizationRow.role }).eq('id', profile.id);
-      if (error) return respond({ error: 'Senha definida, mas não foi possível liberar o perfil. Peça ao administrador para conferir o acesso.' }, 500);
+    const cityRoles = Array.isArray(authorizationRow.city_roles) && authorizationRow.city_roles.length
+      ? authorizationRow.city_roles
+      : (Array.isArray(authorizationRow.city_ids) ? authorizationRow.city_ids : [authorizationRow.city_id])
+        .filter(Boolean).map((city_id: string) => ({ city_id, role: authorizationRow.role }));
+    const validCityRoles = cityRoles.filter((entry: any) =>
+      typeof entry?.city_id === 'string' && ['operator', 'admin', 'viewer'].includes(String(entry?.role))
+    );
+    if (!validCityRoles.length) return respond({ error: 'A autorização não possui cidade e perfil válidos. Solicite a correção ao administrador.' }, 409);
+
+    const activeCityIds = [...new Set(validCityRoles.map((entry: any) => entry.city_id))];
+    const { data: activeCities, error: activeCitiesError } = await admin.from('cities')
+      .select('id').in('id', activeCityIds).eq('active', true);
+    if (activeCitiesError || (activeCities ?? []).length !== activeCityIds.length) {
+      return respond({ error: 'A cidade vinculada ao acesso não está disponível. Solicite a correção ao administrador.' }, 409);
     }
-    return respond({ ok: true, email });
+
+    const { error: profileUpdateError } = await admin.from('profiles').update({
+      role: authorizationRow.role,
+      active_city_id: activeCityIds[0],
+    }).eq('id', userId);
+    if (profileUpdateError) return respond({ error: 'Senha definida, mas não foi possível liberar o perfil. Peça ao administrador para conferir o acesso.' }, 500);
+
+    const memberships = validCityRoles.map((entry: any) => ({
+      user_id: userId,
+      city_id: entry.city_id,
+      role: entry.role,
+      is_master: false,
+    }));
+    const { error: membershipError } = await admin.from('city_memberships')
+      .upsert(memberships, { onConflict: 'user_id,city_id' });
+    if (membershipError) return respond({ error: 'Senha definida, mas não foi possível vincular a cidade. Solicite ao administrador a regularização do acesso.' }, 500);
+
+    return respond({ ok: true, email, role: authorizationRow.role });
   }
 
   const authorization = request.headers.get('Authorization');
@@ -599,33 +627,53 @@ Deno.serve(async (request) => {
   }
 
   if (payload.action === 'create-email-user') {
+    if (!isMaster) return respond({ error: 'Somente o administrador master pode criar usuários de consulta.' }, 403);
+    const cityId = String(payload.city_id ?? '').trim();
+    const displayName = String(payload.displayName ?? '').trim().replace(/\\s+/g, ' ').slice(0, 120);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cityId)) {
+      return respond({ error: 'Selecione uma cidade válida.' }, 400);
+    }
+    const { data: city, error: cityError } = await admin.from('cities')
+      .select('id,name,active').eq('id', cityId).maybeSingle();
+    if (cityError || !city?.active) return respond({ error: 'A cidade selecionada não está disponível.' }, 400);
+
     const { data: existingProfile, error: existingProfileError } = await admin
       .from('profiles').select('id, role').eq('email', email).maybeSingle();
     if (existingProfileError) return respond({ error: 'Não foi possível consultar o acesso deste e-mail.' }, 500);
-    if (existingProfile?.role === 'disabled') {
-      return respond({ error: 'Este e-mail já tem uma conta desativada. Reative-a na lista de Usuários antes de liberar o acesso.' }, 409);
+    if (existingProfile && !['pending', 'viewer'].includes(existingProfile.role)) {
+      return respond({ error: 'Este e-mail já possui uma conta ativa ou desativada. Não foi criado um novo acesso para evitar alterar permissões existentes.' }, 409);
+    }
+    if (existingProfile?.role === 'viewer') {
+      return respond({ error: 'Este e-mail já possui perfil de consulta. Utilize a opção de gerar novo código de primeiro acesso.' }, 409);
     }
 
-    const { data: existingAuthorization, error: authorizationLookupError } = await admin
-      .from('authorized_emails').select('email, role').eq('email', email).maybeSingle();
-    if (authorizationLookupError) return respond({ error: 'Não foi possível consultar os e-mails autorizados.' }, 500);
+    const { error: authorizationWriteError } = await admin.from('authorized_emails').upsert({
+      email,
+      role: 'viewer',
+      city_id: cityId,
+      city_ids: [cityId],
+      city_roles: [{ city_id: cityId, role: 'viewer' }],
+    }, { onConflict: 'email' });
+    if (authorizationWriteError) return respond({ error: 'Não foi possível autorizar este e-mail para consulta.' }, 500);
 
-    const role = existingAuthorization?.role === 'admin' || existingProfile?.role === 'admin' ? 'admin' : 'operator';
-    const { error: authorizationWriteError } = await admin
-      .from('authorized_emails').upsert({ email, role }, { onConflict: 'email' });
-    if (authorizationWriteError) return respond({ error: 'Não foi possível autorizar este e-mail.' }, 500);
-
-    if (existingProfile?.role === 'pending') {
-      const { error: roleError } = await caller.rpc('admin_set_user_role', {
-        target_user_id: existingProfile.id, target_role: role,
-      });
-      if (roleError) return respond({ error: 'O e-mail foi autorizado, mas não foi possível liberar o perfil.' }, 500);
+    if (existingProfile?.id) {
+      const { error: profileWriteError } = await admin.from('profiles').update({
+        role: 'viewer',
+        display_name: displayName || email.split('@')[0],
+        active_city_id: cityId,
+      }).eq('id', existingProfile.id);
+      if (profileWriteError) return respond({ error: 'O e-mail foi autorizado, mas não foi possível preparar o perfil de consulta.' }, 500);
+      const { error: membershipError } = await admin.from('city_memberships').upsert({
+        user_id: existingProfile.id, city_id: cityId, role: 'viewer', is_master: false,
+      }, { onConflict: 'user_id,city_id' });
+      if (membershipError) return respond({ error: 'O perfil foi criado, mas o vínculo com a cidade não foi concluído.' }, 500);
     }
 
     const { code, error: codeError } = await issueActivationCode(admin, email, user.id);
     if (codeError || !code) return respond({ error: 'O e-mail foi autorizado, mas não foi possível gerar o código. Tente novamente.' }, 500);
     return respond({
-      ok: true, created: !existingProfile, existing: Boolean(existingProfile), email, role, firstAccessCode: code,
+      ok: true, created: !existingProfile, existing: Boolean(existingProfile), email, role: 'viewer',
+      city_id: cityId, city_name: city.name, firstAccessCode: code,
     });
   }
 
