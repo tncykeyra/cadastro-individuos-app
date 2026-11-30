@@ -136,6 +136,7 @@ if(themeToggleButton)themeToggleButton.onclick=event=>{
 };
 function isMasterAdmin(){return state.profile?.role==='master'||(Array.isArray(state.cities)&&state.cities.some(city=>city?.role==='master'))}
 function isAdmin(){return state.cityContextReady?['admin','master'].includes(state.cityRole):state.profile?.role==='admin'}
+function isReadOnlyViewer(){return state.profile?.role==='viewer'||state.cityRole==='viewer'}
 async function loadCityContext(){
   state.cities=[];state.activeCityId=null;state.cityRole=null;state.cityContextReady=false;state.cityAccessError='';
   try{
@@ -358,7 +359,7 @@ async function renderVehicleWorkspace(contentHtml,view='list',recordId=null,vehi
     const [{createRoot},{flushSync},{default:React},{default:VehiclesWorkspace}]=await Promise.all([import('react-dom/client'),import('react-dom'),import('react'),import('./react/VehiclesWorkspace.jsx')]);
     if(vehicleReactRoot){vehicleReactRoot.unmount();vehicleReactRoot=null}
     releaseLegacyPageRoot();vehicleReactRoot=createRoot(root);
-    flushSync(()=>vehicleReactRoot.render(React.createElement(VehiclesWorkspace,{contentHtml,view,recordId,canDelete:Boolean(vehicleOptions.canDelete),detailData:vehicleOptions.detailData||null})));
+    flushSync(()=>vehicleReactRoot.render(React.createElement(VehiclesWorkspace,{contentHtml,view,recordId,canDelete:Boolean(vehicleOptions.canDelete),detailData:vehicleOptions.detailData||null,readOnly:isReadOnlyViewer()})));
     root.focus({preventScroll:true});
     settleLoadedCardPhotos(root);
   }catch(error){
@@ -373,7 +374,7 @@ async function renderPeopleWorkspace(contentHtml,view='list',recordId=null,detai
     const [{createRoot},{flushSync},{default:React},{default:PeopleWorkspace},{default:PersonDetail}]=await Promise.all([import('react-dom/client'),import('react-dom'),import('react'),import('./react/PeopleWorkspace.jsx'),import('./react/PersonDetail.jsx')]);
     if(peopleReactRoot){peopleReactRoot.unmount();peopleReactRoot=null}
     releaseLegacyPageRoot();peopleReactRoot=createRoot(root);
-    flushSync(()=>peopleReactRoot.render(detailData?React.createElement(PersonDetail,{...detailData,onShare:id=>generateRecordPdf('people',id)}):React.createElement(PeopleWorkspace,{contentHtml,view})));
+    flushSync(()=>peopleReactRoot.render(detailData?React.createElement(PersonDetail,{...detailData,readOnly:isReadOnlyViewer(),onShare:id=>generateRecordPdf('people',id)}):React.createElement(PeopleWorkspace,{contentHtml,view})));
     root.focus({preventScroll:true});
     settleLoadedCardPhotos(root);
   }catch(error){
@@ -2514,6 +2515,7 @@ async function renderDashboardReact(forceRefresh=false){
         error,
         onRefresh:()=>{void renderDashboardReact(true)},
         onNavigate:async(page,teamPage)=>{
+          if(isReadOnlyViewer()&&!['people','vehicles'].includes(page))return;
           if(cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}
           state.page=page;if(teamPage)state.teamPage=teamPage;await loadPage();
         },
@@ -3008,7 +3010,7 @@ async function renderRecordsNative(){
   entity,records:visible,relatedRecords,total,page:state.listPage,pageSize:state.listPageSize,
   query:state.searchInput,letter:state.letter,serverPaged:state.serverPaged,
   onSearchInput:value=>{state.searchInput=String(value??'');clearTimeout(state.searchTimer);state.searchRequest++},
-  onSearch,onAdd:()=>void showForm(people?'person':'vehicle'),
+  onSearch,onAdd:isReadOnlyViewer()?undefined:()=>void showForm(people?'person':'vehicle'),
   onExport:()=>void exportRecords(entity,null),
   onOpen:(id,recordEntity)=>recordEntity==='people'?void openPerson(id):void openVehicle(id),
   onPageChange,onPageSizeChange,onLetterChange,onLetterPrefetch:prefetchAlphabetPage,
