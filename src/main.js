@@ -2912,9 +2912,9 @@ const pendingRecordPhotoLoads={people:new Map(),vehicles:new Map()};
 let recordPhotoLoadTimer=null,recordPhotoLoadRunning=false;
 function getPhotoBatchSize(){
  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection,type=String(connection?.effectiveType||'');
- if(connection?.saveData||type==='slow-2g'||type==='2g')return 2;
- if(type==='3g')return 2;
- return 3
+ if(connection?.saveData||type==='slow-2g'||type==='2g')return 1;
+ if(type==='3g')return 3;
+ return 6
 }
 function scheduleRecordPhotoDrain(){
  if(recordPhotoLoadTimer!==null||recordPhotoLoadRunning||!navigator.onLine)return;
