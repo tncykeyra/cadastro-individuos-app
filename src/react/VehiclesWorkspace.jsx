@@ -121,7 +121,7 @@ function VehicleDetailActionMount({ contentHtml, recordId, canDelete }) {
   return <div ref={hostRef} className="vehicles-react-content" dangerouslySetInnerHTML={{ __html: contentHtml }} />;
 }
 
-export default function VehiclesWorkspace({ contentHtml, view, recordId, canDelete = false, detailData = null }) {
+export default function VehiclesWorkspace({ contentHtml, view, recordId, canDelete = false, detailData = null, readOnly = false }) {
   const detail = view === 'detail';
   const [density, setDensity] = useState(getCardDensity);
   const changeDensity = value => setDensity(saveCardDensity(value));
@@ -142,7 +142,7 @@ export default function VehiclesWorkspace({ contentHtml, view, recordId, canDele
       </header>
       {detail
         ? detailData
-          ? <VehicleDetail {...detailData} recordId={recordId} canDelete={canDelete} />
+          ? <VehicleDetail {...detailData} recordId={recordId} canDelete={canDelete} readOnly={readOnly} />
           : <VehicleDetailActionMount contentHtml={contentHtml} recordId={recordId} canDelete={canDelete}/>
         : <ReactButtonContent contentHtml={contentHtml} />}
     </div>
