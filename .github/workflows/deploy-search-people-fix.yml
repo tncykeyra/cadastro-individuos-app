@@ -31,18 +31,31 @@ jobs:
           fi
       - name: Validar pré-requisitos no banco (somente leitura)
         run: |
-          supabase db query --remote "$SUPABASE_PROJECT_REF" --read-only --output table "
-            select
-              case when to_regclass('public.people') is not null then 1 else 1/0 end as people_table,
-              case when to_regclass('public.person_relationships') is not null then 1 else 1/0 end as relationships_table,
-              case when to_regprocedure('public.search_normalize(text)') is not null then 1 else 1/0 end as normalize_function,
-              case when exists (
+          supabase db query --remote "$SUPABASE_PROJECT_REF" --output table "
+            do \$check\$
+            begin
+              if to_regclass('public.people') is null then
+                raise exception 'Tabela public.people não encontrada.';
+              end if;
+              if to_regclass('public.person_relationships') is null then
+                raise exception 'Tabela public.person_relationships não encontrada.';
+              end if;
+              if to_regprocedure('public.search_normalize(text)') is null then
+                raise exception 'Função public.search_normalize(text) não encontrada.';
+              end if;
+              if not exists (
                 select 1 from information_schema.columns
                 where table_schema = 'public'
                   and table_name = 'people'
                   and column_name = 'additional_addresses'
-              ) then 1 else 1/0 end as additional_addresses_column,
-              case when to_regclass('supabase_migrations.schema_migrations') is not null then 1 else 1/0 end as migration_ledger;
+              ) then
+                raise exception 'Coluna people.additional_addresses não encontrada.';
+              end if;
+              if to_regclass('supabase_migrations.schema_migrations') is null then
+                raise exception 'Histórico de migrations não encontrado.';
+              end if;
+            end
+            \$check\$;
           "
       - name: Aplicar correção de pesquisa
         run: |
