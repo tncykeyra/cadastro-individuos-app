@@ -996,7 +996,9 @@ async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='
   result.set(String(record.id),merged);
  }
  const values=[...result.values()];
- if(orderColumn)values.sort((a,b)=>String(a[orderColumn]||'').localeCompare(String(b[orderColumn]||''),'pt-BR'));
+ // Em pesquisa, preservar a prioridade retornada pela RPC: nome, apelido, demais campos e vínculos.
+ // A ordenação alfabética só é aplicada à listagem normal, sem termo de busca.
+ if(orderColumn&&!isUsefulSearch(query))values.sort((a,b)=>String(a[orderColumn]||'').localeCompare(String(b[orderColumn]||''),'pt-BR'));
  return values.slice(0,Math.max(1,Number(state.listPageSize)||30));
 }
 async function loadPagedActive(entity,orderColumn){
