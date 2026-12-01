@@ -57,21 +57,7 @@ jobs:
             end
             \$check\$;
           "
-      - name: Remover registro de migration inserido sem aplicação
-        run: |
-          supabase migration repair 20261201140000 --status reverted --remote="$SUPABASE_PROJECT_REF" --yes
-      - name: Diagnosticar volatilidade e tipos do índice
-        run: |
-          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
-            select
-              p.oid::regprocedure::text as function_name,
-              p.provolatile::text as volatility,
-              pg_get_functiondef(p.oid) as definition
-            from pg_proc p
-            where p.oid = to_regprocedure('public.search_normalize(text)');
-          "
       - name: Aplicar correção de pesquisa
-        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
       - name: Registrar versão aplicada no histórico
@@ -81,15 +67,26 @@ jobs:
             values ('20261201140000')
             on conflict (version) do nothing;
           "
-      - name: Confirmar função e migration no banco
+      - name: Confirmar função, índices e histórico no banco
         run: |
-          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
-            select
-              exists (
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
+            do \$verify\$
+            begin
+              if not exists (
                 select 1 from supabase_migrations.schema_migrations
                 where version = '20261201140000'
-              ) as migration_recorded,
-              to_regprocedure('public.search_people_list(text,integer)') is not null as search_function_exists,
-              to_regclass('public.people_search_complete_fields_trgm_idx') is not null as people_search_index_exists,
-              to_regclass('public.people_search_cpf_coalesced_trgm_idx') is not null as cpf_search_index_exists;
+              ) then
+                raise exception 'Migration 20261201140000 não consta no histórico.';
+              end if;
+              if to_regclass('public.people_search_complete_fields_trgm_idx') is null then
+                raise exception 'Índice de busca de indivíduos não foi criado.';
+              end if;
+              if to_regclass('public.people_search_cpf_coalesced_trgm_idx') is null then
+                raise exception 'Índice de CPF não foi criado.';
+              end if;
+              if to_regprocedure('public.search_people_list(text,integer)') is null then
+                raise exception 'RPC search_people_list não encontrada.';
+              end if;
+            end
+            \$verify\$;
           "
