@@ -31,7 +31,7 @@ jobs:
           fi
       - name: Validar pré-requisitos no banco (somente leitura)
         run: |
-          supabase db query --remote "$SUPABASE_PROJECT_REF" --output table "
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             do \$check\$
             begin
               if to_regclass('public.people') is null then
@@ -59,17 +59,17 @@ jobs:
           "
       - name: Aplicar correção de pesquisa
         run: |
-          supabase db query --remote "$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
       - name: Registrar versão aplicada no histórico
         run: |
-          supabase db query --remote "$SUPABASE_PROJECT_REF" --output table "
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             insert into supabase_migrations.schema_migrations(version)
             values ('20261201140000')
             on conflict (version) do nothing;
           "
       - name: Confirmar função e migration no banco
         run: |
-          supabase db query --remote "$SUPABASE_PROJECT_REF" --read-only --output table "
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
             select
               exists (
                 select 1 from supabase_migrations.schema_migrations
