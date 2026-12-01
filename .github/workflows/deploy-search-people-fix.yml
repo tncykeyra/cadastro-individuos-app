@@ -57,37 +57,13 @@ jobs:
             end
             \$check\$;
           "
-      - name: Diagnosticar volatilidade de funções e tipos
+      - name: Corrigir estado da migration antes da aplicação
         run: |
-          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
-            select 'search_normalize' as item, p.provolatile::text as volatility
-            from pg_proc p
-            where p.oid = to_regprocedure('public.search_normalize(text)')
-            union all
-            select 'array_to_string(' || pg_get_function_identity_arguments(p.oid) || ')', p.provolatile::text
-            from pg_proc p
-            where p.proname = 'array_to_string'
-            union all
-            select 'array_out(' || pg_get_function_identity_arguments(p.oid) || ')', p.provolatile::text
-            from pg_proc p
-            where p.proname = 'array_out'
-            union all
-            select 'textout(' || pg_get_function_identity_arguments(p.oid) || ')', p.provolatile::text
-            from pg_proc p
-            where p.proname = 'textout'
-            union all
-            select 'additional_addresses', data_type || ' / ' || udt_name
-            from information_schema.columns
-            where table_schema = 'public'
-              and table_name = 'people'
-              and column_name = 'additional_addresses';
-          "
+          supabase migration repair 20261201140000 --status reverted --remote="$SUPABASE_PROJECT_REF" --yes
       - name: Aplicar correção de pesquisa
-        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
       - name: Registrar versão aplicada no histórico
-        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             insert into supabase_migrations.schema_migrations(version)
@@ -95,7 +71,6 @@ jobs:
             on conflict (version) do nothing;
           "
       - name: Confirmar função, índices e histórico no banco
-        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             do \$verify\$
