@@ -91,7 +91,7 @@ own_matches as (
     )
 ),
 relationship_matches as (
-  select distinct on (p.id)
+  select
     p.id,
     p.full_name,
     p.cpf_digits,
@@ -111,7 +111,6 @@ relationship_matches as (
   where rel.active = true
     and length(q.term) >= 2
     and public.search_normalize(coalesce(associated.full_name,'')) like '%' || q.term || '%'
-  order by p.id
   union all
   select distinct on (p.id)
     p.id,
@@ -133,14 +132,11 @@ relationship_matches as (
   where rel.active = true
     and length(q.term) >= 2
     and public.search_normalize(coalesce(associated.full_name,'')) like '%' || q.term || '%'
-  order by p.id
 ),
 all_matches as (
   select * from own_matches
   union all
-  select r.*
-  from relationship_matches r
-  where not exists (select 1 from own_matches own where own.id = r.id)
+  select * from relationship_matches
 ),
 deduplicated as (
   select distinct on (id)
