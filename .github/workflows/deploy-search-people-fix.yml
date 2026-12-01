@@ -57,10 +57,27 @@ jobs:
             end
             \$check\$;
           "
+      - name: Diagnosticar volatilidade de funções e tipos
+        run: |
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
+            select
+              p.oid::regprocedure::text as function_name,
+              p.provolatile::text as volatility
+            from pg_proc p
+            where p.proname in ('search_normalize','array_to_string','array_out','textout')
+            order by p.proname, p.oid::regprocedure::text;
+            select column_name, data_type, udt_name
+            from information_schema.columns
+            where table_schema = 'public'
+              and table_name = 'people'
+              and column_name = 'additional_addresses';
+          "
       - name: Aplicar correção de pesquisa
+        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
       - name: Registrar versão aplicada no histórico
+        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             insert into supabase_migrations.schema_migrations(version)
@@ -68,6 +85,7 @@ jobs:
             on conflict (version) do nothing;
           "
       - name: Confirmar função, índices e histórico no banco
+        if: false
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --output table "
             do \$verify\$
