@@ -13,7 +13,7 @@ on public.people using gin (
     coalesce(occurrence_reference,'') || ' ' ||
     coalesce(address_primary,'') || ' ' ||
     coalesce(address_secondary,'') || ' ' ||
-    coalesce(additional_addresses::text,'') || ' ' ||
+    coalesce(pg_catalog.array_to_string(additional_addresses, ' '),'') || ' ' ||
     coalesce(rg,'') || ' ' ||
     coalesce(registration,'')
   ) extensions.gin_trgm_ops
@@ -66,7 +66,7 @@ own_matches as (
       when public.search_normalize(
         coalesce(p.address_primary,'') || ' ' ||
         coalesce(p.address_secondary,'') || ' ' ||
-        coalesce(p.additional_addresses::text,'')
+        coalesce(pg_catalog.array_to_string(p.additional_addresses, ' '),'')
       ) like '%' || q.term || '%' then 4
       else 6
     end as match_priority
@@ -83,7 +83,7 @@ own_matches as (
         coalesce(p.occurrence_reference,'') || ' ' ||
         coalesce(p.address_primary,'') || ' ' ||
         coalesce(p.address_secondary,'') || ' ' ||
-        coalesce(p.additional_addresses::text,'') || ' ' ||
+        coalesce(pg_catalog.array_to_string(p.additional_addresses, ' '),'') || ' ' ||
         coalesce(p.rg,'') || ' ' ||
         coalesce(p.registration,'')
       ) like '%' || q.term || '%'
