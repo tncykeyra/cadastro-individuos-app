@@ -112,7 +112,7 @@ relationship_matches as (
     and length(q.term) >= 2
     and public.search_normalize(coalesce(associated.full_name,'')) like '%' || q.term || '%'
   union all
-  select distinct on (p.id)
+  select
     p.id,
     p.full_name,
     p.cpf_digits,
