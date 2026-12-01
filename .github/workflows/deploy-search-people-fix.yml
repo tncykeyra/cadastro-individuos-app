@@ -57,30 +57,18 @@ jobs:
             end
             \$check\$;
           "
+      - name: Remover registro de migration inserido sem aplicação
+        run: |
+          supabase migration repair 20261201140000 --status reverted --remote="$SUPABASE_PROJECT_REF" --yes
       - name: Diagnosticar volatilidade e tipos do índice
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
             select
-              'search_normalize' as item,
-              p.provolatile::text as value
+              p.oid::regprocedure::text as function_name,
+              p.provolatile::text as volatility,
+              pg_get_functiondef(p.oid) as definition
             from pg_proc p
-            where p.oid = to_regprocedure('public.search_normalize(text)')
-            union all
-            select
-              'people.additional_addresses type',
-              data_type
-            from information_schema.columns
-            where table_schema = 'public'
-              and table_name = 'people'
-              and column_name = 'additional_addresses'
-            union all
-            select
-              'people.cpf_digits type',
-              data_type
-            from information_schema.columns
-            where table_schema = 'public'
-              and table_name = 'people'
-              and column_name = 'cpf_digits';
+            where p.oid = to_regprocedure('public.search_normalize(text)');
           "
       - name: Aplicar correção de pesquisa
         if: false
