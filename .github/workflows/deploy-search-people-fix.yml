@@ -57,6 +57,22 @@ jobs:
             end
             \$check\$;
           "
+      - name: Diagnosticar funções e tipos usados nos índices
+        run: |
+          supabase db query --remote="$SUPABASE_PROJECT_REF" --read-only --output table "
+            select p.oid::regprocedure as function_name, p.provolatile as volatility
+            from pg_proc p
+            where p.oid = to_regprocedure('public.search_normalize(text)');
+            select column_name, data_type, udt_name
+            from information_schema.columns
+            where table_schema = 'public'
+              and table_name = 'people'
+              and column_name in ('additional_addresses','cpf_digits');
+            select n.nspname as schema_name, p.proname, p.provolatile as volatility
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where p.proname in ('json_out','jsonb_out','textout','lower','coalesce')
+            order by n.nspname, p.proname;
+          "
       - name: Aplicar correção de pesquisa
         run: |
           supabase db query --remote="$SUPABASE_PROJECT_REF" --file supabase/migrations/20261201140000_optimize_city_scoped_people_search.sql
