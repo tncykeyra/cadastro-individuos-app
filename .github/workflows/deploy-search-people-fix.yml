@@ -22,7 +22,7 @@ jobs:
       - name: Preparar Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 3.4.0
       - name: Conferir credencial
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
