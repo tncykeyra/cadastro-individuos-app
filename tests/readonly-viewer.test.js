@@ -9,6 +9,8 @@ const permissions = read('supabase/migrations/20261130120100_readonly_viewer_per
 const records = read('src/react/RecordsList.jsx');
 const person = read('src/react/PersonDetail.jsx');
 const vehicle = read('src/react/VehicleDetail.jsx');
+const reactApp = read('src/react/App.jsx');
+const hardening = read('supabase/migrations/20261201120000_harden_viewer_write_guards.sql');
 
 test('perfil de consulta é aceito e recebe apenas navegação de leitura', () => {
   assert.match(main, /\['operator','admin','master','viewer'\]\.includes\(state\.profile\?\.role\)/);
@@ -34,6 +36,20 @@ test('bloqueio de escrita é aplicado no banco e não somente na interface', () 
   assert.match(permissions, /create trigger guard_readonly_viewer_write before insert or update or delete/);
   assert.match(permissions, /create policy viewer_storage_insert_guard[\s\S]*?with check \(\s*public\.can_write_app\(\)/);
   assert.match(permissions, /provider'\)='email'[\s\S]*?p\.role='viewer'/);
+});
+
+test('perfil de consulta por cidade prevalece sobre perfil base administrativo na interface React', () => {
+  assert.match(reactApp, /activeCity\?\.role === 'viewer'[\s\S]*?'viewer'/);
+  assert.match(reactApp, /const isAdmin = !isViewer &&/);
+  assert.match(reactApp, /if \(isViewer && !\['dashboard', 'people', 'vehicles'\]\.includes\(page\)\)/);
+  assert.match(reactApp, /!isViewer && \(page === 'vehicleInterest' \|\| page === 'fiscalization'\)/);
+});
+
+test('barreira de escrita cobre tabelas globais e preserva escrita do master em qualquer cidade', () => {
+  assert.match(hardening, /public\.is_master_admin\(\)[\s\S]*?or exists/);
+  assert.match(hardening, /n\.nspname='public' and c\.relkind in \('r','p'\)/);
+  assert.doesNotMatch(hardening, /attname='city_id'/);
+  assert.match(hardening, /execute format\([\s\S]*?before insert or update or delete on public\.%I/);
 });
 
 test('ações de inclusão e edição ficam ocultas no perfil de consulta', () => {

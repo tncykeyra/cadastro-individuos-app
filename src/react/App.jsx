@@ -149,11 +149,20 @@ export default function App() {
   });
 
   const isMaster = activeCity?.role === 'master';
-  const isAdmin = ['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role);
   const displayName = profile?.display_name || session?.user?.user_metadata?.full_name || session?.user?.email || 'Usuário';
-  const effectiveRole = ['master', 'admin'].includes(profile?.role) ? profile.role : activeCity?.role;
+  const effectiveRole = activeCity?.role === 'viewer'
+    ? 'viewer'
+    : ['master', 'admin'].includes(profile?.role) ? profile.role : activeCity?.role;
   const isViewer = effectiveRole === 'viewer';
+  const isAdmin = !isViewer && (['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role));
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
+
+  useEffect(() => {
+    if (isViewer && !['dashboard', 'people', 'vehicles'].includes(page)) {
+      setPage('dashboard');
+      setSelected(null);
+    }
+  }, [isViewer, page]);
 
   const loadUser = useCallback(async (currentSession) => {
     setLoading(true);
@@ -449,7 +458,7 @@ export default function App() {
               </section>
             </div>
           )}
-          {(page === 'vehicleInterest' || page === 'fiscalization') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
+          {!isViewer && (page === 'vehicleInterest' || page === 'fiscalization') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
           {page === 'dashboard' && (
             <div className="react-dashboard">
               <section className="react-welcome">
