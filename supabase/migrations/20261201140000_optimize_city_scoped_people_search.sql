@@ -1,5 +1,31 @@
 begin;
 
+-- Convert the text[] address list with an immutable helper. PostgreSQL marks
+-- the polymorphic array_to_string(anyarray, text) function STABLE, which makes
+-- it ineligible for an expression index even when the concrete input is text[].
+create or replace function public.search_text_array(address_values text[])
+returns text
+language plpgsql
+immutable
+parallel safe
+set search_path to ''
+as $function$
+declare
+  item text;
+  result text := '';
+begin
+  if address_values is null then
+    return '';
+  end if;
+
+  foreach item in array address_values loop
+    result := result || ' ' || coalesce(item, '');
+  end loop;
+
+  return result;
+end;
+$function$;
+
 -- The previous search index did not include additional_addresses, although
 -- search_people_list included that column in its normalized expression.
 -- PostgreSQL therefore could not use that GIN index for the main predicate.
@@ -13,7 +39,7 @@ on public.people using gin (
     coalesce(occurrence_reference,'') || ' ' ||
     coalesce(address_primary,'') || ' ' ||
     coalesce(address_secondary,'') || ' ' ||
-    coalesce(pg_catalog.array_to_string(additional_addresses, ' '),'') || ' ' ||
+    coalesce(public.search_text_array(additional_addresses),'') || ' ' ||
     coalesce(rg,'') || ' ' ||
     coalesce(registration,'')
   ) extensions.gin_trgm_ops
@@ -66,7 +92,7 @@ own_matches as (
       when public.search_normalize(
         coalesce(p.address_primary,'') || ' ' ||
         coalesce(p.address_secondary,'') || ' ' ||
-        coalesce(pg_catalog.array_to_string(p.additional_addresses, ' '),'')
+        coalesce(public.search_text_array(p.additional_addresses),'')
       ) like '%' || q.term || '%' then 4
       else 6
     end as match_priority
@@ -83,7 +109,7 @@ own_matches as (
         coalesce(p.occurrence_reference,'') || ' ' ||
         coalesce(p.address_primary,'') || ' ' ||
         coalesce(p.address_secondary,'') || ' ' ||
-        coalesce(pg_catalog.array_to_string(p.additional_addresses, ' '),'') || ' ' ||
+        coalesce(public.search_text_array(p.additional_addresses),'') || ' ' ||
         coalesce(p.rg,'') || ' ' ||
         coalesce(p.registration,'')
       ) like '%' || q.term || '%'
