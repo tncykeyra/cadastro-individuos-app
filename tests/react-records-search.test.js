@@ -30,6 +30,10 @@ test('cards React formatam CPF e preservam foto e abertura da ficha', () => {
   assert.match(component, /onOpen\(record\.id, entity\)/);
 });
 
+test('mesclagem da pesquisa preserva a prioridade da RPC e só ordena alfabeticamente sem termo', () => {
+  assert.match(main, /if\(orderColumn&&!isUsefulSearch\(query\)\)values\.sort/);
+});
+
 test('pesquisa mantém a raiz React e não rouba o foco durante atualizações', async () => {
   assert.match(main, /if\(!peopleReactRoot\)peopleReactRoot=createRoot\(root\)/);
   assert.match(main, /if\(!vehicleReactRoot\)vehicleReactRoot=createRoot\(root\)/);
