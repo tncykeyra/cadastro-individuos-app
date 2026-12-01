@@ -2957,7 +2957,9 @@ async function renderRecordsNative(){
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
  const source=(people?state.people:state.vehicles).slice();
  const cmp=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
- source.sort((a,b)=>cmp.compare(people?a.full_name||'':a.plate||'',people?b.full_name||'':b.plate||''));
+ // A RPC já entrega os resultados pesquisados por prioridade: nome, apelido, demais campos e vínculos.
+ // Não reordenar alfabeticamente uma pesquisa, pois isso colocaria pessoas vinculadas antes do nome correspondente.
+ if(!isUsefulSearch(state.query))source.sort((a,b)=>cmp.compare(people?a.full_name||'':a.plate||'',people?b.full_name||'':b.plate||''));
  let filtered=source;
  if(people&&state.letter!=='all'&&!state.serverPaged)filtered=source.filter(record=>foldName(record.full_name).startsWith(state.letter));
  const total=state.serverPaged?state.listTotal:filtered.length;
