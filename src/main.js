@@ -51,7 +51,7 @@ const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),nearby:uiIcon('m
 const FISCALIZATION_CITY_ID='10000000-0000-4000-8000-000000000001';
 const canUseFiscalization=()=>state.activeCityId===FISCALIZATION_CITY_ID;
 const shareIcon=()=>'<svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.1M8.6 13.3l6.8 4.1"/></svg>';
-const label={dashboard:'Painel da cidade',people:'Indivíduos',nearby:'Indivíduos próximos',vehicles:'Veículos',warrants:'Mandados',vehicleInterest:'Veículos de interesse',fiscalization:'Fiscalização',team:'Usuários',history:'Histórico',smart:'Cadastro Inteligente',review:'Revisão Inteligente',maintenance:'Manutenção Inteligente',cities:'Cidades e acessos'};
+const label={dashboard:'Painel da cidade',people:'Indivíduos',nearby:'Mapa',vehicles:'Veículos',warrants:'Mandados',vehicleInterest:'Veículos de interesse',fiscalization:'Fiscalização',team:'Usuários',history:'Histórico',smart:'Cadastro Inteligente',review:'Revisão Inteligente',maintenance:'Manutenção Inteligente',cities:'Cidades e acessos'};
 let identityAlertRoot=null,identityAlertHost=null;
 let recordDialogReactRoot=null;
 function renderRecordDialog(markup){
@@ -163,8 +163,8 @@ function nav(){
   const versionNode=$('.drawer-version');if(versionNode)versionNode.textContent='Versão '+APP_VERSION;
   const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';const allowed=!!state.session&&['operator','admin','master','viewer'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);document.body.classList.toggle('readonly-viewer',viewer);
   const admin=isAdmin(),master=isMasterAdmin();
-  const sideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['nearby','Próximos'],['vehicles','Veículos']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['nearby','Próximos'],['vehicles','Veículos'], ['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[])]):[];
-  const bottomItems=allowed?(viewer?[['people','Indivíduos'],['nearby','Próximos'],['vehicles','Veículos']]:[['people','Indivíduos'],['nearby','Próximos'],['vehicles','Veículos'],['warrants','Mandados']]):[];
+  const sideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['nearby','Mapa'],['vehicles','Veículos']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['nearby','Mapa'],['vehicles','Veículos'], ['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[])]):[];
+  const bottomItems=allowed?(viewer?[['people','Indivíduos'],['nearby','Mapa'],['vehicles','Veículos']]:[['people','Indivíduos'],['nearby','Mapa'],['vehicles','Veículos'],['warrants','Mandados']]):[];
   $('#bottomNav').hidden=!allowed;$('#sideNav').hidden=!allowed;$('#menuToggle').hidden=!allowed;$('#drawer').hidden=!allowed;if(!allowed){state.drawerHistory=false;$('#drawer').classList.remove('open')}
   document.body.classList.toggle('auth-mode',!allowed);
   const masterActivityAlert=$('#masterActivityAlert'),hasMasterActivity=master&&Number(state.masterActivityPendingCount)>0;
