@@ -1,5 +1,5 @@
 const NOMINATIM='https://nominatim.openstreetmap.org';
-let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0;
+let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0,lastReverseAt=0,lastReverseCoords=null;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadLeaflet(){
@@ -46,6 +46,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
    const marker=L.marker([Number(p.geo_latitude),Number(p.geo_longitude)]).addTo(activeMap);
    const photo=p.photo_path?await resolvePhoto(p.photo_path).catch(()=> ''):'';
    if(!nearbyState||!activeMap)return;
+   if(photo)marker.setIcon(L.divIcon({className:'nearby-person-marker',html:'<img src="'+esc(photo)+'" alt="">',iconSize:[42,42],iconAnchor:[21,21]}));
    marker.bindPopup('<div class="nearby-popup">'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<strong>'+esc(p.full_name)+'</strong><button type="button" data-nearby-open="'+esc(p.id)+'">Abrir cadastro</button></div>');
    marker.addTo(activeMap);nearbyState.markers.push(marker);
   });
@@ -64,12 +65,18 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  $('#nearbyLayer')?.addEventListener('click',()=>{if(nearbyState.layer==='street'){activeMap.removeLayer(streets);satellite.addTo(activeMap);nearbyState.layer='satellite';$('#nearbyLayer').textContent='Ver mapa'}else{activeMap.removeLayer(satellite);streets.addTo(activeMap);nearbyState.layer='street';$('#nearbyLayer').textContent='Ver satélite'}});
  async function locate(){
   if(!navigator.geolocation){status('Este aparelho não oferece geolocalização.');return}
-  status('Obtendo localização GPS…');
-  navigator.geolocation.getCurrentPosition(async pos=>{
-   const {latitude,longitude}=pos.coords;setUser(latitude,longitude);activeMap.setView([latitude,longitude],15);
-   try{const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');const a=data.address||{},street=[a.road,a.pedestrian,a.residential,a.suburb,a.neighbourhood].filter(Boolean).join(', ');$('#nearbyStreet').textContent=street||data.display_name||'Rua não identificada';}catch{$('#nearbyStreet').textContent='Localização obtida; rua não identificada'}
-   status('GPS atualizado. Os indivíduos exibidos estão dentro do raio selecionado.');
-  },err=>{status(err.code===1?'Permissão de localização negada. Autorize o GPS nas configurações do aparelho.':'Não foi possível obter o GPS. Ative a localização e tente novamente.')},{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
+  stopWatch();status('Ativando acompanhamento GPS em tempo real…');
+  const onPosition=async pos=>{
+   const {latitude,longitude}=pos.coords,first=!nearbyState.user;
+   setUser(latitude,longitude);if(first)activeMap.setView([latitude,longitude],15);
+   const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.05;
+   if(moved||Date.now()-lastReverseAt>120000){
+    lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};
+    try{const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');const a=data.address||{},street=[a.road,a.pedestrian,a.residential,a.suburb,a.neighbourhood].filter(Boolean).join(', ');$('#nearbyStreet').textContent=street||data.display_name||'Rua não identificada';}catch{$('#nearbyStreet').textContent='Localização obtida; rua não identificada'}
+   }
+   status('GPS em acompanhamento. Os indivíduos exibidos estão dentro do raio selecionado.');
+  };
+  watchId=navigator.geolocation.watchPosition(onPosition,err=>{status(err.code===1?'Permissão de localização negada. Autorize o GPS nas configurações do aparelho.':'Não foi possível obter o GPS. Ative a localização e tente novamente.')},{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
  }
  $('#nearbyLocate')?.addEventListener('click',locate);
  container.addEventListener('click',async event=>{
