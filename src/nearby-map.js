@@ -20,16 +20,16 @@ async function nominatim(path){
 }
 function stopWatch(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
 function clearMap(){stopWatch();if(activeMap){activeMap.remove();activeMap=null}nearbyState=null}
-export async function renderNearbyMap(client,{cityId,cityName,onOpenPerson,resolvePhoto}){
+export async function renderNearbyMap(client,{cityId,cityName,onOpenPerson,resolvePhoto,canGeocode=true}){
  clearMap();
  const {data,error}=await client.from('people').select('id,full_name,photo_path,address_primary,address_secondary,additional_addresses,geo_latitude,geo_longitude').eq('city_id',cityId).is('archived_at',null).order('full_name').limit(2000);
  if(error)throw error;
  const records=data||[],located=records.filter(p=>Number.isFinite(Number(p.geo_latitude))&&Number.isFinite(Number(p.geo_longitude)));
  const unlocated=records.filter(p=>addressOf(p)&&!(Number.isFinite(Number(p.geo_latitude))&&Number.isFinite(Number(p.geo_longitude))));
- const list=unlocated.slice(0,100).map(p=>'<div class="nearby-unlocated-row"><span><strong>'+esc(p.full_name)+'</strong><small>'+esc(addressOf(p))+'</small></span><button class="button secondary small" type="button" data-nearby-geocode="'+esc(p.id)+'">Localizar</button></div>').join('');
+ const list=unlocated.slice(0,100).map(p=>'<div class="nearby-unlocated-row"><span><strong>'+esc(p.full_name)+'</strong><small>'+esc(addressOf(p))+'</small></span>'+(canGeocode?'<button class="button secondary small" type="button" data-nearby-geocode="'+esc(p.id)+'">Localizar</button>':'')+'</div>').join('');
  return '<section class="nearby-page"><div class="nearby-toolbar"><label>Raio de busca<select id="nearbyRadius"><option value="1">1 km</option><option value="3" selected>3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option></select></label><button class="button" id="nearbyLocate">Usar minha localização</button><button class="button secondary" id="nearbyLayer">Ver satélite</button></div><div id="nearbyMap" class="nearby-map" role="application" aria-label="Mapa de indivíduos próximos"></div><div class="nearby-stats"><strong id="nearbyCount">0 indivíduos no raio</strong><span id="nearbyDistance">Aguardando localização do aparelho</span></div><div class="nearby-address-footer"><small>RUA ATUAL</small><strong id="nearbyStreet">Aguardando GPS…</strong></div><section class="nearby-unlocated"><h2>Cadastros ainda sem coordenadas</h2><p>Foram encontrados '+unlocated.length+' indivíduos com endereço, mas sem posição no mapa. A localização é feita individualmente, somente ao tocar em “Localizar”.</p><div class="nearby-unlocated-list">'+(list||'<p>Não há endereços pendentes de localização.</p>')+'</div><p class="nearby-feedback" data-nearby-status role="status" aria-live="polite">O serviço externo receberá somente o endereço selecionado e o município, sem nome, CPF ou outros dados pessoais.</p></section></section>';
 }
-export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolvePhoto}){
+export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolvePhoto,canGeocode=true}){
  const L=await loadLeaflet(),root=$('#nearbyMap'),container=root?.closest('.nearby-page');if(!root||!container)return;
  const {data,error}=await client.from('people').select('id,full_name,photo_path,address_primary,address_secondary,additional_addresses,geo_latitude,geo_longitude').eq('city_id',cityId).is('archived_at',null).not('geo_latitude','is',null).not('geo_longitude','is',null).limit(2000);
  if(error)throw error;
@@ -75,7 +75,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  container.addEventListener('click',async event=>{
   const open=event.target.closest('[data-nearby-open]');if(open){onOpenPerson(open.dataset.nearbyOpen);return}
   const geo=event.target.closest('[data-nearby-geocode]');if(!geo)return;
-  const person=records.find(p=>p.id===geo.dataset.nearbyGeocode)||null;
+  let person=records.find(p=>p.id===geo.dataset.nearbyGeocode)||null;
   if(!person){const {data}=await client.from('people').select('id,full_name,photo_path,address_primary,address_secondary,additional_addresses,geo_latitude,geo_longitude').eq('id',geo.dataset.nearbyGeocode).eq('city_id',cityId).maybeSingle();if(!data)return;person=data}
   const address=addressOf(person);if(!address){status('Este cadastro não possui endereço para localizar.');return}
   geo.disabled=true;status('Consultando endereço selecionado no OpenStreetMap…');
