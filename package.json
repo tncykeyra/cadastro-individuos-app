@@ -1,7 +1,7 @@
 {
   "name": "cadastro-individuos-pwa",
   "private": true,
-  "version": "2.52.76",
+  "version": "2.52.77",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
