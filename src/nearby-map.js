@@ -53,7 +53,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  }
  const radius=$('#nearbyRadius');radius?.addEventListener('change',()=>{nearbyState.radius=Number(radius.value)||3;updateMarkers()});
  $('#nearbyLayer')?.addEventListener('click',()=>{if(nearbyState.layer==='street'){activeMap.removeLayer(streets);satellite.addTo(activeMap);nearbyState.layer='satellite';$('#nearbyLayer').textContent='Mapa'}else{activeMap.removeLayer(satellite);streets.addTo(activeMap);nearbyState.layer='street';$('#nearbyLayer').textContent='Satélite'}});
- activeMap.on('dragstart zoomstart',()=>{if(nearbyState)nearbyState.following=false});
+ activeMap.on('dragstart',()=>{if(nearbyState)nearbyState.following=false});
  function resumeFollow(){nearbyState.following=true;if(nearbyState.user){if(typeof activeMap.setBearing==='function')activeMap.setBearing(nearbyState.heading);activeMap.setView([nearbyState.user.lat,nearbyState.user.lng],17,{animate:true})}}
  $('#nearbyRecenter')?.addEventListener('click',resumeFollow);$('#nearbyLocate')?.addEventListener('click',()=>{resumeFollow();locate()});
  async function locate(){
