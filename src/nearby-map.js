@@ -33,7 +33,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  const records=data||[];nearbyState={client,cityId,cityName,onOpenPerson,resolvePhoto,records,user:null,radius:3,markers:[],layer:'street',following:true,heading:0};
  const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap contributors'}),satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'});
  activeMap=L.map(root,{zoomControl:false,rotate:true,bearing:0,touchRotate:false}).setView([-23.55,-46.63],16);streets.addTo(activeMap);
- const vehicleIcon=L.divIcon({className:'patrol-vehicle-marker',html:'<span class="patrol-vehicle-arrow">▲</span><span class="patrol-vehicle-car">🚓</span>',iconSize:[54,62],iconAnchor:[27,31]});
+ const vehicleIcon=heading=>L.divIcon({className:'patrol-vehicle-marker',html:'<span class="patrol-vehicle-arrow" style="transform:rotate('+(Number.isFinite(heading)?heading:0)+'deg)">▲</span><span class="patrol-vehicle-car">🚓</span>',iconSize:[54,62],iconAnchor:[27,31]});
  function updateMarkers(){
   nearbyState.markers.forEach(m=>activeMap.removeLayer(m));nearbyState.markers=[];
   if(!nearbyState.user)return;
@@ -46,15 +46,16 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
   const previous=nearbyState.user;nearbyState.user={lat,lng};
   if(Number.isFinite(heading)&&heading>=0&&speed>1.2)nearbyState.heading=heading;
   else if(previous&&distanceKm(previous,nearbyState.user)>0.002)nearbyState.heading=bearingBetween(previous,nearbyState.user);
-  if(!nearbyState.userMarker)nearbyState.userMarker=L.marker([lat,lng],{icon:vehicleIcon,interactive:false,zIndexOffset:1000}).addTo(activeMap);
-  else nearbyState.userMarker.setLatLng([lat,lng]);
-  if(nearbyState.following){if(typeof activeMap.setBearing==='function')activeMap.setBearing(nearbyState.heading);activeMap.setView([lat,lng],Math.max(activeMap.getZoom(),17),{animate:false})}
+  if(!nearbyState.userMarker)nearbyState.userMarker=L.marker([lat,lng],{icon:vehicleIcon(nearbyState.heading),interactive:false,zIndexOffset:1000}).addTo(activeMap);
+  else{nearbyState.userMarker.setLatLng([lat,lng]);nearbyState.userMarker.setIcon(vehicleIcon(nearbyState.heading))}
+  if(typeof activeMap.setBearing==='function')activeMap.setBearing(0);
+  if(nearbyState.following)activeMap.setView([lat,lng],Math.max(activeMap.getZoom(),17),{animate:false})
   updateMarkers();
  }
  const radius=$('#nearbyRadius');radius?.addEventListener('change',()=>{nearbyState.radius=Number(radius.value)||3;updateMarkers()});
  $('#nearbyLayer')?.addEventListener('click',()=>{if(nearbyState.layer==='street'){activeMap.removeLayer(streets);satellite.addTo(activeMap);nearbyState.layer='satellite';$('#nearbyLayer').textContent='Mapa'}else{activeMap.removeLayer(satellite);streets.addTo(activeMap);nearbyState.layer='street';$('#nearbyLayer').textContent='Satélite'}});
  activeMap.on('dragstart',()=>{if(nearbyState)nearbyState.following=false});
- function resumeFollow(){nearbyState.following=true;if(nearbyState.user){if(typeof activeMap.setBearing==='function')activeMap.setBearing(nearbyState.heading);activeMap.setView([nearbyState.user.lat,nearbyState.user.lng],17,{animate:true})}}
+ function resumeFollow(){nearbyState.following=true;if(typeof activeMap.setBearing==='function')activeMap.setBearing(0);if(nearbyState.user)activeMap.setView([nearbyState.user.lat,nearbyState.user.lng],17,{animate:true})}
  $('#nearbyRecenter')?.addEventListener('click',resumeFollow);$('#nearbyLocate')?.addEventListener('click',()=>{resumeFollow();locate()});
  async function locate(){
   const gpsStatus=()=>$('#nearbyGpsStatus');
