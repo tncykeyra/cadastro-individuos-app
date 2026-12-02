@@ -15,7 +15,7 @@ function loadLeaflet(){
 const addressOf=p=>[p.address_primary,p.address_secondary,...(Array.isArray(p.additional_addresses)?p.additional_addresses:[])].map(x=>String(x||'').trim()).filter(Boolean)[0]||'';
 function distanceKm(a,b){const r=6371,toRad=v=>v*Math.PI/180,dLat=toRad(b.lat-a.lat),dLon=toRad(b.lng-a.lng),x=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;return 2*r*Math.asin(Math.sqrt(x))}
 function bearingBetween(a,b){const r=Math.PI/180,y=Math.sin((b.lng-a.lng)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lng-a.lng)*r);return (Math.atan2(y,x)*180/Math.PI+360)%360}
-function status(text){const el=$('[data-nearby-status]');if(el)el.textContent=text}
+function status(text){const el=$('[data-nearby-status]');if(el)el.textContent=text;const street=$('#nearbyStreet');if(street&&street.textContent==='Aguardando GPS…'&&/GPS|localiza|posição/i.test(text))street.textContent=text}
 async function nominatim(path){const wait=Math.max(0,1100-(Date.now()-lastGeoRequest));if(wait)await new Promise(r=>setTimeout(r,wait));lastGeoRequest=Date.now();const response=await fetch(NOMINATIM+path,{headers:{'Accept':'application/json'}});if(!response.ok)throw new Error('Serviço de geocodificação indisponível ('+response.status+').');return response.json()}
 function stopWatch(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
 function clearMap(){stopWatch();if(activeMap){activeMap.remove();activeMap=null}nearbyState=null;lastPosition=null}
@@ -57,16 +57,40 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  function resumeFollow(){nearbyState.following=true;if(nearbyState.user){if(typeof activeMap.setBearing==='function')activeMap.setBearing(nearbyState.heading);activeMap.setView([nearbyState.user.lat,nearbyState.user.lng],17,{animate:true})}}
  $('#nearbyRecenter')?.addEventListener('click',resumeFollow);$('#nearbyLocate')?.addEventListener('click',()=>{resumeFollow();locate()});
  async function locate(){
-  if(!navigator.geolocation){status('Este aparelho não oferece geolocalização.');return}
-  stopWatch();const gps=$('#nearbyGpsStatus');if(gps)gps.textContent='GPS ativo · aguardando sinal';status('Ativando acompanhamento GPS em tempo real…');
+  if(!navigator.geolocation){if(gpsStatus())gpsStatus().textContent='GPS indisponível';const street=$('#nearbyStreet');if(street)street.textContent='Geolocalização não disponível neste navegador';status('Abra o aplicativo em uma conexão segura e permita o acesso à localização.');return}
+  stopWatch();let firstFix=false,watchStartedAt=Date.now();
+  const gps=gpsStatus(),street=$('#nearbyStreet');
+  const gpsStatus=()=>$('#nearbyGpsStatus');
+  if(gps)gps.textContent='Solicitando posição do aparelho…';
+  if(street)street.textContent='Buscando sua localização…';
+  status('Solicitando localização de alta precisão. Confira se o GPS do aparelho está ligado.');
+  const errorMessage=err=>err?.code===1?'Permissão de localização negada. Autorize a localização para este aplicativo/navegador nas configurações do Android.':err?.code===2?'O aparelho não conseguiu determinar a posição. Ative o GPS, saia de locais fechados e tente novamente.':err?.code===3?'O GPS demorou para responder. Mantenha a localização ligada e aguarde uma nova tentativa.':'Não foi possível obter a localização do aparelho.';
   const onPosition=async pos=>{
-   const {latitude,longitude,heading,speed}=pos.coords,first=!nearbyState.user;setUser(latitude,longitude,heading,speed);
-   if(gps)gps.textContent='GPS ativo · '+(Number.isFinite(speed)&&speed>=0?(speed*3.6).toFixed(0)+' km/h':'posição atualizada');
-   const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.05;
-   if(moved||Date.now()-lastReverseAt>120000){lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};try{const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');const a=data.address||{},street=[a.road,a.pedestrian,a.residential,a.suburb].filter(Boolean).join(', ');const streetEl=$('#nearbyStreet');if(streetEl)streetEl.textContent=street||data.display_name||'Rua não identificada'}catch{const streetEl=$('#nearbyStreet');if(streetEl)streetEl.textContent='GPS obtido · rua não identificada'}}
+   if(!nearbyState||!activeMap)return;
+   const {latitude,longitude,heading,speed,accuracy}=pos.coords;
+   if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+   const first=!nearbyState.user;firstFix=true;setUser(latitude,longitude,heading,speed);
+   const currentGps=gpsStatus();if(currentGps)currentGps.textContent='GPS ativo · precisão '+(Number.isFinite(accuracy)?Math.round(accuracy)+' m':'disponível')+(Number.isFinite(speed)&&speed>=0?' · '+(speed*3.6).toFixed(0)+' km/h':'');
+   const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.03;
+   if(moved||Date.now()-lastReverseAt>90000){
+    lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};
+    try{
+     const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');
+     const a=data.address||{},road=a.road||a.pedestrian||a.residential||a.footway||a.path||'',district=a.suburb||a.neighbourhood||a.city_district||'',streetName=[road,district].filter(Boolean).join(' · ');
+     const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent=streetName||data.name||data.display_name||'Rua não identificada';
+    }catch(e){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='GPS ativo · não foi possível consultar o nome da rua';status('Posição obtida. A consulta do nome da rua falhou; verifique a conexão com a internet.')}
+   }
    status('Acompanhamento GPS ativo.');if(first&&nearbyState.following)activeMap.setZoom(17);
   };
-  watchId=navigator.geolocation.watchPosition(onPosition,err=>{if(gps)gps.textContent='GPS indisponível';status(err.code===1?'Permissão de localização negada. Autorize o GPS nas configurações do aparelho.':'Não foi possível obter o GPS. Ative a localização e tente novamente.')},{enableHighAccuracy:true,timeout:20000,maximumAge:2000});
+  const onError=err=>{
+   const message=errorMessage(err),currentGps=gpsStatus(),currentStreet=$('#nearbyStreet');
+   if(!firstFix){if(currentGps)currentGps.textContent=err?.code===1?'Permissão negada':'Aguardando sinal GPS';if(currentStreet)currentStreet.textContent=message;status(message)}
+   else status('O sinal GPS oscilou. Mantendo a última posição conhecida enquanto o aparelho tenta atualizar.');
+  };
+  // Solicita uma posição pontual para não depender apenas da primeira entrega do watchPosition.
+  navigator.geolocation.getCurrentPosition(onPosition,onError,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  watchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,timeout:25000,maximumAge:3000});
+  setTimeout(()=>{if(!firstFix&&nearbyState&&Date.now()-watchStartedAt>=14000){const currentGps=gpsStatus(),currentStreet=$('#nearbyStreet');if(currentGps)currentGps.textContent='GPS sem resposta';if(currentStreet)currentStreet.textContent='Ainda não recebemos a posição. Verifique a permissão e o sinal GPS.';status('O aparelho ainda não forneceu a localização. Confira: localização ativada, permissão do navegador e sinal GPS em área aberta.')}},14500);
  }
  activeMap.on('click',()=>{if(nearbyState)nearbyState.following=false});
  container.addEventListener('click',async event=>{
