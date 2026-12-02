@@ -57,10 +57,10 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
  function resumeFollow(){nearbyState.following=true;if(nearbyState.user){if(typeof activeMap.setBearing==='function')activeMap.setBearing(nearbyState.heading);activeMap.setView([nearbyState.user.lat,nearbyState.user.lng],17,{animate:true})}}
  $('#nearbyRecenter')?.addEventListener('click',resumeFollow);$('#nearbyLocate')?.addEventListener('click',()=>{resumeFollow();locate()});
  async function locate(){
+  const gpsStatus=()=>$('#nearbyGpsStatus');
   if(!navigator.geolocation){if(gpsStatus())gpsStatus().textContent='GPS indisponível';const street=$('#nearbyStreet');if(street)street.textContent='Geolocalização não disponível neste navegador';status('Abra o aplicativo em uma conexão segura e permita o acesso à localização.');return}
   stopWatch();let firstFix=false,watchStartedAt=Date.now();
   const gps=gpsStatus(),street=$('#nearbyStreet');
-  const gpsStatus=()=>$('#nearbyGpsStatus');
   if(gps)gps.textContent='Solicitando posição do aparelho…';
   if(street)street.textContent='Buscando sua localização…';
   status('Solicitando localização de alta precisão. Confira se o GPS do aparelho está ligado.');
