@@ -10,5 +10,5 @@ alter table public.people
   check (
     (geo_latitude is null and geo_longitude is null)
     or
-    (geo_latitude between -90 and 90 and geo_longitude between -180 and 180)
+    (geo_latitude is not null and geo_longitude is not null and geo_latitude between -90 and 90 and geo_longitude between -180 and 180)
   );
