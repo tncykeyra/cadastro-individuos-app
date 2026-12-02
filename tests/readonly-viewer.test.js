@@ -14,7 +14,7 @@ const hardening = read('supabase/migrations/20261201120000_harden_viewer_write_g
 
 test('perfil de consulta é aceito e recebe apenas navegação de leitura', () => {
   assert.match(main, /\['operator','admin','master','viewer'\]\.includes\(state\.profile\?\.role\)/);
-  assert.match(main, /viewer\?\[\['dashboard','Painel da cidade'\],\['people','Indivíduos'\],\['nearby','Próximos'\],\['vehicles','Veículos'\]\]/);
+  assert.match(main, /viewer\?\[\['dashboard','Painel da cidade'\],\['people','Indivíduos'\],\['nearby','Mapa'\],\['vehicles','Veículos'\]\]/);
   assert.match(main, /data-team-tab="viewer"/);
   assert.match(main, /action:'create-email-user'/);
 });
