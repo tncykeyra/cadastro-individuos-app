@@ -1008,7 +1008,7 @@ async function loadPagedActive(entity,orderColumn){
  const pageCountFloor=rows=>page*pageSize+(rows?.length||0);
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
-  let query=state.client.from(entity).select(columns,withCount?{count:entity==='vehicles'?'exact':'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
+  let query=state.client.from(entity).select(columns,withCount?{count:'exact'}:undefined).is('archived_at',null).eq('city_id',cityId);
   if(entity==='people'&&letter!=='all'){
    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
    const prefixes=accents[letter]||[letter];query=query.or(prefixes.map(value=>'full_name.ilike.'+value+'%').join(','));
@@ -1108,12 +1108,12 @@ async function loadPagedActive(entity,orderColumn){
   page=Math.min(page,lastPage);state.listPage=page;
   cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
   result=await buildQuery(page,true);
-  // Se a API continuar rejeitando o intervalo mesmo após a correção do total,
-  // tenta a primeira página para não deixar a listagem inutilizável.
-  if(isRangeFailure(result.error)&&page!==0){
-   page=0;state.listPage=0;
-   cacheKey=userId+':'+String(cityId||'')+':'+entity+':0:'+pageSize+':'+letter;
-   result=await buildQuery(0,true);
+  // Não voltar silenciosamente à primeira página: se a faixa solicitada ainda
+  // for válida pelo total exato, propaga a falha para permitir diagnóstico.
+  // Se a página deixou de existir, a correção para a última página é legítima.
+  if(isRangeFailure(result.error)){
+   const retry=await buildQuery(page,false);
+   if(!retry.error)result=retry;
   }
  }
  if(result.error)throw result.error;
@@ -3078,7 +3078,8 @@ async function renderRecordsNative(){
   // Descarta imediatamente os cards anteriores. A página nova só será exibida
   // depois que a consulta correspondente terminar, sem reaproveitar registros antigos.
   if(people)state.people=[];else state.vehicles=[];
-  state.listTotal=0;
+  // Preserva a contagem anterior enquanto a página nova carrega. Zerar o total
+  // desmontava a paginação e fazia a renderização limitar a página a zero.
   try{
    await loadRecords(request);
    // A consulta pode ajustar a página solicitada quando o total real mudou.
@@ -3745,7 +3746,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=170',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=171',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
