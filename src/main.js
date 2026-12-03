@@ -1098,14 +1098,23 @@ async function loadPagedActive(entity,orderColumn){
  }
  const countPromise=countExact();
  let result=await buildQuery(page,true);
- if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){
-  // O total planejado pode indicar uma página que já não existe (caso observado
-  // em bases maiores). Confirma o total exato e ajusta a página antes de renderizar.
+ const isRangeFailure=error=>Boolean(error&&(error.status===416||error.code==='PGRST103'||/requested\\s+range\\s+not\\s+satisfiable|range\\s+not\\s+satisfiable/i.test([error.message,error.details,error.hint].filter(Boolean).join(' '))));
+ if(isRangeFailure(result.error)){
+  // Algumas respostas do PostgREST chegam sem status/code padronizado e com
+  // capitalização diferente. Confirma o total real e limita a página válida.
   const exact=await countExact();if(exact.error)throw exact.error;
-  const lastPage=Math.max(0,Math.ceil(Number(exact.count||0)/pageSize)-1);
+  const exactTotal=Number(exact.count||0);
+  const lastPage=Math.max(0,Math.ceil(exactTotal/pageSize)-1);
   page=Math.min(page,lastPage);state.listPage=page;
   cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
   result=await buildQuery(page,true);
+  // Se a API continuar rejeitando o intervalo mesmo após a correção do total,
+  // tenta a primeira página para não deixar a listagem inutilizável.
+  if(isRangeFailure(result.error)&&page!==0){
+   page=0;state.listPage=0;
+   cacheKey=userId+':'+String(cityId||'')+':'+entity+':0:'+pageSize+':'+letter;
+   result=await buildQuery(0,true);
+  }
  }
  if(result.error)throw result.error;
  if(!stillCurrent())return [];
