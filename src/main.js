@@ -1075,8 +1075,8 @@ async function loadPagedActive(entity,orderColumn){
   if(localRows.length)return localRows.slice(page*pageSize,(page+1)*pageSize);
   throw new Error('Nenhum cadastro desta cidade foi armazenado neste aparelho. Conecte-se à internet para carregar os registros antes de trabalhar offline.');
  }
- const prefetched=!navigator.onLine?alphabetPagePrefetches.get(cacheKey):null;
- if(prefetched){
+ const prefetched=alphabetPagePrefetches.get(cacheKey);
+ if(prefetched&&(!navigator.onLine||letter!=='all')){
   const warm=await prefetched;
   if(warm?.data&&stillCurrent()){
    state.listTotal=Math.max(Number(warm.count)||0,pageCountFloor(warm.data));state.serverPaged=true;
@@ -1088,7 +1088,7 @@ async function loadPagedActive(entity,orderColumn){
  }
  // Fecha a pequena janela de corrida em que o pré-carregamento gravou o cache
  // entre a primeira leitura do IndexedDB e a consulta ao mapa de promessas.
- const cachedAfterPrefetch=!navigator.onLine?await readCachedRecords(cacheKey,{allowStale:true}):null;
+ const cachedAfterPrefetch=(!navigator.onLine||letter!=='all')?await readCachedRecords(cacheKey,{allowStale:true}):null;
  if(cachedAfterPrefetch){
   state.listTotal=Math.max(Number(cachedAfterPrefetch.count)||0,pageCountFloor(cachedAfterPrefetch.data||[]));state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cachedAfterPrefetch.data||[]});
