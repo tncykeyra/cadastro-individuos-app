@@ -53,5 +53,5 @@ test('estado da sincronização fica visível e pode ser retomado pelo operador'
 test('cache e registro do service worker são renovados para a nova versão', () => {
   assert.equal(JSON.parse(pkg).version, '2.52.80');
   assert.match(worker, /cadastro-app-shell-v213/);
-  assert.match(main, /sw\.js\?v=166/);
+  assert.match(main, /sw\.js\?v=168/);
 });
