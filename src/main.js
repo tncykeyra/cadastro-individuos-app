@@ -1034,7 +1034,10 @@ async function loadPagedActive(entity,orderColumn){
    await renderRecords();
   }).catch(error=>console.warn('Não foi possível atualizar a quantidade de cadastros.',error));
  };
- const cached=await readCachedRecords(cacheKey,{allowStale:true});
+ // Em modo online, a paginação precisa consultar o banco a cada troca de página.
+ // O cache permanece reservado ao modo offline, evitando exibir a página anterior
+ // quando um fragmento local estiver desatualizado ou incompleto.
+ const cached=navigator.onLine?null:await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
   const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);
   state.listTotal=Math.max(Number(cached.count)||0,pageCountFloor(cachedRows));state.serverPaged=true;
@@ -1072,7 +1075,7 @@ async function loadPagedActive(entity,orderColumn){
   if(localRows.length)return localRows.slice(page*pageSize,(page+1)*pageSize);
   throw new Error('Nenhum cadastro desta cidade foi armazenado neste aparelho. Conecte-se à internet para carregar os registros antes de trabalhar offline.');
  }
- const prefetched=alphabetPagePrefetches.get(cacheKey);
+ const prefetched=!navigator.onLine?alphabetPagePrefetches.get(cacheKey):null;
  if(prefetched){
   const warm=await prefetched;
   if(warm?.data&&stillCurrent()){
@@ -1085,7 +1088,7 @@ async function loadPagedActive(entity,orderColumn){
  }
  // Fecha a pequena janela de corrida em que o pré-carregamento gravou o cache
  // entre a primeira leitura do IndexedDB e a consulta ao mapa de promessas.
- const cachedAfterPrefetch=await readCachedRecords(cacheKey,{allowStale:true});
+ const cachedAfterPrefetch=!navigator.onLine?await readCachedRecords(cacheKey,{allowStale:true}):null;
  if(cachedAfterPrefetch){
   state.listTotal=Math.max(Number(cachedAfterPrefetch.count)||0,pageCountFloor(cachedAfterPrefetch.data||[]));state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cachedAfterPrefetch.data||[]});
@@ -3061,6 +3064,10 @@ async function renderRecordsNative(){
   try{
    await loadRecords(request);
    if(request!==state.searchRequest||state.page!==currentEntity||state.listPage!==requestedPage)return;
+   // Não reutilizar estado de galeria de outra página: cada cartão deve hidratar
+   // a capa correspondente ao ID retornado pela consulta atual.
+   const currentRecords=people?state.people:state.vehicles;
+   for(const record of currentRecords){record.photos=[];record.photosLoaded=false;delete record.prefetchCover;}
    await renderRecords();
    document.querySelector('.react-record-results')?.scrollIntoView({block:'start',behavior:'smooth'});
   }catch(error){
