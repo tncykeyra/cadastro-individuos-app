@@ -1002,8 +1002,8 @@ async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='
  return values.slice(0,Math.max(1,Number(state.listPageSize)||30));
 }
 async function loadPagedActive(entity,orderColumn){
- const page=Math.max(0,Number(state.listPage)||0),pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
- const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
+ let page=Math.max(0,Number(state.listPage)||0);const pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
+ let cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
  // Mantém a página solicitada visível mesmo quando a contagem planejada do PostgREST subestima o total.
  const pageCountFloor=rows=>page*pageSize+(rows?.length||0);
  const buildQuery=(pageNumber,withCount=false)=>{
@@ -1098,8 +1098,17 @@ async function loadPagedActive(entity,orderColumn){
  }
  const countPromise=countExact();
  let result=await buildQuery(page,true);
- if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){state.listPage=0;result=await buildQuery(0,true)}
+ if(result.error&&(result.error.code==='PGRST103'||result.error.status===416||/requested range not satisfiable/i.test(result.error.message||''))){
+  // O total planejado pode indicar uma página que já não existe (caso observado
+  // em bases maiores). Confirma o total exato e ajusta a página antes de renderizar.
+  const exact=await countExact();if(exact.error)throw exact.error;
+  const lastPage=Math.max(0,Math.ceil(Number(exact.count||0)/pageSize)-1);
+  page=Math.min(page,lastPage);state.listPage=page;
+  cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
+  result=await buildQuery(page,true);
+ }
  if(result.error)throw result.error;
+ if(!stillCurrent())return [];
  const rawData=result.data||[];
  const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);
  const estimatedCount=Math.max(Number(result.count)||0,pageCountFloor(rawData));
@@ -3063,7 +3072,9 @@ async function renderRecordsNative(){
   state.listTotal=0;
   try{
    await loadRecords(request);
-   if(request!==state.searchRequest||state.page!==currentEntity||state.listPage!==requestedPage)return;
+   // A consulta pode ajustar a página solicitada quando o total real mudou.
+   // Renderiza a página efetivamente carregada, em vez de manter os cards anteriores.
+   if(request!==state.searchRequest||state.page!==currentEntity)return;
    // Não reutilizar estado de galeria de outra página: cada cartão deve hidratar
    // a capa correspondente ao ID retornado pela consulta atual.
    const currentRecords=people?state.people:state.vehicles;
