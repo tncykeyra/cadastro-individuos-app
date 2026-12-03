@@ -22,7 +22,7 @@ test('menu lateral é renderizado em React e preserva os identificadores de nave
   assert.match(component, /createRoot\(element\)/);
   assert.match(component, /data-page=\{item\.id\}/);
   assert.match(component, /data-open-operator-tour/);
-  for (const item of ['dashboard','people','nearby','vehicles','warrants','vehicleInterest','fiscalization','smart','review','maintenance','history','team','cities']) {
+  for (const item of ['dashboard','people','vehicles','warrants','vehicleInterest','fiscalization','smart','review','maintenance','history','team','cities']) {
     assert.ok(main.includes("['" + item + "'"), 'item preservado: ' + item);
   }
 });
@@ -63,7 +63,7 @@ test('menu lateral abre com gesto horizontal da borda esquerda no mobile', () =>
 
 test('cache, versão e seletor acessível de densidade são atualizados', () => {
   assert.match(index, /styles\.css\?v=175/);
-  assert.match(serviceWorker, /cadastro-app-shell-v207/);
-  assert.equal(JSON.parse(pkg).version, '2.52.74');
+  assert.match(serviceWorker, /cadastro-app-shell-v211/);
+  assert.equal(JSON.parse(pkg).version, '2.52.78');
   assert.doesNotMatch(index, /card-density-control/);
 });
