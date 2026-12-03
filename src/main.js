@@ -1182,6 +1182,57 @@ async function loadRecords(requestId=state.searchRequest){
    state.relatedSearchTimer=setTimeout(()=>{if(requestId===state.searchRequest&&state.query.trim()===query)void loadRelatedSearch(requestId,'people',query)},750);
    return state.vehicles;
   }
+  if(entity==='people'){
+   const page=Math.max(0,Number(state.listPage)||0),pageSize=Math.max(1,Math.min(50,Number(state.listPageSize)||30));
+   const normalizedQuery=query.toLocaleLowerCase('pt-BR');
+   const searchCacheKey=userId+':'+String(cityId||'')+':search:people:'+normalizedQuery+':'+page+':'+pageSize;
+   if(!navigator.onLine){
+    const [cachedPage,cachedPages,pending]=await Promise.all([
+     readCachedRecords(searchCacheKey,{allowStale:true}),
+     getCachedRecordPages({userId,cityId,table:'people'}),
+     getPendingMutations({userId,table:'people',cityId}),
+    ]);
+    const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+    const byId=new Map();
+    for(const record of cachedPages||[]){
+     const fields=[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration,record.address_primary,record.address_secondary,record.notes,record.occurrence_notes,record.occurrence_reference,...(record.additional_addresses||[])];
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),record);
+    }
+    for(const mutation of pending||[]){
+     const record=mutation.payload;if(!record?.id)continue;
+     const merged={...(byId.get(String(record.id))||{}),...record};
+     const fields=[merged.full_name,merged.cpf_digits,merged.rg,merged.alias,merged.registration,merged.address_primary,merged.address_secondary,merged.notes,merged.occurrence_notes,merged.occurrence_reference,...(merged.additional_addresses||[])];
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+    }
+    const all=[...byId.values()].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
+    const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
+    state.serverPaged=true;state.listTotal=Math.max(all.length,page*pageSize+rows.length);
+    state.people=await mergePendingRecords(rows,'people',userId,cityId,'full_name',query);
+    return state.people;
+   }
+   const pagedSearch=await state.client.rpc('search_people_page',{
+    search_term:query,target_city_id:cityId,result_offset:page*pageSize,result_limit:pageSize,
+   });
+   if(requestId!==state.searchRequest)return;
+   if(pagedSearch.error&&['PGRST202','42883'].includes(pagedSearch.error.code)){
+    const legacy=await state.client.rpc('search_people_list',{search_term:query,result_limit:100});
+    if(legacy.error)throw legacy.error;
+    const all=legacy.data||[],rows=all.slice(page*pageSize,(page+1)*pageSize);
+    state.serverPaged=true;state.listTotal=all.length;
+    state.people=await mergePendingRecords(rows,'people',userId,cityId,'full_name',query);
+    return state.people;
+   }
+   if(pagedSearch.error)throw pagedSearch.error;
+   const responseRows=pagedSearch.data||[];
+   const total=Number(responseRows[0]?.total_count||0);
+   const rawRows=responseRows.filter(row=>row.id).map(({total_count,...record})=>record);
+   state.serverPaged=true;state.listTotal=total;
+   state.people=await mergePendingRecords(rawRows,'people',userId,cityId,'full_name',query);
+   await writeCachedRecords(searchCacheKey,rawRows,total,7*24*60*60*1000);
+   void cacheRecords({userId,cityId,table:'people',scope:'search:'+normalizedQuery+':'+page+':'+pageSize,rows:rawRows,count:total,ttl:7*24*60*60*1000});
+   return state.people;
+  }
   const rpc=entity==='people'?'search_people_list':'search_vehicles_list';
   // Dispara a consulta ao banco junto com a leitura do cache. A abertura do IndexedDB
   // não deve atrasar o início da pesquisa remota.
