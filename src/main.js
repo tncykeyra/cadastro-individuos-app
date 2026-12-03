@@ -1004,6 +1004,8 @@ async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='
 async function loadPagedActive(entity,orderColumn){
  const page=Math.max(0,Number(state.listPage)||0),pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
  const cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
+ // Mantém a página solicitada visível mesmo quando a contagem planejada do PostgREST subestima o total.
+ const pageCountFloor=rows=>page*pageSize+(rows?.length||0);
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
   let query=state.client.from(entity).select(columns,withCount?{count:entity==='vehicles'?'exact':'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
@@ -1034,8 +1036,8 @@ async function loadPagedActive(entity,orderColumn){
  };
  const cached=await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
-  state.listTotal=cached.count||0;state.serverPaged=true;
   const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);
+  state.listTotal=Math.max(Number(cached.count)||0,pageCountFloor(cachedRows));state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cached.data||[]});
   if(navigator.onLine)void buildQuery(page,true).then(async fresh=>{
    if(fresh.error||!stillCurrent())return;
@@ -1074,7 +1076,7 @@ async function loadPagedActive(entity,orderColumn){
  if(prefetched){
   const warm=await prefetched;
   if(warm?.data&&stillCurrent()){
-   state.listTotal=Number(warm.count)||warm.data.length;state.serverPaged=true;
+   state.listTotal=Math.max(Number(warm.count)||0,pageCountFloor(warm.data));state.serverPaged=true;
    void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:warm.data});
    const visible=await mergePendingRecords(warm.data,entity,userId,cityId,orderColumn);
    refreshExactCount(warm.data);
@@ -1085,7 +1087,7 @@ async function loadPagedActive(entity,orderColumn){
  // entre a primeira leitura do IndexedDB e a consulta ao mapa de promessas.
  const cachedAfterPrefetch=await readCachedRecords(cacheKey,{allowStale:true});
  if(cachedAfterPrefetch){
-  state.listTotal=cachedAfterPrefetch.count||0;state.serverPaged=true;
+  state.listTotal=Math.max(Number(cachedAfterPrefetch.count)||0,pageCountFloor(cachedAfterPrefetch.data||[]));state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cachedAfterPrefetch.data||[]});
   const visible=await mergePendingRecords(cachedAfterPrefetch.data||[],entity,userId,cityId,orderColumn);
   refreshExactCount(cachedAfterPrefetch.data||[]);
@@ -1097,7 +1099,7 @@ async function loadPagedActive(entity,orderColumn){
  if(result.error)throw result.error;
  const rawData=result.data||[];
  const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);
- const estimatedCount=Number(result.count)||Math.max(data.length,page*pageSize+(data.length===pageSize?1:0));
+ const estimatedCount=Math.max(Number(result.count)||0,pageCountFloor(rawData));
  state.listTotal=estimatedCount;state.serverPaged=true;
  void writeCachedRecords(cacheKey,rawData,estimatedCount,7*24*60*60*1000);
  void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:rawData,count:estimatedCount,ttl:7*24*60*60*1000});
@@ -3651,7 +3653,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=165',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=166',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
