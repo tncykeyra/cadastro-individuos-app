@@ -3049,9 +3049,23 @@ async function renderRecordsNative(){
   catch(error){if(request===state.searchRequest)toast(msg(error))}
  };
  const onPageChange=async nextPage=>{
-  state.listPage=Math.max(0,Number(nextPage)||0);
-  if(state.serverPaged){const request=++state.searchRequest;try{await loadRecords(request)}catch(error){toast(msg(error));return}}
-  await renderRecords();
+  const requestedPage=Math.max(0,Number(nextPage)||0);
+  if(requestedPage===state.listPage)return;
+  state.listPage=requestedPage;
+  const request=++state.searchRequest;
+  const currentEntity=people?'people':'vehicles';
+  // Descarta imediatamente os cards anteriores. A página nova só será exibida
+  // depois que a consulta correspondente terminar, sem reaproveitar registros antigos.
+  if(people)state.people=[];else state.vehicles=[];
+  state.listTotal=0;
+  try{
+   await loadRecords(request);
+   if(request!==state.searchRequest||state.page!==currentEntity||state.listPage!==requestedPage)return;
+   await renderRecords();
+   document.querySelector('.react-record-results')?.scrollIntoView({block:'start',behavior:'smooth'});
+  }catch(error){
+   if(request===state.searchRequest){toast(msg(error));await renderRecords()}
+  }
  };
  const onPageSizeChange=async size=>{
   state.listPageSize=Math.max(1,Math.min(50,Number(size)||30));state.listPage=0;
