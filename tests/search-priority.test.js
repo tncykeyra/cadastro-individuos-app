@@ -48,7 +48,7 @@ test('pesquisa paginada de indivíduos percorre todos os resultados da cidade at
   assert.match(paginatedMigration, /p\.city_id = target_city_id/);
   assert.match(paginatedMigration, /p\.archived_at IS NULL/);
   assert.match(paginatedMigration, /count\(\*\)::bigint AS total_count/);
-  assert.match(paginatedMigration, /OFFSET greatest\(coalesce\(result_offset, 0\), 0\)/);
+  assert.match(paginatedMigration, /OFFSET greatest\(coalesce\(result_offset,0\),0\)/);
   assert.match(paginatedMigration, /LIMIT least\(greatest\\(coalesce\(result_limit, 30\), 1\\), 50\)/);
   assert.match(paginatedMigration, /SECURITY INVOKER/);
   assert.match(mainSource, /search_people_page/);
