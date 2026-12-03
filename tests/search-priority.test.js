@@ -62,3 +62,10 @@ test('troca de página limpa a lista anterior e remonta os cards para hidratar a
   const recordsList = await readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8');
   assert.match(recordsList, /key=\{entity \+ ':' \+ page \+ ':' \+ record\.id\}/);
 });
+
+
+test('paginação online consulta cada página no servidor e reinicializa as fotos dos cards', async () => {
+  assert.match(mainSource, /const cached=navigator\.onLine\?null:await readCachedRecords\(cacheKey/);
+  assert.match(mainSource, /const prefetched=!navigator\.onLine\?alphabetPagePrefetches\.get\(cacheKey\):null/);
+  assert.match(mainSource, /for\(const record of currentRecords\)\{record\.photos=\[\];record\.photosLoaded=false;delete record\.prefetchCover;\}/);
+});
