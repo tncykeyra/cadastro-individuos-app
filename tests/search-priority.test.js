@@ -39,3 +39,17 @@ test('RPC mantém contrato de retorno e busca documental existente', () => {
   assert.match(migration, /p\.archived_at IS NULL/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.search_people_list/);
 });
+
+const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const paginatedMigration = await readFile(new URL('../supabase/migrations/20261203120000_paginated_city_scoped_people_search.sql', import.meta.url), 'utf8');
+
+test('pesquisa paginada de indivíduos percorre todos os resultados da cidade ativa', () => {
+  assert.match(paginatedMigration, /CREATE OR REPLACE FUNCTION public\\.search_people_page/);
+  assert.match(paginatedMigration, /p\\.city_id = target_city_id/);
+  assert.match(paginatedMigration, /p\\.archived_at IS NULL/);
+  assert.match(paginatedMigration, /count\\(\\*\\)::bigint AS total_count/);
+  assert.match(paginatedMigration, /OFFSET greatest\\(coalesce\\(result_offset, 0\\), 0\\)/);
+  assert.match(paginatedMigration, /LIMIT least\\(greatest\\(coalesce\\(result_limit, 30\\), 1\\), 50\\)/);
+  assert.match(paginatedMigration, /SECURITY INVOKER/);
+  assert.match(mainSource, /search_people_page/);
+});
