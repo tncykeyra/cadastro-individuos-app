@@ -202,7 +202,7 @@ export default function RecordsList({
           <span>{total.toLocaleString('pt-BR')} registro(s)</span>
         </div>
         {records.length
-          ? <div className="react-record-grid">{records.map(record => <RecordCard key={record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
+          ? <div className="react-record-grid">{records.map(record => <RecordCard key={entity + ':' + page + ':' + record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
           : <div className="react-record-empty"><strong>Nenhum registro encontrado</strong><span>Confira os termos da pesquisa ou tente novamente.</span></div>}
       </div>
 
