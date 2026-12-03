@@ -66,6 +66,6 @@ test('troca de página limpa a lista anterior e remonta os cards para hidratar a
 
 test('paginação online consulta cada página no servidor e reinicializa as fotos dos cards', async () => {
   assert.match(mainSource, /const cached=navigator\.onLine\?null:await readCachedRecords\(cacheKey/);
-  assert.match(mainSource, /const prefetched=!navigator\.onLine\?alphabetPagePrefetches\.get\(cacheKey\):null/);
+  assert.match(mainSource, /const prefetched=alphabetPagePrefetches\.get\(cacheKey\);[\s\S]*?if\(prefetched&&\(!navigator\.onLine\|\|letter!=='all'\)\)/);
   assert.match(mainSource, /for\(const record of currentRecords\)\{record\.photos=\[\];record\.photosLoaded=false;delete record\.prefetchCover;\}/);
 });
