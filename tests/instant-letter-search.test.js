@@ -22,6 +22,9 @@ test('a primeira exibição não aguarda a contagem exata da letra', () => {
   assert.match(source, /const countPromise=countExact\(\);[\s\S]*?let result=await buildQuery\(page,true\)/);
   assert.match(source, /void countPromise\.then\(async exact/);
   assert.match(source, /return data;/);
+  assert.match(source, /const pageCountFloor=rows=>page\*pageSize\+\(rows\?\.length\|\|0\)/);
+  assert.match(source, /Math\.max\(Number\(result\.count\)\|\|0,pageCountFloor\(rawData\)\)/);
+  assert.match(source, /Math\.max\(Number\(cached\.count\)\|\|0,pageCountFloor\(cachedRows\)\)/);
   assert.doesNotMatch(source, /await countPromise/);
 });
 
