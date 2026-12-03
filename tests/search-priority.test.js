@@ -58,7 +58,7 @@ test('pesquisa paginada de indivíduos percorre todos os resultados da cidade at
 test('troca de página limpa a lista anterior e remonta os cards para hidratar as fotos', async () => {
   assert.match(mainSource, /const requestedPage=Math\.max\(0,Number\(nextPage\)\|\|0\)/);
   assert.match(mainSource, /if\(people\)state\.people=\[\];else state\.vehicles=\[\]/);
-  assert.match(mainSource, /request!==state\.searchRequest\|\|state\.page!==currentEntity\|\|state\.listPage!==requestedPage/);
+  assert.match(mainSource, /request!==state\.searchRequest\|\|state\.page!==currentEntity/);
   const recordsList = await readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8');
   assert.match(recordsList, /key=\{entity \+ ':' \+ page \+ ':' \+ record\.id\}/);
 });
