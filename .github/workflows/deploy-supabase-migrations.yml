@@ -1,6 +1,11 @@
 name: Publicar migrations do Supabase
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - '.github/workflows/deploy-supabase-migrations.yml'
 permissions:
   contents: read
 jobs:
