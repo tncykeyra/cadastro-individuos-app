@@ -11,7 +11,7 @@ test('filtro por letra aceita cache persistente vencido e atualiza em segundo pl
   assert.match(main, /async function readCachedRecords\(key,\{allowStale=false\}=\{\}\)/);
   assert.match(main, /readCachedRecords\(cacheKey,\{allowStale:true\}\)/);
   assert.match(main, /writeCachedRecords\(cacheKey,data,state\.listTotal,7\*24\*60\*60\*1000\)/);
-  assert.match(main, /void buildQuery\(page,true\)\.then\(async fresh/);
+  assert.match(main, /void Promise\.all\(\[buildQuery\(page,true\),entity==='people'\?countExact\(\):Promise\.resolve\(null\)\]\)\.then\(async \(\[fresh,exact\]\)/);
 });
 
 test('a primeira exibição não aguarda a contagem exata da letra', () => {
@@ -24,7 +24,7 @@ test('a primeira exibição não aguarda a contagem exata da letra', () => {
   assert.match(source, /return data;/);
   assert.match(source, /const pageCountFloor=rows=>page\*pageSize\+\(rows\?\.length\|\|0\)/);
   assert.match(source, /entity==='people'\?pageCountFloor\(rawData\):Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
-  assert.match(source, /entity==='people'\?pageCountFloor\(visible\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
+  assert.match(source, /entity==='people'\?Number\(exact\?\.count\?\?pageCountFloor\(visible\)\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
   assert.doesNotMatch(source, /await countPromise/);
 });
 
