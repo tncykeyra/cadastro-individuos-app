@@ -1,5 +1,5 @@
 const DB_NAME = 'cadastro-offline-first-v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const ALLOWED_TABLES = new Set(['people', 'vehicles', 'person_vehicle_links', 'person_relationships']);
 const RETRY_BASE_MS = 2000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
@@ -34,6 +34,10 @@ function openDb() {
       const db = request.result;
       if (!db.objectStoreNames.contains('device')) db.createObjectStore('device', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'key' });
+      const recordsStore = request.transaction.objectStore('records');
+      if (!recordsStore.indexNames.contains('user_city_table')) {
+        recordsStore.createIndex('user_city_table', ['user_id', 'city_id', 'table'], { unique: false });
+      }
       if (!db.objectStoreNames.contains('mutations')) {
         const store = db.createObjectStore('mutations', { keyPath: 'id' });
         store.createIndex('created_at', 'created_at');
@@ -122,7 +126,11 @@ export async function getCachedRecordPages({ userId, cityId, table }) {
   const db = await openDb();
   if (!db) return [];
   try {
-    const items = await requestValue(db.transaction('records', 'readonly').objectStore('records').getAll());
+    const store = db.transaction('records', 'readonly').objectStore('records');
+    // Consulta somente o cache da cidade, usuário e tabela solicitados.
+    const items = await requestValue(store.indexNames.contains('user_city_table')
+      ? store.index('user_city_table').getAll([userId, cityId, table])
+      : store.getAll());
     const allPages = items.filter(item => item.user_id === userId && item.city_id === cityId && item.table === table && String(item.key).includes(':'+table+':page:'));
     const snapshotPages = allPages.filter(item => String(item.key).includes(':'+table+':page:offline-snapshot:'));
     const selected = (snapshotPages.length ? snapshotPages : allPages).sort((a,b)=>Number(a.updated_at||0)-Number(b.updated_at||0));
