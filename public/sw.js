@@ -4,7 +4,7 @@ const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
 // Pré-cache de todas as capas dos cards para consulta offline.
 // O download automático de miniaturas exige conexão Wi-Fi.
 // A hidratação das capas também consulta o IndexedDB ao perder a conexão.
-const CACHE = 'cadastro-app-shell-v217';
+const CACHE = 'cadastro-app-shell-v218';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
@@ -77,7 +77,14 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
     try {
-      const response = await fetch(request);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      let response;
+      try {
+        response = await fetch(request, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (response.ok) {
         await cache.put(request, response.clone());
         return response;
