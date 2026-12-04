@@ -4,7 +4,8 @@ const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
 // Pré-cache de todas as capas dos cards para consulta offline.
 // O download automático de miniaturas exige conexão Wi-Fi.
 // A hidratação das capas também consulta o IndexedDB ao perder a conexão.
-const CACHE = 'cadastro-app-shell-v219';
+const CACHE = 'cadastro-app-shell-v220';
+const CACHE_PREFIX = 'cadastro-app-shell-';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
@@ -63,7 +64,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key=>key!==CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -76,9 +77,16 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
+    // Arquivos com hash no nome são imutáveis e podem ser servidos direto do cache.
+    const isImmutableAsset = url.pathname.startsWith(base + 'assets/') && /[.-][a-f0-9]{8,}\\./i.test(url.pathname);
+    if (isImmutableAsset) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const timeoutMs = isNavigation ? 1800 : isImmutableAsset ? 3000 : 2500;
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
       let response;
       try {
         response = await fetch(request, { signal: controller.signal });
@@ -96,7 +104,7 @@ self.addEventListener('fetch', event => {
       }
       return response;
     } catch {
-      const cached = await caches.match(request);
+      const cached = await cache.match(request);
       if (cached) return cached;
       if (isNavigation) {
         const shell = await cache.match(base + 'index.html');
