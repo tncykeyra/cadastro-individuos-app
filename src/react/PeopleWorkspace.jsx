@@ -56,14 +56,19 @@ function PeopleReactContent({ contentHtml }) {
     };
     mountButtons(host);
     mountButtons(document.getElementById('recordDialog'));
-    const observer = new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) mountButtons(node);
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const observeAddedButtons = scope => {
+      if (!scope) return null;
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) mountButtons(node);
+        }
+      });
+      observer.observe(scope, { childList: true, subtree: true });
+      return observer;
+    };
+    const observers = [observeAddedButtons(host), observeAddedButtons(document.getElementById('recordDialog'))].filter(Boolean);
     return () => {
-      observer.disconnect();
+      observers.forEach(observer => observer.disconnect());
       mountsRef.current.forEach(mount => mount.remove());
       mountsRef.current.clear();
     };

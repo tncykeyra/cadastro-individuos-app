@@ -1024,37 +1024,6 @@ async function loadPagedActive(entity,orderColumn){
   return query;
  };
  const stillCurrent=()=>!(requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId);
- // Bauru: carregar a coleção completa em lotes e paginar somente no navegador.
- // Isso evita depender do range de cada página para montar a listagem e impede
- // que a troca de página reaproveite os registros da página anterior.
- const activeCityName=String(state.cities.find(city=>city.id===cityId)?.name||'').trim().toLocaleLowerCase('pt-BR');
- if(navigator.onLine&&activeCityName==='bauru'){
-  state.serverPaged=false;
-  const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
-  const batchSize=500,allRows=[];
-  for(let offset=0;;offset+=batchSize){
-   if(!stillCurrent())return [];
-   let query=state.client.from(entity).select(columns).is('archived_at',null).eq('city_id',cityId);
-   if(entity==='people'&&letter!=='all'){
-    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
-    query=query.or((accents[letter]||[letter]).map(value=>'full_name.ilike.'+value+'%').join(','));
-   }
-   const result=await query.order(orderColumn).order('id').range(offset,offset+batchSize-1);
-   if(result.error)throw result.error;
-   const batch=result.data||[];
-   if(!batch.length)break;
-   allRows.push(...batch);
-   // Mantém os lotes disponíveis para consulta offline sem misturar a paginação online.
-   void cacheRecords({userId,cityId,table:entity,scope:'page:all:'+letter+':'+offset,rows:batch,count:allRows.length,ttl:7*24*60*60*1000});
-   if(batch.length<batchSize)break;
-  }
-  if(!stillCurrent())return [];
-  const allRecords=await mergePendingRecords(allRows,entity,userId,cityId,orderColumn,'',true);
-  state.listTotal=allRecords.length;
-  state.serverPaged=false;
-  return allRecords;
- }
-
  const refreshExactCount=(dataOverride=null)=>{
   if(!navigator.onLine)return;
   void countExact().then(async exact=>{
@@ -2492,15 +2461,18 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
  // O photo_path principal é a capa canônica. Só consulta as galerias antiga/nova
  // para registros sem capa principal, evitando duas consultas extras por lote.
  if(lookupIds.length){
+  const legacyIds=coverOnly?records.filter(record=>!String(record.photo_path||'').trim()).map(record=>record.id):lookupIds;
   const unifiedPromise=state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',lookupIds).order('created_at',{ascending:true});
-  const legacyFirstPromise=state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,lookupIds).order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+  const legacyFirstPromise=legacyIds.length
+   ?state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,legacyIds).order('sort_order',{ascending:true}).order('created_at',{ascending:true})
+   :Promise.resolve({data:[],error:null});
   const [{data,error},legacyFirst]=await Promise.all([unifiedPromise,legacyFirstPromise]);
   if(error)console.warn('A galeria unificada não está disponível na listagem.',error);
   else for(const photo of data||[])byId.get(photo.entity_id)?.push(photo);
   let legacy=legacyFirst.error?null:(legacyFirst.data||[]);
-  if(legacy===null){
+  if(legacy===null&&legacyIds.length){
    for(const columns of ['photo_path,created_at,'+foreignKey,'photo_path,'+foreignKey]){
-    const result=await state.client.from(legacyTable).select(columns).in(foreignKey,lookupIds);
+    const result=await state.client.from(legacyTable).select(columns).in(foreignKey,legacyIds);
     if(!result.error){legacy=result.data||[];break}
    }
   }
@@ -3778,7 +3750,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=172',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=173',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});

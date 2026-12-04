@@ -25,17 +25,25 @@ function getRecordPhotoStyle(photo, record, isPerson) {
   };
 }
 
+const connectionSubscribers = new Set();
+let connectionEventsInstalled = false;
+function subscribeConnection(callback) {
+  connectionSubscribers.add(callback);
+  if (!connectionEventsInstalled && typeof window !== 'undefined') {
+    const notify = () => connectionSubscribers.forEach(subscriber => subscriber(navigator.onLine));
+    window.addEventListener('online', notify);
+    window.addEventListener('offline', notify);
+    connectionEventsInstalled = true;
+  }
+  return () => connectionSubscribers.delete(callback);
+}
+
 function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState('');
-  useEffect(() => {
-    const updateConnection = () => setIsOnline(navigator.onLine);
-    window.addEventListener('online', updateConnection);
-    window.addEventListener('offline', updateConnection);
-    return () => { window.removeEventListener('online', updateConnection); window.removeEventListener('offline', updateConnection); };
-  }, []);
+  useEffect(() => subscribeConnection(setIsOnline), []);
   useEffect(() => {
     const node = cardRef.current;
     // URLs assinadas podem expirar quando a conexão cai. Nesse caso, força
@@ -69,7 +77,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading="eager" fetchPriority="high" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading="lazy" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
           : photoPending
             ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
             : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
@@ -115,7 +123,7 @@ export default function RecordsList({
   useEffect(() => setSearchValue(query), [query]);
   useEffect(() => {
     if (searchValue === query) return undefined;
-    searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 5);
+    searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 300);
     return () => clearTimeout(searchTimer.current);
   }, [searchValue, query]);
   const submitSearch = () => {
