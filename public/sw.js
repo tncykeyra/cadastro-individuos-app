@@ -77,7 +77,14 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
     try {
-      const response = await fetch(request);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      let response;
+      try {
+        response = await fetch(request, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (response.ok) {
         await cache.put(request, response.clone());
         return response;
