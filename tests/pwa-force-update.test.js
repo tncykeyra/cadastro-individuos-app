@@ -15,7 +15,7 @@ test('PWA usa um novo cache de shell para descartar os arquivos da versão anter
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
-  assert.match(worker, /keys\.filter\(key=>key!==CACHE\)/);
+  assert.match(worker, /keys\.filter\(key=>key\.startsWith\(CACHE_PREFIX\)&&key!==CACHE\)/);
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
