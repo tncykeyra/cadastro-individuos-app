@@ -30,11 +30,11 @@ function openDb() {
   if (!isOfflineSupported()) return Promise.resolve(null);
   if (!dbPromise) dbPromise = new Promise(resolve => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = event => {
       const db = request.result;
       if (!db.objectStoreNames.contains('device')) db.createObjectStore('device', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'key' });
-      const recordsStore = request.transaction.objectStore('records');
+      const recordsStore = event.target.transaction.objectStore('records');
       if (!recordsStore.indexNames.contains('user_city_table')) {
         recordsStore.createIndex('user_city_table', ['user_id', 'city_id', 'table'], { unique: false });
       }
