@@ -1008,7 +1008,7 @@ async function loadPagedActive(entity,orderColumn){
  const pageCountFloor=rows=>page*pageSize+(rows?.length||0)+((rows?.length||0)>=pageSize?1:0);
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
-  let query=state.client.from(entity).select(columns,withCount?{count:entity==='vehicles'?'exact':'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
+  let query=state.client.from(entity).select(columns,withCount?{count:'exact'}:undefined).is('archived_at',null).eq('city_id',cityId);
   if(entity==='people'&&letter!=='all'){
    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
    const prefixes=accents[letter]||[letter];query=query.or(prefixes.map(value=>'full_name.ilike.'+value+'%').join(','));
@@ -1047,7 +1047,7 @@ async function loadPagedActive(entity,orderColumn){
    if(fresh.error||!stillCurrent())return;
    const data=fresh.data||[],visible=await mergePendingRecords(data,entity,userId,cityId,orderColumn);
    if(entity==='people')state.people=visible;else state.vehicles=visible;
-   state.listTotal=Math.max(Number(fresh.count)||0,pageCountFloor(visible));
+   state.listTotal=Number(fresh.count??pageCountFloor(visible));
    await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
    void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data,count:state.listTotal,ttl:7*24*60*60*1000});
    await renderRecords();
@@ -1121,7 +1121,7 @@ async function loadPagedActive(entity,orderColumn){
  if(!stillCurrent())return [];
  const rawData=result.data||[];
  const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);
- const estimatedCount=Math.max(Number(result.count)||0,pageCountFloor(rawData));
+ const estimatedCount=Number(result.count??pageCountFloor(rawData));
  state.listTotal=estimatedCount;state.serverPaged=true;
  void writeCachedRecords(cacheKey,rawData,estimatedCount,7*24*60*60*1000);
  void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:rawData,count:estimatedCount,ttl:7*24*60*60*1000});
