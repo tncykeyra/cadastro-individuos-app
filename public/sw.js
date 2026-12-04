@@ -78,7 +78,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
     // Arquivos com hash no nome são imutáveis e podem ser servidos direto do cache.
-    const isImmutableAsset = url.pathname.startsWith(base + 'assets/') && /[.-][a-f0-9]{8,}\\./i.test(url.pathname);
+    const isImmutableAsset = url.pathname.startsWith(base + 'assets/') && /[.-][a-f0-9]{8,}\./i.test(url.pathname);
     if (isImmutableAsset) {
       const cached = await cache.match(request);
       if (cached) return cached;
