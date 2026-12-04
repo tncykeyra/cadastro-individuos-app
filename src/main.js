@@ -979,7 +979,7 @@ function prefetchAlphabetPage(letter){
  })().catch(error=>{console.warn('Pré-carregamento da letra não concluído.',error);return null}).finally(()=>alphabetPagePrefetches.delete(cacheKey));
  alphabetPagePrefetches.set(cacheKey,promise);
 }
-async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query=''){
+async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='',keepAll=false){
  const result=new Map((rows||[]).map(row=>[String(row.id),row]));
  const pending=await getPendingMutations({userId,table:entity,cityId});
  const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
@@ -999,7 +999,7 @@ async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='
  // Em pesquisa, preservar a prioridade retornada pela RPC: nome, apelido, demais campos e vínculos.
  // A ordenação alfabética só é aplicada à listagem normal, sem termo de busca.
  if(orderColumn&&!isUsefulSearch(query))values.sort((a,b)=>String(a[orderColumn]||'').localeCompare(String(b[orderColumn]||''),'pt-BR'));
- return values.slice(0,Math.max(1,Number(state.listPageSize)||30));
+ return keepAll?values:values.slice(0,Math.max(1,Number(state.listPageSize)||30));
 }
 async function loadPagedActive(entity,orderColumn){
  let page=Math.max(0,Number(state.listPage)||0);const pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
@@ -1024,6 +1024,37 @@ async function loadPagedActive(entity,orderColumn){
   return query;
  };
  const stillCurrent=()=>!(requestId!==state.searchRequest||state.page!==(entity==='people'?'people':'vehicles')||state.listPage!==page||state.listPageSize!==pageSize||state.letter!==letter||state.activeCityId!==cityId||state.session?.user?.id!==userId);
+ // Bauru: carregar a coleção completa em lotes e paginar somente no navegador.
+ // Isso evita depender do range de cada página para montar a listagem e impede
+ // que a troca de página reaproveite os registros da página anterior.
+ const activeCityName=String(state.cities.find(city=>city.id===cityId)?.name||'').trim().toLocaleLowerCase('pt-BR');
+ if(navigator.onLine&&activeCityName==='bauru'){
+  state.serverPaged=false;
+  const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
+  const batchSize=500,allRows=[];
+  for(let offset=0;;offset+=batchSize){
+   if(!stillCurrent())return [];
+   let query=state.client.from(entity).select(columns).is('archived_at',null).eq('city_id',cityId);
+   if(entity==='people'&&letter!=='all'){
+    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
+    query=query.or((accents[letter]||[letter]).map(value=>'full_name.ilike.'+value+'%').join(','));
+   }
+   const result=await query.order(orderColumn).order('id').range(offset,offset+batchSize-1);
+   if(result.error)throw result.error;
+   const batch=result.data||[];
+   if(!batch.length)break;
+   allRows.push(...batch);
+   // Mantém os lotes disponíveis para consulta offline sem misturar a paginação online.
+   void cacheRecords({userId,cityId,table:entity,scope:'page:all:'+letter+':'+offset,rows:batch,count:allRows.length,ttl:7*24*60*60*1000});
+   if(batch.length<batchSize)break;
+  }
+  if(!stillCurrent())return [];
+  const allRecords=await mergePendingRecords(allRows,entity,userId,cityId,orderColumn,'',true);
+  state.listTotal=allRecords.length;
+  state.serverPaged=false;
+  return allRecords;
+ }
+
  const refreshExactCount=(dataOverride=null)=>{
   if(!navigator.onLine)return;
   void countExact().then(async exact=>{
