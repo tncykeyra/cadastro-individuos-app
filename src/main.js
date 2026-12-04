@@ -1037,7 +1037,8 @@ async function loadPagedActive(entity,orderColumn){
  // Em modo online, a paginação precisa consultar o banco a cada troca de página.
  // O cache permanece reservado ao modo offline, evitando exibir a página anterior
  // quando um fragmento local estiver desatualizado ou incompleto.
- const cached=navigator.onLine?null:await readCachedRecords(cacheKey,{allowStale:true});
+ // Cache-first também com internet: em sinal fraco, a página aparece imediatamente e a rede atualiza em segundo plano.
+ const cached=await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
   const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);
   state.listTotal=Math.max(Number(cached.count)||0,pageCountFloor(cachedRows));state.serverPaged=true;
@@ -1046,10 +1047,10 @@ async function loadPagedActive(entity,orderColumn){
    if(fresh.error||!stillCurrent())return;
    const data=fresh.data||[],visible=await mergePendingRecords(data,entity,userId,cityId,orderColumn);
    if(entity==='people')state.people=visible;else state.vehicles=visible;
+   state.listTotal=Math.max(Number(fresh.count)||0,pageCountFloor(visible));
    await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
-   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data});
+   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:data,count:state.listTotal,ttl:7*24*60*60*1000});
    await renderRecords();
-   refreshExactCount();
   }).catch(error=>console.warn('Falha ao atualizar a listagem em segundo plano.',error));
   return cachedRows;
  }
