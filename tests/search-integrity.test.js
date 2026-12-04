@@ -37,8 +37,8 @@ test('listagem de indivíduos utiliza contagem exata, não estimativa planejada'
   const start = main.indexOf('async function loadPagedActive');
   const end = main.indexOf('async function loadRelatedSearch', start);
   const section = main.slice(start, end);
-  assert.match(section, /select\(columns,withCount\?\{count:'exact'\}:undefined\)/);
+  assert.match(section, /select\(columns,withCount&&entity==='vehicles'\?\{count:'exact'\}:undefined\)/);
   assert.doesNotMatch(section, /count:'planned'/);
-  assert.match(section, /state\.listTotal=Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
-  assert.match(section, /const estimatedCount=Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
+  assert.match(section, /state\.listTotal=entity==='people'\?Number\(exact\?\.count\?\?pageCountFloor\(visible\)\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
+  assert.match(section, /const estimatedCount=entity==='people'\?pageCountFloor\(rawData\):Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
 });
