@@ -1008,7 +1008,7 @@ async function loadPagedActive(entity,orderColumn){
  const pageCountFloor=rows=>page*pageSize+(rows?.length||0);
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
-  let query=state.client.from(entity).select(columns,withCount?{count:'exact'}:undefined).is('archived_at',null).eq('city_id',cityId);
+  let query=state.client.from(entity).select(columns,withCount?{count:entity==='vehicles'?'exact':'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
   if(entity==='people'&&letter!=='all'){
    const accents={A:['A','Á','À','Â','Ã','Ä'],C:['C','Ç'],E:['E','É','È','Ê','Ë'],I:['I','Í','Ì','Î','Ï'],O:['O','Ó','Ò','Ô','Õ','Ö'],U:['U','Ú','Ù','Û','Ü']};
    const prefixes=accents[letter]||[letter];query=query.or(prefixes.map(value=>'full_name.ilike.'+value+'%').join(','));
