@@ -37,7 +37,8 @@ test('eventos online e offline são compartilhados em vez de instalados por cart
   assert.match(list, /const connectionSubscribers = new Set\(\)/);
   assert.match(list, /function subscribeConnection\(callback\)/);
   assert.match(list, /useEffect\(\(\) => subscribeConnection\(setIsOnline\), \[\]\)/);
-  assert.doesNotMatch(list, /window\.addEventListener\('online', updateConnection\)/);
+  assert.equal((list.match(/window\.addEventListener\('online', updateConnection\)/g) || []).length, 1);
+  assert.equal((list.match(/window\.addEventListener\('offline', updateConnection\)/g) || []).length, 1);
 });
 
 test('hidratação de capas não consulta a tabela legada para registros que já têm foto principal', () => {
