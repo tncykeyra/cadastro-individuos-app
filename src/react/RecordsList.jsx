@@ -38,6 +38,40 @@ function subscribeConnection(callback) {
   return () => connectionSubscribers.delete(callback);
 }
 
+const photoObserverPools = new Map();
+function observePhotoCard(node, callback, rootMargin) {
+  if (!node || typeof IntersectionObserver === 'undefined') {
+    callback?.({ boundingClientRect: node?.getBoundingClientRect?.() });
+    return () => {};
+  }
+  let pool = photoObserverPools.get(rootMargin);
+  if (!pool) {
+    const callbacks = new Map();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const handler = callbacks.get(entry.target);
+        if (!handler) continue;
+        callbacks.delete(entry.target);
+        observer.unobserve(entry.target);
+        handler(entry);
+      }
+    }, { rootMargin, threshold: 0.01 });
+    pool = { observer, callbacks };
+    photoObserverPools.set(rootMargin, pool);
+  }
+  pool.callbacks.set(node, callback);
+  pool.observer.observe(node);
+  return () => {
+    pool.callbacks.delete(node);
+    pool.observer.unobserve(node);
+    if (!pool.callbacks.size) {
+      pool.observer.disconnect();
+      photoObserverPools.delete(rootMargin);
+    }
+  };
+}
+
 function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
@@ -50,20 +84,14 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     // a hidratação pelo cache persistente do IndexedDB, mesmo se a galeria
     // já tiver sido carregada enquanto o aparelho estava online.
     if (!node || (isOnline && record.photosLoaded === true) || typeof onPhotoVisible !== 'function') return undefined;
-    if (typeof IntersectionObserver === 'undefined') { onPhotoVisible(record, entity); return undefined; }
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const type = String(connection?.effectiveType || '');
     const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '80px 0px' : type === '3g' ? '140px 0px' : '220px 0px';
-    const observer = new IntersectionObserver(entries => {
-      const entry = entries.find(item => item.isIntersecting);
-      if (!entry) return;
-      observer.disconnect();
-      const rect = entry.boundingClientRect;
+    return observePhotoCard(node, entry => {
+      const rect = entry?.boundingClientRect || node.getBoundingClientRect();
       const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
       onPhotoVisible(record, entity, onScreen ? 2 : 1);
-    }, { rootMargin, threshold: 0.01 });
-    observer.observe(node);
-    return () => observer.disconnect();
+    }, rootMargin);
   }, [entity, record.id, record.photos, record.photosLoaded, onPhotoVisible, isOnline]);
   const isPerson = entity === 'people';
   const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
