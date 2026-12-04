@@ -30,9 +30,9 @@ let connectionEventsInstalled = false;
 function subscribeConnection(callback) {
   connectionSubscribers.add(callback);
   if (!connectionEventsInstalled && typeof window !== 'undefined') {
-    const notify = () => connectionSubscribers.forEach(subscriber => subscriber(navigator.onLine));
-    window.addEventListener('online', notify);
-    window.addEventListener('offline', notify);
+    const updateConnection = () => connectionSubscribers.forEach(subscriber => subscriber(navigator.onLine));
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
     connectionEventsInstalled = true;
   }
   return () => connectionSubscribers.delete(callback);
