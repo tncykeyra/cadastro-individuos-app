@@ -1005,7 +1005,7 @@ async function loadPagedActive(entity,orderColumn){
  let page=Math.max(0,Number(state.listPage)||0);const pageSize=state.listPageSize,userId=state.session?.user?.id,cityId=state.activeCityId,letter=entity==='people'?state.letter:'all',requestId=state.searchRequest;
  let cacheKey=userId+':'+String(cityId||'')+':'+entity+':'+page+':'+pageSize+':'+letter;
  // Mantém a página solicitada visível mesmo quando a contagem planejada do PostgREST subestima o total.
- const pageCountFloor=rows=>page*pageSize+(rows?.length||0);
+ const pageCountFloor=rows=>page*pageSize+(rows?.length||0)+((rows?.length||0)>=pageSize?1:0);
  const buildQuery=(pageNumber,withCount=false)=>{
   const columns=entity==='people'?'id,full_name,cpf_digits,rg,photo_path':'id,plate,make,model,color,photo_path';
   let query=state.client.from(entity).select(columns,withCount?{count:entity==='vehicles'?'exact':'planned'}:undefined).is('archived_at',null).eq('city_id',cityId);
