@@ -31,3 +31,14 @@ test('SQL da pesquisa mantém cidade obrigatória, registros ativos, contagem e 
   assert.match(migration, /LIMIT least\(greatest\(coalesce\(result_limit,30\),1\),50\)/);
   assert.match(migration, /SECURITY INVOKER/);
 });
+
+
+test('listagem de indivíduos utiliza contagem exata, não estimativa planejada', () => {
+  const start = main.indexOf('async function loadPagedActive');
+  const end = main.indexOf('async function loadRelatedSearch', start);
+  const section = main.slice(start, end);
+  assert.match(section, /select\(columns,withCount\?\{count:'exact'\}:undefined\)/);
+  assert.doesNotMatch(section, /count:'planned'/);
+  assert.match(section, /state\.listTotal=Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
+  assert.match(section, /const estimatedCount=Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
+});
