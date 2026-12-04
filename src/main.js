@@ -1238,12 +1238,11 @@ async function loadRecords(requestId=state.searchRequest){
    });
    if(requestId!==state.searchRequest)return;
    if(pagedSearch.error&&['PGRST202','42883'].includes(pagedSearch.error.code)){
-    const legacy=await state.client.rpc('search_people_list',{search_term:query,result_limit:100});
-    if(legacy.error)throw legacy.error;
-    const all=legacy.data||[],rows=all.slice(page*pageSize,(page+1)*pageSize);
-    state.serverPaged=true;state.listTotal=all.length;
-    state.people=await mergePendingRecords(rows,'people',userId,cityId,'full_name',query);
-    return state.people;
+    // Não usar a RPC legada: ela não recebe city_id e limita a resposta a 100
+    // registros. Isso pode misturar cidades e apresentar páginas incompletas.
+    const unavailable=new Error('A pesquisa paginada de indivíduos está indisponível no banco de dados. Os resultados não foram exibidos para evitar uma lista incompleta ou de outra cidade. Solicite a atualização das funções SQL do Supabase.');
+    unavailable.code='SEARCH_PAGINATION_UNAVAILABLE';
+    throw unavailable;
    }
    if(pagedSearch.error)throw pagedSearch.error;
    const responseRows=pagedSearch.data||[];
