@@ -88,7 +88,8 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     const type = String(connection?.effectiveType || '');
     const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '80px 0px' : type === '3g' ? '140px 0px' : '220px 0px';
     return observePhotoCard(node, entry => {
-      const rect = entry?.boundingClientRect || node.getBoundingClientRect();
+      if (!entry) return;
+      const rect = entry.boundingClientRect || node.getBoundingClientRect();
       const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
       onPhotoVisible(record, entity, onScreen ? 2 : 1);
     }, rootMargin);
