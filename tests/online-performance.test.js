@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [main, list, people, pkg, worker] = await Promise.all([
+const [main, list, people, pkg, worker, offline, legacy, warrants] = await Promise.all([
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/PeopleWorkspace.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/offline.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/LegacyPageWorkspace.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/WarrantsWorkspace.jsx', import.meta.url), 'utf8'),
 ]);
 
 test('listagem online usa paginação no servidor também em Bauru', () => {
@@ -30,6 +33,8 @@ test('pesquisa reduz requisições por tecla com debounce e mantém o envio manu
 test('cartões carregam imagens sob demanda e mantêm observação de visibilidade', () => {
   assert.match(list, /loading="lazy"/);
   assert.doesNotMatch(list, /loading="eager"|fetchPriority="high"/);
+  assert.match(list, /const photoObserverPools = new Map\(\)/);
+  assert.match(list, /function observePhotoCard\(/);
   assert.match(list, /new IntersectionObserver/);
 });
 
@@ -53,7 +58,24 @@ test('MutationObserver dos botões fica restrito aos módulos e ao diálogo', ()
 });
 
 test('nova versão atualiza o shell do service worker', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.88');
-  assert.match(worker, /cadastro-app-shell-v219/);
-  assert.match(main, /sw\.js\?v=173/);
+  assert.equal(JSON.parse(pkg).version, '2.52.89');
+  assert.match(worker, /cadastro-app-shell-v220/);
+  assert.match(worker, /isImmutableAsset/);
+  assert.match(worker, /isNavigation \? 1800 : isImmutableAsset \? 3000 : 2500/);
+  assert.match(worker, /key\.startsWith\(CACHE_PREFIX\)/);
+  assert.match(main, /sw\.js\?v=174/);
+});
+
+test('cache local usa índice composto por usuário, cidade e tabela', () => {
+  assert.match(offline, /const DB_VERSION = 2/);
+  assert.match(offline, /createIndex\('user_city_table', \['user_id', 'city_id', 'table'\]/);
+  assert.match(offline, /store\.index\('user_city_table'\)\.getAll\(\[userId, cityId, table\]\)/);
+});
+
+test('workspaces legados observam somente sua área e o diálogo', () => {
+  for (const component of [legacy, warrants]) {
+    assert.match(component, /observeAddedButtons\(host\)/);
+    assert.match(component, /observeAddedButtons\(document\.getElementById\('recordDialog'\)\)/);
+    assert.doesNotMatch(component, /observer\.observe\(document\.body/);
+  }
 });

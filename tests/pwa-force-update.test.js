@@ -11,15 +11,15 @@ const [worker, main, pkg, index, styles] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v219/);
+  assert.match(worker, /cadastro-app-shell-v220/);
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
-  assert.match(worker, /keys\.filter\(key=>key!==CACHE\)/);
+  assert.match(worker, /keys\.filter\(key=>key\.startsWith\(CACHE_PREFIX\)&&key!==CACHE\)/);
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=173/);
+  assert.match(main, /sw\.js\?v=174/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -27,7 +27,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.88');
+  assert.equal(JSON.parse(pkg).version, '2.52.89');
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {

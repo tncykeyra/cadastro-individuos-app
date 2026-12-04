@@ -59,16 +59,18 @@ export default function LegacyPageWorkspace({ contentHtml, pageTitle }) {
     };
 
     mountButtons(host);
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          if (host.contains(node) || node === host) mountButtons(node);
+    const observeAddedButtons = scope => {
+      if (!scope) return null;
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) mountButtons(node);
         }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+      });
+      observer.observe(scope, { childList: true, subtree: true });
+      return observer;
+    };
+    const observers = [observeAddedButtons(host), observeAddedButtons(document.getElementById('recordDialog'))].filter(Boolean);
+    return () => observers.forEach(observer => observer.disconnect());
   }, [contentHtml]);
 
   const isAuthentication = /auth-wrap|auth-card|firstAccessForm|googleLogin/.test(contentHtml);
