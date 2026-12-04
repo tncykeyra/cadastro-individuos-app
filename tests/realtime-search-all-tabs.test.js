@@ -9,8 +9,8 @@ const [main, records, interest, fiscalization] = await Promise.all([
   readFile(new URL('../src/fiscalization.js', import.meta.url), 'utf8')
 ]);
 
-test('indivíduos e veículos pesquisam automaticamente após debounce sem recriar o campo', () => {
-  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 5\)/);
+test('indivíduos e veículos pesquisam automaticamente após debounce de 300 ms sem recriar o campo', () => {
+  assert.match(records, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 300\)/);
   assert.match(records, /const submitSearch = \(\) =>/);
   assert.match(records, /onSearchInput\?\.\(nextValue\)/);
   assert.match(main, /onSearchInput:value=>\{state\.searchInput=String\(value\?\?''\);clearTimeout\(state\.searchTimer\);state\.searchRequest\+\+\}/);

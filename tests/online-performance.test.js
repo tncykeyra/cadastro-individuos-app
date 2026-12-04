@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [main, list, people, pkg, worker] = await Promise.all([
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/PeopleWorkspace.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
+]);
+
+test('listagem online usa paginação no servidor também em Bauru', () => {
+  const start = main.indexOf('async function loadPagedActive(entity,orderColumn){');
+  const end = main.indexOf('async function loadRelatedSearch', start);
+  const source = main.slice(start, end);
+  assert.doesNotMatch(source, /Bauru: carregar a coleção completa|activeCityName==='bauru'/);
+  assert.match(source, /\.range\(pageNumber\*pageSize,\(pageNumber\+1\)\*pageSize-1\)/);
+  assert.match(source, /\.eq\('city_id',cityId\)/);
+  assert.match(source, /\.is\('archived_at',null\)/);
+  assert.match(source, /stillCurrent\(\)/);
+});
+
+test('pesquisa reduz requisições por tecla com debounce e mantém o envio manual', () => {
+  assert.match(list, /setTimeout\(\(\) => onSearchRef\.current\(searchValue\), 300\)/);
+  assert.match(list, /onClick=\{submitSearch\}/);
+  assert.match(list, /event\.key === 'Enter'/);
+});
+
+test('cartões carregam imagens sob demanda e mantêm observação de visibilidade', () => {
+  assert.match(list, /loading="lazy"/);
+  assert.doesNotMatch(list, /loading="eager"|fetchPriority="high"/);
+  assert.match(list, /new IntersectionObserver/);
+});
+
+test('eventos online e offline são compartilhados em vez de instalados por cartão', () => {
+  assert.match(list, /const connectionSubscribers = new Set\(\)/);
+  assert.match(list, /function subscribeConnection\(callback\)/);
+  assert.match(list, /useEffect\(\(\) => subscribeConnection\(setIsOnline\), \[\]\)/);
+  assert.equal((list.match(/window\.addEventListener\('online', updateConnection\)/g) || []).length, 1);
+  assert.equal((list.match(/window\.addEventListener\('offline', updateConnection\)/g) || []).length, 1);
+});
+
+test('hidratação de capas não consulta a tabela legada para registros que já têm foto principal', () => {
+  assert.match(main, /const legacyIds=coverOnly\?records\.filter\(record=>!String\(record\.photo_path\|\|''\)\.trim\(\)\)\.map\(record=>record\.id\):lookupIds/);
+  assert.match(main, /legacyIds\.length\s*\?state\.client\.from\(legacyTable\)/);
+});
+
+test('MutationObserver dos botões fica restrito aos módulos e ao diálogo', () => {
+  assert.match(people, /observeAddedButtons\(host\)/);
+  assert.match(people, /observeAddedButtons\(document\.getElementById\('recordDialog'\)\)/);
+  assert.doesNotMatch(people, /observer\.observe\(document\.body/);
+});
+
+test('nova versão atualiza o shell do service worker', () => {
+  assert.equal(JSON.parse(pkg).version, '2.52.88');
+  assert.match(worker, /cadastro-app-shell-v219/);
+  assert.match(main, /sw\.js\?v=173/);
+});
