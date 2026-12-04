@@ -77,5 +77,5 @@ test('pesquisa exibe indicador animado enquanto aguarda e remove ao atualizar os
 test('paginação mantém Próxima disponível quando a página está cheia e a contagem do Supabase é subestimada', () => {
   assert.match(main, /const pageCountFloor=rows=>page\*pageSize\+\(rows\?\.length\|\|0\)\+\(\(rows\?\.length\|\|0\)>=pageSize\?1:0\)/);
   assert.match(component, /if \(pages <= 1\) return null/);
-  assert.match(main, /state\.listTotal=Math\.max\(Number\(fresh\.count\)\|\|0,pageCountFloor\(visible\)\)/);
+  assert.match(main, /state\.listTotal=entity==='people'\?Number\(exact\?\.count\?\?pageCountFloor\(visible\)\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
 });
