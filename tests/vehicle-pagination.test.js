@@ -17,7 +17,7 @@ test('pesquisa de veículos usa paginação no servidor e transmite cidade, desl
 });
 
 test('contagem de veículos é exata na listagem normal', () => {
-  assert.match(main, /select\(columns,withCount\?\{count:entity==='vehicles'\?'exact':'planned'\}:undefined\)/);
+  assert.match(main, /select\(columns,withCount&&entity==='vehicles'\?\{count:'exact'\}:undefined\)/);
   assert.match(main, /\.select\('id',\{count:'exact',head:true\}\)/);
 });
 

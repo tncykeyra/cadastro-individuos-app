@@ -11,20 +11,20 @@ test('filtro por letra aceita cache persistente vencido e atualiza em segundo pl
   assert.match(main, /async function readCachedRecords\(key,\{allowStale=false\}=\{\}\)/);
   assert.match(main, /readCachedRecords\(cacheKey,\{allowStale:true\}\)/);
   assert.match(main, /writeCachedRecords\(cacheKey,data,state\.listTotal,7\*24\*60\*60\*1000\)/);
-  assert.match(main, /void buildQuery\(page,true\)\.then\(async fresh/);
+  assert.match(main, /void Promise\.all\(\[buildQuery\(page,true\),entity==='people'\?countExact\(\):Promise\.resolve\(null\)\]\)\.then\(async \(\[fresh,exact\]\)/);
 });
 
 test('a primeira exibição não aguarda a contagem exata da letra', () => {
   const start = main.indexOf('async function loadPagedActive(entity,orderColumn){');
   const end = main.indexOf('async function loadRelatedSearch', start);
   const source = main.slice(start, end);
-  assert.match(source, /select\(columns,withCount\?\{count:entity==='vehicles'\?'exact':'planned'\}:undefined\)/);
+  assert.match(source, /select\(columns,withCount&&entity==='vehicles'\?\{count:'exact'\}:undefined\)/);
   assert.match(source, /const countPromise=countExact\(\);[\s\S]*?let result=await buildQuery\(page,true\)/);
   assert.match(source, /void countPromise\.then\(async exact/);
   assert.match(source, /return data;/);
   assert.match(source, /const pageCountFloor=rows=>page\*pageSize\+\(rows\?\.length\|\|0\)/);
-  assert.match(source, /Math\.max\(Number\(result\.count\)\|\|0,pageCountFloor\(rawData\)\)/);
-  assert.match(source, /Math\.max\(Number\(cached\.count\)\|\|0,pageCountFloor\(cachedRows\)\)/);
+  assert.match(source, /entity==='people'\?pageCountFloor\(rawData\):Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
+  assert.match(source, /entity==='people'\?Number\(exact\?\.count\?\?pageCountFloor\(visible\)\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
   assert.doesNotMatch(source, /await countPromise/);
 });
 
