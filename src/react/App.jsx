@@ -296,7 +296,15 @@ export default function App() {
           .order(kind === 'people' ? 'full_name' : 'plate').limit(50);
       }
       if (result.error) throw result.error;
-      const rows = result.data || [];
+      let rows = result.data || [];
+      const missingPaths = rows.filter((record) => !record.photo_path).map((record) => record.id);
+      if (missingPaths.length) {
+        const coverResult = await supabase.from(kind).select('id,photo_path').in('id', missingPaths);
+        if (!coverResult.error) {
+          const covers = new Map((coverResult.data || []).map((record) => [String(record.id), record.photo_path]));
+          rows = rows.map((record) => ({ ...record, photo_path: record.photo_path || covers.get(String(record.id)) || '' }));
+        }
+      }
       const withPhotos = await Promise.all(rows.map(async (record) => { const photo_url = await resolvePhoto(record.photo_path); return { ...record, photo_url }; }));
       if (requestId !== recordsRequestRef.current) return;
       setRecords(withPhotos);
@@ -307,7 +315,7 @@ export default function App() {
     } finally {
       if (requestId === recordsRequestRef.current) setBusy(false);
     }
-  }, [activeCity]);
+  }, [activeCity, resolvePhoto]);
 
   useEffect(() => {
     if (!session || !activeCity) return undefined;
@@ -335,7 +343,13 @@ export default function App() {
       const result = await supabase.from(kind).select(columns).eq('id', id).eq('city_id', activeCity.id).is('archived_at', null).single();
       if (result.error) throw result.error;
       const gallery = await supabase.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity', kind).eq('entity_id', id).order('created_at', { ascending: true });
-      const sources = gallery.error ? [] : (gallery.data || []);
+      let sources = gallery.error ? [] : (gallery.data || []);
+      if (!sources.length) {
+        const legacyTable = kind === 'people' ? 'person_photos' : 'vehicle_photos';
+        const foreignKey = kind === 'people' ? 'person_id' : 'vehicle_id';
+        const legacy = await supabase.from(legacyTable).select('id,photo_path,is_cover,crop_position,created_at').eq(foreignKey, id).order('created_at', { ascending: true });
+        if (!legacy.error) sources = legacy.data || [];
+      }
       if (Array.isArray(result.data.photo_paths)) sources.push(...result.data.photo_paths.map((photoPath) => ({ photo_path: photoPath })));
       if (result.data.photo_path) sources.push({ photo_path: result.data.photo_path, is_cover: true, crop_position: result.data.photo_position });
       const unique = [...new Map(sources.filter((photo) => photo && photo.photo_path).map((photo) => [String(photo.photo_path), photo])).values()];
