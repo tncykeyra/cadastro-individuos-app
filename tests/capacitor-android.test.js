@@ -22,7 +22,16 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.dependencies['@capacitor/camera'], '^8.0.0');
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
+  assert.equal(parsed.version, '2.53.04');
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
+});
+
+test('APK Android não registra nem executa o Service Worker do PWA', () => {
+  assert.match(main, /if\(!Capacitor\.isNativePlatform\(\)&&'serviceWorker' in navigator/);
+  assert.doesNotMatch(main, /if\('serviceWorker' in navigator&&location\.protocol/);
+  assert.match(main, /location\.replace\('https:\/\/tncykeyra\.github\.io\/cadastro-individuos-app\/'\)/);
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
 });
 
 test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
