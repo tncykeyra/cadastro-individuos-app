@@ -1,0 +1,210 @@
+name: Gerar APK Android
+run-name: APK Android ${{ github.ref_name }} — Cadastro Criminal
+on:
+  push:
+    branches:
+      - main
+      - feat/android-capacitor-apk-20261205
+      - fix/android-native-media-gps-permissions-20261205
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Conferir configuração do Supabase
+        run: node -e 'for (const k of ["VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY"]) if (!process.env[k]) { console.error("Configure o secret "+k); process.exit(1) }'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Executar testes
+        run: npm test
+      - name: Compilar aplicação web
+        run: npm run build
+      - name: Criar projeto Android Capacitor
+        run: npx cap add android
+      - name: Sincronizar aplicação com Android
+        run: npx cap sync android
+      - name: Aplicar ícone oficial do aplicativo no Android
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          icon = Path('icon.svg')
+          if not icon.exists():
+              raise SystemExit('icon.svg oficial não encontrado')
+          # Launcher legado: mesmo símbolo usado no cabeçalho e no PWA.
+          sizes = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+          res = Path('android/app/src/main/res')
+          for density, size in sizes.items():
+              folder = res / f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size), str(icon), '-o', str(folder / 'ic_launcher.png')], check=True)
+          # Foreground transparente para ícones adaptativos do Android 8+.
+          foreground = Path('/tmp/ic_launcher_foreground.svg')
+          foreground.write_text('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 6 51 13v14c0 13-7.7 22.8-19 29C20.7 49.8 13 40 13 27V13L32 6Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3"/><path d="M21 43c1.5-6.5 5-9.5 11-9.5S41.5 36.5 43 43" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>''')
+          foreground_sizes = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
+          for density, size in foreground_sizes.items():
+              folder = res / f'mipmap-{density}'
+              subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size), str(foreground), '-o', str(folder / 'ic_launcher_foreground.png')], check=True)
+          adaptive = res / 'mipmap-anydpi-v26'
+          adaptive.mkdir(parents=True, exist_ok=True)
+          (adaptive / 'ic_launcher.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>''')
+          values = res / 'values'
+          values.mkdir(parents=True, exist_ok=True)
+          (values / 'ic_launcher_background.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="ic_launcher_background">#50595e</color></resources>''')
+          PY
+      - name: Instalar permissões Android, serviço GPS e plugin nativo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('android-native')
+          java_dir = Path('android/app/src/main/java/br/com/cadastrocriminal/app')
+          java_dir.mkdir(parents=True, exist_ok=True)
+          for name in ('PatrolBackgroundPlugin.java', 'PatrolLocationService.java'):
+              (java_dir / name).write_text((source / name).read_text())
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          permissions = [
+              'android.permission.CAMERA',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.ACCESS_FINE_LOCATION',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_LOCATION',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.WAKE_LOCK',
+          ]
+          for permission in permissions:
+              tag = f'<uses-permission android:name="{permission}" />'
+              if permission not in xml:
+                  xml = xml.replace('<application', tag + chr(10) + '    <application', 1)
+          service = '<service android:name="br.com.cadastrocriminal.app.PatrolLocationService" android:enabled="true" android:exported="false" android:foregroundServiceType="location" />'
+          if 'PatrolLocationService' not in xml:
+              xml = xml.replace('</application>', '    ' + service + chr(10) + '</application>', 1)
+          manifest.write_text(xml)
+          mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
+          if not mains:
+              raise SystemExit('MainActivity.java não encontrado após cap add android')
+          main = mains[0]
+          code = main.read_text()
+          if 'PatrolBackgroundPlugin' not in code:
+              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;')
+              needle = 'public class MainActivity extends BridgeActivity {'
+              block = needle + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '    }'
+              if needle not in code:
+                  raise SystemExit('Declaração padrão de MainActivity não encontrada')
+              code = code.replace(needle, block, 1)
+              main.write_text(code)
+          PY
+      - name: Configurar retorno seguro do login Google
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('android/app/src/main/AndroidManifest.xml')
+          xml = path.read_text()
+          marker = '<intent-filter android:label="capacitor-auth">'
+          if marker not in xml:
+              intent = '''<intent-filter android:label="capacitor-auth">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="br.com.cadastrocriminal.app" android:host="auth" android:path="/callback" />
+                      </intent-filter>'''
+              xml = xml.replace('</activity>', intent + '\n        </activity>', 1)
+              path.write_text(xml)
+          PY
+      - name: Definir versão única a partir do package.json
+        id: app_version
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version || ''));
+          if (!match) throw new Error('Versão inválida no package.json: ' + version);
+          const [, major, minor, patch] = match.map(Number);
+          if (minor > 99 || patch > 99) throw new Error('A versão precisa seguir major.minor.patch, com minor e patch até 99.');
+          const versionCode = major * 10000 + minor * 100 + patch;
+          if (!Number.isSafeInteger(versionCode) || versionCode <= 0) throw new Error('versionCode inválido.');
+          const gradlePath = 'android/app/build.gradle';
+          let gradle = fs.readFileSync(gradlePath, 'utf8');
+          if (!/versionCode\s+\d+/.test(gradle) || !/versionName\s+"[^"]+"/.test(gradle)) {
+            throw new Error('Não foi possível localizar versionCode/versionName no build.gradle.');
+          }
+          gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ' + versionCode);
+          gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "' + version + '"');
+          fs.writeFileSync(gradlePath, gradle);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\nversion_code=' + versionCode + '\n');
+          console.log('Versão web/APK: ' + version + ' | versionCode: ' + versionCode);
+          NODE
+      - name: Validar assinatura de lançamento
+        run: |
+          for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            if [ -z "${!key}" ]; then echo "Secret obrigatório ausente: $key"; exit 1; fi
+          done
+      - name: Preparar assinatura de lançamento
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('android/app/build.gradle')
+          gradle = path.read_text()
+          if 'signingConfigs {' not in gradle:
+              signing = '''    signingConfigs {
+                  release {
+                      storeFile file("release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+
+          '''
+              gradle = gradle.replace('    buildTypes {', signing + '    buildTypes {', 1)
+          build_types_start = gradle.index('    buildTypes {')
+          release_start = gradle.index('        release {', build_types_start)
+          insert_at = release_start + len('        release {')
+          if 'signingConfig signingConfigs.release' not in gradle[build_types_start:]:
+              gradle = gradle[:insert_at] + '\n            signingConfig signingConfigs.release' + gradle[insert_at:]
+          path.write_text(gradle)
+          PY
+      - name: Compilar único APK assinado de lançamento
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon
+      - name: Disponibilizar único APK para instalação
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadastro-criminal-android-${{ steps.app_version.outputs.version }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+

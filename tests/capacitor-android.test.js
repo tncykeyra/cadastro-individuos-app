@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [pkg, config, main, workflow, readme, reactApp, pdfViewer] = await Promise.all([
+  readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
+  readFile(new URL('../README.md', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8'),
+]);
+
+test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
+  const parsed = JSON.parse(pkg);
+  assert.equal(parsed.dependencies['@capacitor/core'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/geolocation'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/local-notifications'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/camera'], '^8.0.0');
+  assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
+  assert.equal(JSON.parse(config).webDir, 'dist');
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
+  assert.equal(parsed.version, '2.53.06');
+  assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
+});
+
+test('APK Android oculta a instalação PWA no cabeçalho e mantém o botão no navegador', () => {
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{if\(installButton\)installButton\.hidden=true\}else\{/);
+  assert.match(main, /beforeinstallprompt/);
+});
+
+test('APK Android não registra nem executa o Service Worker do PWA', () => {
+  assert.match(main, /if\(!Capacitor\.isNativePlatform\(\)&&'serviceWorker' in navigator/);
+  assert.doesNotMatch(main, /if\('serviceWorker' in navigator&&location\.protocol/);
+  assert.match(main, /location\.replace\('https:\/\/tncykeyra\.github\.io\/cadastro-individuos-app\/'\)/);
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
+});
+
+test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
+  assert.match(main, /flowType:native\?'pkce':'implicit'/);
+  assert.match(main, /detectSessionInUrl:!native/);
+  assert.match(main, /br\.com\.cadastrocriminal\.app:\/\/auth\/callback/);
+  assert.match(main, /skipBrowserRedirect:true/);
+  assert.match(main, /exchangeCodeForSession\(code\)/);
+  assert.match(main, /setSession\(\{access_token,refresh_token\}\)/);
+});
+
+test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA', () => {
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /npx cap add android/);
+  assert.match(workflow, /npx cap sync android/);
+  assert.match(workflow, /ACCESS_FINE_LOCATION/);
+  assert.match(workflow, /POST_NOTIFICATIONS/);
+  assert.match(workflow, /PatrolLocationService/);
+  assert.match(workflow, /PatrolBackgroundPlugin/);
+  assert.match(workflow, /assembleRelease/);
+  assert.doesNotMatch(workflow, /assembleDebug/);
+  assert.match(workflow, /const \{ version \} = JSON\.parse\(fs\.readFileSync\('package\.json'/);
+  assert.match(workflow, /app-release\.apk/);
+  assert.match(workflow, /versionName.*version/);
+  assert.match(workflow, /versionCode.*versionCode/);
+  assert.match(workflow, /steps\.app_version\.outputs\.version/);
+  assert.match(workflow, /upload-artifact@v4/);
+  assert.match(workflow, /rsvg-convert/);
+  assert.match(workflow, /mipmap-anydpi-v26/);
+  assert.match(workflow, /ic_launcher_foreground/);
+  assert.match(readme, /PWA continua sendo publicada/);
+  assert.match(readme, /Redirect URLs/);
+});
+
+
+test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
+  assert.match(reactApp, /CapacitorHttp\.get/);
+  assert.match(reactApp, /responseType: 'blob'/);
+  assert.match(reactApp, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(reactApp, /atob\(result\.data/);
+  assert.match(reactApp, /URL\.createObjectURL\(blob\)/);
+  assert.match(reactApp, /DRIVE_FUNCTION_URL \+ '\/photo\?id='/);
+});
+
+
+test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em branco', () => {
+  assert.match(main, /import\('\.\/pdf-viewer\.js'\)/);
+  assert.match(main, /openPdfViewer\(bytes/);
+  assert.doesNotMatch(main, /window\.open\('about:blank'/);
+  assert.match(pdfViewer, /pdfjs\.getDocument/);
+  assert.match(pdfViewer, /showModal\(\)/);
+});
+
+test('fotos privadas no APK são convertidas em Blob URL e nunca entregues como link externo ao WebView', () => {
+  assert.match(main, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(main, /URL\.createObjectURL\(blob\)/);
+  assert.match(main, /Falha ao baixar foto do Supabase no Android/);
+  assert.match(main, /Falha ao carregar imagem externa no Android/);
+  assert.match(main, /return ''\}\}/);
+});
+
+test('PDF de mandado é validado como PDF antes de ser enviado ao leitor interno', () => {
+  assert.match(main, /new TextDecoder\(\)\.decode\(bytes\.slice\(0,5\)\)!=='%PDF-'/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Drive/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Supabase/);
+});
+
+test('Capacitor ativa HTTP nativo para fotos e documentos privados no Android', () => {
+  const parsed = JSON.parse(config);
+  assert.equal(parsed.plugins.CapacitorHttp.enabled, true);
+  assert.match(main, /galleryPhotoUrls/);
+  assert.match(main, /loadWarrantPdfBytes/);
+});
+
+
+test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes da rede', () => {
+  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',5\)/);
+  assert.match(main, /createObjectStore\('photos'/);
+  assert.match(main, /createObjectStore\('card_thumbnails'/);
+  assert.match(main, /navigator\.storage\?\.persist/);
+  assert.match(main, /async function readCachedPhoto\(key,storeName='photos'\)/);
+  assert.match(main, /const cached=await readCachedPhoto\(key\);[\s\S]*?if\(cached\)\{const objectUrl=URL\.createObjectURL\(cached\)/);
+  assert.match(main, /if\(!navigator\.onLine\)[\s\S]*?readCachedPhoto\(cardKey,'card_thumbnails'\)/);
+  assert.match(main, /await writeCachedPhoto\(key,blob\)/);
+  assert.match(main, /image\.dataset\.cachePhotoPath\)void cacheDisplayedPhoto\(image\.dataset\.cachePhotoPath,image\.currentSrc\|\|image\.src\)/);
+  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
+});
+
+test('APK permite pré-carregar capas em segundo plano sem exigir detecção Wi-Fi do WebView', () => {
+  assert.match(main, /return navigator\.onLine&&!connection\?\.saveData&&\(Capacitor\.isNativePlatform\(\)\|\|String\(connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'\)/);
+  assert.match(main, /async function prefetchCityCardThumbnails\(\)/);
+  assert.match(main, /galleryPhotosForRecords\(entity,records,\{coverOnly:true\}\)/);
+  assert.match(main, /cacheCityCardThumbnail\(item\.path,item\.url\)/);
+  assert.match(main, /scheduleCityPhotoPrefetch\(\)/);
+});
+test('fichas de indivíduos e veículos carregam dados associados e fotos em paralelo', () => {
+  assert.match(main, /const \[result,related\]=await Promise\.all\(\[state\.client\.from\('people'\)/);
+  assert.match(main, /const \[result,related\]=await Promise\.all\(\[state\.client\.from\('vehicles'\)/);
+  assert.match(main, /Promise\.allSettled\(\[loadRecordCovers\('vehicles'/);
+  assert.match(main, /Promise\.allSettled\(\[loadRecordCovers\('people'/);
+  assert.match(main, /const relationshipPromise=renderPersonRelationships\(id\)/);
+});
+
+test('pré-carregamento de capas reutiliza a foto original e evita transferência duplicada', () => {
+  assert.match(main, /const originalKey=String\(state\.session\?\.user\?\.id\|\|'\'\)\+':'\+String\(path\),original=originalKey!==':'\?await readCachedPhoto\(originalKey\):null/);
+  assert.match(main, /if\(original\)\{await writeCachedPhoto\(key,original,'card_thumbnails'\)/);
+});
+
+test('APK e PWA usam package.json como fonte única de versão', () => {
+  const version = JSON.parse(pkg).version;
+  assert.match(main, /import packageJson from '\.\.\/package\.json'/);
+  assert.match(main, /const APP_VERSION=String\(packageJson\.version/);
+  assert.match(workflow, /Definir versão única a partir do package\.json/);
+  assert.match(workflow, /versionName.*version/);
+  assert.match(workflow, /versionCode.*versionCode/);
+  assert.match(workflow, /steps\.app_version\.outputs\.version/);
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+});

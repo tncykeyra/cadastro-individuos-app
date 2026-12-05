@@ -50,3 +50,30 @@ Requer Node.js 20 ou superior. Copie `.env.example` para `.env`, preencha as dua
 ## Antes de usar dados reais
 
 Os prints contêm CPF, endereços, fotos e informações sobre ocorrências. Não cadastre dados reais até que o responsável confirme finalidade, autorização de tratamento, retenção, correção e eliminação. A LGPD prevê um regime específico para dados tratados exclusivamente para segurança pública/investigação penal e impõe condições ao tratamento privado; confirme o enquadramento com a área jurídica ou encarregado antes de operar a base real.
+
+
+## Aplicativo Android (APK) em paralelo à PWA
+
+O Android usa Capacitor e empacota a mesma saída web do projeto. A PWA continua sendo publicada pelo fluxo `.github/workflows/deploy-pages.yml`; o APK é compilado separadamente pelo fluxo `.github/workflows/build-android.yml`. Os dois clientes usam o mesmo projeto Supabase e as mesmas regras de acesso. O pacote Android permanente é `br.com.cadastrocriminal.app`.
+
+Antes de testar o login Google no APK, adicione exatamente este endereço em **Supabase → Authentication → URL Configuration → Redirect URLs**:
+
+```
+br.com.cadastrocriminal.app://auth/callback
+```
+
+O login Android usa PKCE e abre a autenticação no navegador do sistema. O retorno é encaminhado ao aplicativo pelo esquema nativo. O login da PWA continua usando o endereço HTTPS publicado e não muda.
+
+O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica um único APK assinado de lançamento como artefato do GitHub Actions. Não é gerado nem publicado APK de depuração. A chave de assinatura permanente é obrigatória para garantir que as atualizações possam ser instaladas sobre a versão anterior; não armazene a chave privada no repositório.
+
+No APK, o Service Worker do PWA não é registrado nem executado. O esquema local Android usa uma origem `http://localhost` separada da origem HTTPS anterior, impedindo que um Service Worker legado da PWA controle a navegação do WebView ou redirecione o aplicativo para o GitHub Pages. A PWA mantém seu Service Worker e seus mecanismos de atualização/offline no domínio publicado.
+
+O pacote Android reutiliza as funcionalidades web disponíveis no WebView. O APK inclui solicitação de permissões de câmera, localização e notificações. Para patrulhamento, usa um serviço Android nativo em primeiro plano, com notificação persistente e localização no próprio aparelho; não transmite coordenadas para servidor. O serviço é gratuito e utiliza APIs nativas do Android. O rastreamento contínuo depende de o usuário conceder localização e de o Android não restringir o aplicativo por economia de bateria. A PWA mantém o comportamento de localização do navegador.
+
+
+O acesso às fotos do Google Drive é feito pelo endpoint autenticado `backup-drive/photo`, usando a sessão do usuário. Links `drive.google.com` são convertidos para identificadores de arquivo e não são carregados diretamente como miniaturas públicas, pois os arquivos podem estar privados. As fotos recebidas são guardadas no cache local do aparelho.
+
+Para gerar APK assinado de produção, configure os secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEY_PASSWORD` em **Settings → Secrets and variables → Actions**. O arquivo e as credenciais da chave inicial são fornecidos separadamente ao responsável pelo projeto; mantenha cópias seguras e nunca os publique. Sem esses secrets, o fluxo gera somente o APK de depuração.
+
+
+No APK Android, o carregamento de fotos e PDFs privados usa a camada HTTP nativa do Capacitor. Os PDFs de mandados são apresentados em um leitor interno baseado em PDF.js, evitando abrir uma janela externa em branco no WebView. A PWA continua usando o transporte HTTP padrão do navegador.

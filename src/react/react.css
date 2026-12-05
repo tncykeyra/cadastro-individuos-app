@@ -221,3 +221,6 @@
 .react-legacy-host:has(.patrol-map-page){padding:0;overflow:hidden}
 .react-legacy-host .patrol-map-page{height:calc(100dvh - 245px);min-height:300px}
 @media(max-width:700px){.react-bottom-nav{bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 20px)}.react-main{padding-bottom:92px}.react-content:has(.patrol-map-page){padding:14px 10px 10px}.react-content:has(.patrol-map-page) .react-page-heading{display:none}.react-legacy-host .patrol-map-page{height:calc(100dvh - 190px);min-height:290px}}
+
+
+.react-record-avatar{overflow:hidden;padding:0}.react-record-avatar img{width:100%;height:100%;object-fit:cover;display:block}.react-detail-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin:18px 0 22px}.react-detail-gallery a{min-width:0;display:flex;flex-direction:column;gap:6px;color:inherit;text-decoration:none}.react-detail-gallery img{width:100%;height:180px;object-fit:contain;background:var(--surface-muted,#f1f3f4);border:1px solid var(--border,#d9dee2);border-radius:12px}.react-detail-gallery small{font-size:12px;color:var(--text-muted,#667085)}

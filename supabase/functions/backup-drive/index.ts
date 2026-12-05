@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const REDIRECT_URI = "https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive/oauth/callback";
 const APP_RETURN = "https://tncykeyra.github.io/cadastro-individuos-app/?drive=connected#";
-const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "http://localhost:5173", "http://127.0.0.1:5173"]);
+const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "https://localhost", "capacitor://localhost", "http://localhost:5173", "http://127.0.0.1:5173"]);
 const jsonHeaders = { "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin" };
 
 function response(body: unknown, status = 200, origin = "") {
@@ -716,24 +716,22 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
       const fileId = url.searchParams.get("id") || "";
       if (!actor || !/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return response({ error: "Acesso não autorizado." }, 401, origin);
       const drivePath = `drive:${fileId}`;
-      const { data: galleryReference, error: galleryError } = await actor.client.from("record_photos").select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
-      if (galleryError) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
-      let allowed = Boolean(galleryReference);
+      // A leitura de record_photos pode ser bloqueada por RLS em perfis de consulta.
+      // A autorização da foto deve aceitar qualquer vínculo visível do próprio cadastro.
+      let allowed = false;
+      const galleryReference = await actor.client.from("record_photos").select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
+      allowed = Boolean(galleryReference.data);
       if (!allowed) {
-        // Some existing covers are stored only in the record's canonical photo_path/photo_paths fields.
-        // Query through the authenticated client so each lookup remains constrained by the existing RLS policies.
-        const references = await Promise.all(([["people", "photo_path"], ["vehicles", "photo_path"]] as const).map(([table, column]) =>
-          actor.client.from(table).select("id").eq(column, drivePath).limit(1).maybeSingle()
-        ));
-        if (references.some((result) => result.error)) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
-        allowed = references.some((result) => Boolean(result.data));
+        for (const table of ["people", "vehicles"] as const) {
+          const result = await actor.client.from(table).select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
+          if (result.data) { allowed = true; break; }
+        }
       }
       if (!allowed) {
-        const legacyReferences = await Promise.all((["people", "vehicles"] as const).map((table) =>
-          actor.client.from(table).select("id").contains("photo_paths", [drivePath]).limit(1).maybeSingle()
-        ));
-        if (legacyReferences.some((result) => result.error)) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
-        allowed = legacyReferences.some((result) => Boolean(result.data));
+        for (const table of ["people", "vehicles"] as const) {
+          const result = await actor.client.from(table).select("id").contains("photo_paths", [drivePath]).limit(1).maybeSingle();
+          if (result.data) { allowed = true; break; }
+        }
       }
       if (!allowed) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
       const { accessToken } = await driveCredentials(actor.admin);
