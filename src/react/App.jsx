@@ -330,11 +330,20 @@ export default function App() {
     try {
       const kind = page === 'people' ? 'people' : 'vehicles';
       const columns = kind === 'people'
-        ? 'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,notes,occurrence_notes,occurrence_reference,created_at'
-        : 'id,plate,make,model,color,notes,created_at';
+        ? 'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,created_at,photo_path,photo_paths,photo_position'
+        : 'id,plate,make,model,color,notes,created_at,photo_path,photo_paths,photo_position';
       const result = await supabase.from(kind).select(columns).eq('id', id).eq('city_id', activeCity.id).is('archived_at', null).single();
       if (result.error) throw result.error;
-      setSelected({ kind, data: result.data });
+      const gallery = await supabase.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity', kind).eq('entity_id', id).order('created_at', { ascending: true });
+      const sources = gallery.error ? [] : (gallery.data || []);
+      if (Array.isArray(result.data.photo_paths)) sources.push(...result.data.photo_paths.map((photoPath) => ({ photo_path: photoPath })));
+      if (result.data.photo_path) sources.push({ photo_path: result.data.photo_path, is_cover: true, crop_position: result.data.photo_position });
+      const unique = [...new Map(sources.filter((photo) => photo && photo.photo_path).map((photo) => [String(photo.photo_path), photo])).values()];
+      const photos = await Promise.all(unique.map(async (photo) => { const url = await resolvePhoto(photo.photo_path); return { ...photo, url }; }));
+      const usable = photos.filter((photo) => photo.url);
+      const coverPath = String(result.data.photo_path || '');
+      usable.sort((a, b) => Number((String(b.photo_path) === coverPath) || b.is_cover) - Number((String(a.photo_path) === coverPath) || a.is_cover));
+      setSelected({ kind, data: result.data, photos: usable });
     } catch (detailError) {
       setError(cleanError(detailError));
     } finally {
