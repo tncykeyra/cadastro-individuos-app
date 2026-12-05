@@ -3,6 +3,7 @@ run-name: APK Android ${{ github.ref_name }} — Cadastro Criminal
 on:
   push:
     branches:
+      - main
       - feat/android-capacitor-apk-20261205
   workflow_dispatch:
 permissions:
