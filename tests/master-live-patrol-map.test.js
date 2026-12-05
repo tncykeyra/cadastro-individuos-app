@@ -10,8 +10,8 @@ const [map, styles] = await Promise.all([
 test('mapa de patrulhamento oferece alternância entre primeira pessoa e visão norte', () => {
   assert.match(map, /id="patrolViewMode"/);
   assert.match(map, /viewMode\.textContent=firstPerson\?'1ª pessoa':'Visão norte'/);
-  assert.match(map, /map\.setHeading\(heading/);
-  assert.match(map, /map\.setBearing\(0\)/);
+  assert.match(map, /map\.setBearing\?\.\(heading\)/);
+  assert.match(map, /map\.setBearing\?\.\(0\)/);
 });
 
 test('orientação prioriza rumo do GPS em deslocamento e usa bússola como apoio', () => {
@@ -27,4 +27,11 @@ test('marcador permanece na posição real e o mapa enquadra a área à frente',
   assert.match(map, /followEnabled=false/);
   assert.match(map, /followEnabled=true/);
   assert.match(styles, /\.patrol-device-marker/);
+});
+
+test('falha no plugin de rotação não bloqueia o acompanhamento GPS', () => {
+  assert.match(map, /loadMapRotation\(\)\.then\(available/);
+  assert.doesNotMatch(map, /if\(!window\.L\.Map\.prototype\.setHeading\)throw/);
+  assert.match(map, /navigator\.geolocation\.watchPosition/);
+  assert.match(map, /map\.setBearing\?\.\(heading\)/);
 });
