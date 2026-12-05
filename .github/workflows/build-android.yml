@@ -118,8 +118,10 @@ jobs:
           code = main.read_text()
           if 'PatrolBackgroundPlugin' not in code:
               code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;')
+          if 'WindowCompat.setDecorFitsSystemWindows' not in code:
+              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import androidx.core.view.WindowCompat;' + chr(10) + 'import androidx.core.view.WindowInsetsControllerCompat;' + chr(10) + 'import android.graphics.Color;' + chr(10) + 'import android.os.Build;')
               needle = 'public class MainActivity extends BridgeActivity {'
-              block = needle + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '    }'
+              block = needle + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '        getWindow().setStatusBarColor(Color.rgb(80, 89, 94));' + chr(10) + '        getWindow().setNavigationBarColor(Color.WHITE);' + chr(10) + '        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getWindow().setNavigationBarContrastEnforced(false);' + chr(10) + '        WindowInsetsControllerCompat bars = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());' + chr(10) + '        bars.setAppearanceLightStatusBars(false);' + chr(10) + '        bars.setAppearanceLightNavigationBars(true);' + chr(10) + '        registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '    }'
               if needle not in code:
                   raise SystemExit('Declaração padrão de MainActivity não encontrada')
               code = code.replace(needle, block, 1)
