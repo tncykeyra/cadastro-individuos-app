@@ -16,7 +16,7 @@ export function safeFiscalizationUrl(value) {
   } catch { return ''; }
 }
 
-function guideNeedsSourceReview(guide) {
+export function guideNeedsSourceReview(guide) {
   const source = normalizeFiscalizationSearch(guide?.source_note || '');
   return /transcricao|imagem|anotacao|nao valid|confirmar|conferir|baixa confianca|nao constitui|validar|resumo editorial/.test(source);
 }
