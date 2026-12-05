@@ -66,6 +66,8 @@ O login Android usa PKCE e abre a autenticação no navegador do sistema. O reto
 
 O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica um único APK assinado de lançamento como artefato do GitHub Actions. Não é gerado nem publicado APK de depuração. A chave de assinatura permanente é obrigatória para garantir que as atualizações possam ser instaladas sobre a versão anterior; não armazene a chave privada no repositório.
 
+No APK, o Service Worker do PWA não é registrado nem executado. O esquema local Android usa uma origem `http://localhost` separada da origem HTTPS anterior, impedindo que um Service Worker legado da PWA controle a navegação do WebView ou redirecione o aplicativo para o GitHub Pages. A PWA mantém seu Service Worker e seus mecanismos de atualização/offline no domínio publicado.
+
 O pacote Android reutiliza as funcionalidades web disponíveis no WebView. O APK inclui solicitação de permissões de câmera, localização e notificações. Para patrulhamento, usa um serviço Android nativo em primeiro plano, com notificação persistente e localização no próprio aparelho; não transmite coordenadas para servidor. O serviço é gratuito e utiliza APIs nativas do Android. O rastreamento contínuo depende de o usuário conceder localização e de o Android não restringir o aplicativo por economia de bateria. A PWA mantém o comportamento de localização do navegador.
 
 
