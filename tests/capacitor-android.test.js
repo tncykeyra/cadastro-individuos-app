@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.16');
+  assert.equal(parsed.version, '2.53.17');
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
@@ -189,4 +189,15 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
   assert.match(workflow, /softprops\/action-gh-release/);
   assert.match(workflow, /contents: write/);
+});
+
+test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estreitas', async () => {
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /styles\.css\?v=179/);
+  assert.match(css, /Cabeçalho compacto e nativo para Android/);
+  assert.match(css, /\.topbar \.top-title/);
+  assert.match(css, /\.topbar \.app-update-button/);
+  assert.match(css, /\.app-shell>#themeToggle/);
+  assert.match(css, /max-width:360px/);
 });
