@@ -59,7 +59,7 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /PatrolBackgroundPlugin/);
   assert.match(workflow, /assembleRelease/);
   assert.doesNotMatch(workflow, /assembleDebug/);
-  assert.match(workflow, /cadastro-criminal-android-2\.53\.04/);
+  assert.match(workflow, /cadastro-criminal-android-2\.53\.05/);
   assert.match(workflow, /app-release\.apk/);
   assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
   assert.match(workflow, /upload-artifact@v4/);
