@@ -148,7 +148,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          const match = /^(\\d+)\\.(\\d+)\\.(\\d+)$/.exec(String(version || ''));
+          const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version || ''));
           if (!match) throw new Error('Versão inválida no package.json: ' + version);
           const [, major, minor, patch] = match.map(Number);
           if (minor > 99 || patch > 99) throw new Error('A versão precisa seguir major.minor.patch, com minor e patch até 99.');
@@ -156,13 +156,13 @@ jobs:
           if (!Number.isSafeInteger(versionCode) || versionCode <= 0) throw new Error('versionCode inválido.');
           const gradlePath = 'android/app/build.gradle';
           let gradle = fs.readFileSync(gradlePath, 'utf8');
-          if (!/versionCode\\s+\\d+/.test(gradle) || !/versionName\\s+"[^"]+"/.test(gradle)) {
+          if (!/versionCode\s+\d+/.test(gradle) || !/versionName\s+"[^"]+"/.test(gradle)) {
             throw new Error('Não foi possível localizar versionCode/versionName no build.gradle.');
           }
-          gradle = gradle.replace(/versionCode\\s+\\d+/, 'versionCode ' + versionCode);
-          gradle = gradle.replace(/versionName\\s+"[^"]+"/, 'versionName "' + version + '"');
+          gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ' + versionCode);
+          gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "' + version + '"');
           fs.writeFileSync(gradlePath, gradle);
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\\nversion_code=' + versionCode + '\\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\nversion_code=' + versionCode + '\n');
           console.log('Versão web/APK: ' + version + ' | versionCode: ' + versionCode);
           NODE
       - name: Validar assinatura de lançamento
