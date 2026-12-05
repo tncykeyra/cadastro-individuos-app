@@ -296,8 +296,10 @@ export default function App() {
           .order(kind === 'people' ? 'full_name' : 'plate').limit(50);
       }
       if (result.error) throw result.error;
+      const rows = result.data || [];
+      const withPhotos = await Promise.all(rows.map(async (record) => { const photo_url = await resolvePhoto(record.photo_path); return { ...record, photo_url }; }));
       if (requestId !== recordsRequestRef.current) return;
-      setRecords(result.data || []);
+      setRecords(withPhotos);
     } catch (loadError) {
       if (requestId !== recordsRequestRef.current) return;
       setRecords([]);
