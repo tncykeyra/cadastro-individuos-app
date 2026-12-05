@@ -1,0 +1,73 @@
+name: Gerar APK Android
+run-name: APK Android ${{ github.ref_name }} — Cadastro Criminal
+on:
+  push:
+    branches:
+      - feat/android-capacitor-apk-20261205
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Conferir configuração do Supabase
+        run: node -e 'for (const k of ["VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY"]) if (!process.env[k]) { console.error("Configure o secret "+k); process.exit(1) }'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Executar testes
+        run: npm test
+      - name: Compilar aplicação web
+        run: npm run build
+      - name: Criar projeto Android Capacitor
+        run: npx cap add android
+      - name: Sincronizar aplicação com Android
+        run: npx cap sync android
+      - name: Configurar retorno seguro do login Google
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('android/app/src/main/AndroidManifest.xml')
+          xml = path.read_text()
+          marker = '<intent-filter android:label="capacitor-auth">'
+          if marker not in xml:
+              intent = '''<intent-filter android:label="capacitor-auth">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="br.com.cadastrocriminal.app" android:host="auth" android:path="/callback" />
+                      </intent-filter>'''
+              xml = xml.replace('</activity>', intent + '\n        </activity>', 1)
+              path.write_text(xml)
+          PY
+      - name: Definir versão do APK
+        run: |
+          sed -i 's/versionCode [0-9]*/versionCode 25301/' android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "2.53.01"/' android/app/build.gradle
+      - name: Compilar APK de instalação
+        run: |
+          cd android
+          ./gradlew assembleDebug --no-daemon
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadastro-criminal-android-2.53.01
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
