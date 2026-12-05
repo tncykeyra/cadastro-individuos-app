@@ -3,36 +3,45 @@ import './master-live-patrol-map.css';
 const LEAFLET_CSS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 const ROTATE_JS='https://unpkg.com/@tomickigrzegorz/leaflet-rotate@0.3.0/dist/leaflet-rotate.umd.min.js';
-let leafletPromise;
+let leafletPromise,rotatePromise;
 function loadScript(src,selector){
   return new Promise((resolve,reject)=>{
-    let script=document.querySelector(selector);
+    let script=document.querySelector(selector)||document.querySelector('script[src="'+src+'"]');
     if(script?.dataset.loaded==='true'){resolve();return}
-    if(!script){script=document.createElement('script');script.src=src;script.async=true;script.dataset.patrolScript='';document.head.append(script)}
+    if(!script){
+      script=document.createElement('script');script.src=src;script.async=true;
+      if(selector==='[data-patrol-leaflet-js]')script.dataset.patrolLeafletJs='';
+      if(selector==='[data-patrol-rotate-js]')script.dataset.patrolRotateJs='';
+      document.head.append(script);
+    }
     const loaded=()=>{script.dataset.loaded='true';resolve()};
-    const failed=()=>reject(new Error('Não foi possível carregar o componente de orientação do mapa.'));
+    const failed=()=>reject(new Error('Não foi possível carregar um componente do mapa.'));
     script.addEventListener('load',loaded,{once:true});
     script.addEventListener('error',failed,{once:true});
   });
 }
 function loadLeaflet(){
-  if(window.L?.Map?.prototype?.setHeading)return Promise.resolve(window.L);
+  if(window.L?.Map)return Promise.resolve(window.L);
   if(leafletPromise)return leafletPromise;
   leafletPromise=new Promise(async(resolve,reject)=>{
     try{
       if(!document.querySelector('[data-patrol-leaflet-css]')){
         const link=document.createElement('link');link.rel='stylesheet';link.href=LEAFLET_CSS;link.dataset.patrolLeafletCss='';document.head.append(link);
       }
-      if(!window.L)await loadScript(LEAFLET_JS,'[data-patrol-leaflet-js]');
-      const leafletScript=document.querySelector('[data-patrol-leaflet-js]')||document.querySelector('script[src="'+LEAFLET_JS+'"]');
-      if(leafletScript)leafletScript.dataset.loaded='true';
+      await loadScript(LEAFLET_JS,'[data-patrol-leaflet-js]');
       if(!window.L?.Map)throw new Error('A biblioteca do mapa não foi carregada.');
-      await loadScript(ROTATE_JS,'[data-patrol-rotate-js]');
-      if(!window.L.Map.prototype.setHeading)throw new Error('O recurso de orientação do mapa não ficou disponível.');
       resolve(window.L);
-    }catch(error){reject(error)}
+    }catch(error){leafletPromise=null;reject(error)}
   });
   return leafletPromise;
+}
+function loadMapRotation(){
+  if(window.L?.Map?.prototype?.setBearing)return Promise.resolve(true);
+  if(rotatePromise)return rotatePromise;
+  rotatePromise=loadScript(ROTATE_JS,'[data-patrol-rotate-js]')
+    .then(()=>Boolean(window.L?.Map?.prototype?.setBearing))
+    .catch(()=>false);
+  return rotatePromise;
 }
 function distanceMeters(a,b){
   const rad=v=>v*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lng-a.lng);
@@ -79,7 +88,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   function applyHeading(){
     if(!map||!firstPerson)return;
     const heading=activeHeading();
-    if(Number.isFinite(heading)){lastHeading=heading;map.setHeading(heading,{ease:.16,deadzone:1.5})}
+    if(Number.isFinite(heading)){lastHeading=heading;map.setBearing?.(heading)}
   }
   function centerForPoint(point){
     if(firstPerson){
@@ -139,6 +148,8 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     if(!window.isSecureContext){setState('Conexão não segura','error');loading.textContent='A localização exige HTTPS.';onError('A localização exige uma conexão HTTPS.');return}
     try{
       const L=await loadLeaflet();if(disposed)return;
+      // A rotação é opcional: falha no plugin nunca pode impedir a inicialização do GPS.
+      await loadMapRotation();if(disposed)return;
       map=L.map('patrolLiveMap',{rotate:true,zoomControl:true,preferCanvas:true,touchRotate:false,dragRotate:false,shiftKeyRotate:false,rotateControl:false}).setView([-22.32,-49.07],15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
       const markerIcon=L.divIcon({className:'patrol-device-marker-wrap',html:'<span class="patrol-device-marker"><span></span></span>',iconSize:[34,42],iconAnchor:[17,21]});
@@ -148,7 +159,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       viewMode.addEventListener('click',async()=>{
         firstPerson=!firstPerson;
         if(firstPerson){await requestCompassPermission();bindOrientation();gpsHeading=null}
-        else{map.stopHeadingUp?.();map.setBearing(0)}
+        else{map.stopHeadingUp?.();map.setBearing?.(0)}
         updateModeUi();
         if(marker){followEnabled=true;const p=marker.getLatLng();updateMapPosition({lat:p.lat,lng:p.lng})}
       });
