@@ -2497,3 +2497,65 @@ body.readonly-viewer .record-edit-actions {
 .app-update-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .app-update-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:620px){.app-update-button{right:68px;width:42px;height:42px}}
+
+/* Cabeçalho compacto e nativo para Android/iOS: hierarquia à esquerda e ações agrupadas à direita. */
+@media(max-width:899px){
+  .topbar{
+    height:64px!important;min-height:64px!important;
+    display:flex!important;align-items:center!important;justify-content:flex-start!important;
+    padding:0 12px!important;gap:0!important;
+    background:var(--brand,#50595e)!important;
+    box-shadow:0 2px 8px #00000020!important;
+    isolation:isolate;
+  }
+  .topbar .menu-toggle{
+    position:absolute!important;left:12px!important;top:50%!important;
+    transform:translateY(-50%)!important;width:42px!important;height:42px!important;
+    display:grid!important;place-items:center!important;padding:4px!important;
+    border-radius:13px!important;background:#ffffff12!important;
+  }
+  .topbar .header-brand-mark{width:32px!important;height:32px!important;flex:0 0 32px!important}
+  .topbar .header-brand-mark .menu-toggle-mark{width:30px!important;height:30px!important}
+  .topbar .top-title{
+    position:relative!important;left:auto!important;right:auto!important;top:auto!important;
+    transform:none!important;margin:0 0 0 52px!important;
+    width:auto!important;max-width:none!important;min-width:0!important;flex:1 1 auto!important;
+    padding:0 8px 0 0!important;text-align:left!important;
+    font-size:clamp(.92rem,3.8vw,1.05rem)!important;font-weight:700!important;
+    line-height:1.2!important;letter-spacing:-.02em!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  .topbar .help-header-button{
+    position:absolute!important;right:154px!important;top:50%!important;
+    transform:translateY(-50%)!important;width:40px!important;height:40px!important;
+    min-width:40px!important;padding:0!important;margin:0!important;
+    display:grid!important;place-items:center!important;
+    border:1px solid #ffffff35!important;border-radius:12px!important;
+    background:#ffffff12!important;color:#fff!important;
+  }
+  .topbar .help-header-label{display:none!important}
+  .topbar .help-header-symbol{font-size:1.2rem!important;line-height:1!important}
+  .topbar .app-update-button{
+    position:absolute!important;right:62px!important;top:50%!important;
+    transform:translateY(-50%)!important;width:40px!important;height:40px!important;
+    border:1px solid #ffffff35!important;border-radius:12px!important;
+    background:#ffffff12!important;padding:8px!important;
+  }
+  .app-shell>#themeToggle{
+    position:absolute!important;top:50%!important;right:10px!important;
+    transform:translateY(-50%)!important;width:40px!important;height:40px!important;
+    padding:8px!important;border:1px solid #ffffff35!important;border-radius:12px!important;
+    background:#ffffff12!important;z-index:8!important;
+  }
+  .topbar .install-button{right:204px!important;max-width:110px!important}
+  .topbar :is(.menu-toggle,.help-header-button,.app-update-button),
+  .app-shell>#themeToggle{ -webkit-tap-highlight-color:transparent;touch-action:manipulation }
+  .topbar :is(.menu-toggle,.help-header-button,.app-update-button):focus-visible,
+  .app-shell>#themeToggle:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}
+}
+@media(max-width:360px){
+  .topbar .help-header-button{right:146px!important;width:36px!important;height:36px!important;min-width:36px!important}
+  .topbar .app-update-button{right:56px!important;width:36px!important;height:36px!important}
+  .app-shell>#themeToggle{right:8px!important;width:36px!important;height:36px!important}
+  .topbar .top-title{font-size:.9rem!important}
+}
