@@ -2076,8 +2076,9 @@ async function reviewWarrantMatch(button){
 }
 async function openWarrantDocument(path){
   if(!['admin','operator'].includes(state.profile?.role))throw new Error('Apenas usuários autorizados podem abrir documentos.');
-  const tab=window.open('about:blank','_blank');
-  try{const bytes=await loadWarrantPdfBytes(path);const blob=new Blob([bytes],{type:'application/pdf'});const url=URL.createObjectURL(blob);if(tab)tab.location=url;else window.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000)}catch(error){tab?.close();throw error}
+  const bytes=await loadWarrantPdfBytes(path);
+  const {openPdfViewer}=await import('./pdf-viewer.js');
+  await openPdfViewer(bytes,{title:'Documento do mandado'});
 }
 async function readWarrantPdf(){
   if(!isAdmin())throw new Error('Apenas administradores podem ler uma peça.');
