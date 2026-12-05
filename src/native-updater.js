@@ -5,6 +5,7 @@ const APP_VERSION = String(packageJson.version || '0.0.0');
 const RELEASE_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases/latest';
 const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
+const LAST_DECLINED_KEY = 'cadastro-criminal-update-declined-at';
 
 function compareVersions(left, right) {
   const a = String(left).split('.').map(Number);
@@ -34,10 +35,13 @@ export async function checkNativeAppUpdate({ silent = true } = {}) {
       item.browser_download_url.startsWith('https://')
     );
     if (!asset) throw new Error('A versão mais recente ainda não possui APK publicado.');
+    const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
+    if (declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
       `Há uma atualização do Cadastro Criminal disponível.\\n\\nVersão instalada: ${APP_VERSION}\\nNova versão: ${match[1]}\\n\\nDeseja baixar e instalar agora?`
     );
-    if (!accepted) return false;
+    if (!accepted) { localStorage.setItem(LAST_DECLINED_KEY, String(Date.now())); return false; }
+    localStorage.removeItem(LAST_DECLINED_KEY);
     await AppUpdater.downloadAndInstall({ url: asset.browser_download_url });
     return true;
   } catch (error) {
