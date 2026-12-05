@@ -50,3 +50,20 @@ Requer Node.js 20 ou superior. Copie `.env.example` para `.env`, preencha as dua
 ## Antes de usar dados reais
 
 Os prints contêm CPF, endereços, fotos e informações sobre ocorrências. Não cadastre dados reais até que o responsável confirme finalidade, autorização de tratamento, retenção, correção e eliminação. A LGPD prevê um regime específico para dados tratados exclusivamente para segurança pública/investigação penal e impõe condições ao tratamento privado; confirme o enquadramento com a área jurídica ou encarregado antes de operar a base real.
+
+
+## Aplicativo Android (APK) em paralelo à PWA
+
+O Android usa Capacitor e empacota a mesma saída web do projeto. A PWA continua sendo publicada pelo fluxo `.github/workflows/deploy-pages.yml`; o APK é compilado separadamente pelo fluxo `.github/workflows/build-android.yml`. Os dois clientes usam o mesmo projeto Supabase e as mesmas regras de acesso. O pacote Android permanente é `br.com.cadastrocriminal.app`.
+
+Antes de testar o login Google no APK, adicione exatamente este endereço em **Supabase → Authentication → URL Configuration → Redirect URLs**:
+
+```
+br.com.cadastrocriminal.app://auth/callback
+```
+
+O login Android usa PKCE e abre a autenticação no navegador do sistema. O retorno é encaminhado ao aplicativo pelo esquema nativo. O login da PWA continua usando o endereço HTTPS publicado e não muda.
+
+O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica o APK de teste como artefato do GitHub Actions. A primeira compilação gera um APK de depuração instalável. Para distribuir atualizações de produção sem desinstalar a versão anterior, é necessário configurar uma chave de assinatura de lançamento permanente como secrets do GitHub Actions; não armazene a chave privada no repositório.
+
+O pacote Android reutiliza as funcionalidades web disponíveis no WebView. A continuidade do GPS com o aplicativo em segundo plano ou com a tela bloqueada exige um serviço Android nativo em primeiro plano e permissões próprias; o rastreamento por Geolocation da PWA não garante esse comportamento. Essa extensão deve ser validada separadamente antes de ser anunciada como rastreamento contínuo em segundo plano.
