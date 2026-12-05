@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/android-capacitor-apk-20261205
+      - fix/android-native-media-gps-permissions-20261205
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,7 +48,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           source = Path('android-native')
           java_dir = Path('android/app/src/main/java/br/com/cadastrocriminal/app')
           java_dir.mkdir(parents=True, exist_ok=True)
@@ -66,10 +66,10 @@ jobs:
           for permission in permissions:
               tag = f'<uses-permission android:name="{permission}" />'
               if permission not in xml:
-                  xml = xml.replace('<application', tag + '\\n    <application', 1)
+                  xml = xml.replace('<application', tag + chr(10) + '    <application', 1)
           service = '<service android:name="br.com.cadastrocriminal.app.PatrolLocationService" android:enabled="true" android:exported="false" android:foregroundServiceType="location" />'
           if 'PatrolLocationService' not in xml:
-              xml = xml.replace('</application>', '    ' + service + '\\n</application>', 1)
+              xml = xml.replace('</application>', '    ' + service + chr(10) + '</application>', 1)
           manifest.write_text(xml)
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
@@ -77,8 +77,12 @@ jobs:
           main = mains[0]
           code = main.read_text()
           if 'PatrolBackgroundPlugin' not in code:
-              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;\\nimport br.com.cadastrocriminal.app.PatrolBackgroundPlugin;')
-              code = re.sub(r'(public class MainActivity extends BridgeActivity \\{)', r'\\1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PatrolBackgroundPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }', code, count=1)
+              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;')
+              needle = 'public class MainActivity extends BridgeActivity {'
+              block = needle + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '    }'
+              if needle not in code:
+                  raise SystemExit('Declaração padrão de MainActivity não encontrada')
+              code = code.replace(needle, block, 1)
               main.write_text(code)
           PY
       - name: Configurar retorno seguro do login Google
