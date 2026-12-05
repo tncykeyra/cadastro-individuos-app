@@ -2432,3 +2432,63 @@ body.readonly-viewer .record-edit-actions {
  #mainContent:has(.fiscalization-tabs) .fiscalization-detail-section .fiscalization-content{font-size:1rem;line-height:1.75}
 }
 @media(prefers-reduced-motion:reduce){#mainContent:has(.fiscalization-tabs) *{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Fiscalização — cartões de orientação no tema claro.
+   Evita herdar o fundo escuro dos botões globais, que reduzia o contraste do título. */
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-card{
+  background:#ffffff!important;
+  color:#20272b!important;
+  border-color:#cbd2d5!important;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-open{
+  display:flex!important;
+  width:100%;
+  min-height:112px;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  padding:20px!important;
+  border:1px solid #d5dcdf!important;
+  border-radius:12px!important;
+  background:#f7f9f9!important;
+  color:#20272b!important;
+  text-align:left;
+  box-shadow:none!important;
+  opacity:1!important;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-open:hover{
+  background:#eef2f3!important;
+  border-color:#9ca9ae!important;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-copy,
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-copy strong{
+  color:#20272b!important;
+  opacity:1!important;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-copy .fiscalization-summary{
+  color:#4d585e!important;
+  opacity:1!important;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-arrow{
+  flex:0 0 34px;
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border:1px solid #cbd2d5!important;
+  border-radius:50%;
+  background:#e9eef0!important;
+  color:#263238!important;
+  font-size:1.35rem;
+}
+:root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-card :is(.fiscalization-category,.fiscalization-review-badge){
+  opacity:1!important;
+}
+@media(max-width:620px){
+  :root:not([data-theme="dark"]) #mainContent:has(.fiscalization-tabs) .fiscalization-guide-open{
+    min-height:104px;
+    padding:16px!important;
+    gap:12px;
+  }
+}
