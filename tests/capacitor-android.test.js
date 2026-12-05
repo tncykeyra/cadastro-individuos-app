@@ -23,8 +23,13 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.04');
+  assert.equal(parsed.version, '2.53.05');
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
+});
+
+test('APK Android oculta a instalação PWA no cabeçalho e mantém o botão no navegador', () => {
+  assert.match(main, /if\\(Capacitor\\.isNativePlatform\\(\\)\\)\\{if\\(installButton\\)installButton\\.hidden=true\\}else\\{/);
+  assert.match(main, /beforeinstallprompt/);
 });
 
 test('APK Android não registra nem executa o Service Worker do PWA', () => {
