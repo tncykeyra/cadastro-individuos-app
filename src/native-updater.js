@@ -17,7 +17,7 @@ function compareVersions(left, right) {
   return 0;
 }
 
-export async function checkNativeAppUpdate({ silent = true } = {}) {
+export async function checkNativeAppUpdate({ silent = true, force = false } = {}) {
   if (!Capacitor.isNativePlatform() || checkInProgress || !navigator.onLine) return false;
   checkInProgress = true;
   try {
@@ -36,7 +36,7 @@ export async function checkNativeAppUpdate({ silent = true } = {}) {
     );
     if (!asset) throw new Error('A versão mais recente ainda não possui APK publicado.');
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
-    if (declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
+    if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
       `Há uma atualização do Cadastro Criminal disponível.\n\nVersão instalada: ${APP_VERSION}\nNova versão: ${match[1]}\n\nDeseja baixar e instalar agora?`
     );
