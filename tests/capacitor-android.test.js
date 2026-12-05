@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const [pkg, config, main, workflow, readme] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  readFile(new URL('../capacitor.config.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
   readFile(new URL('../README.md', import.meta.url), 'utf8'),
@@ -16,7 +16,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
   assert.match(config, /appId: 'br\.com\.cadastrocriminal\.app'/);
-  assert.match(config, /webDir: 'dist'/);
+  assert.equal(JSON.parse(config).webDir, 'dist');
 });
 
 test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
