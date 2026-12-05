@@ -1,5 +1,8 @@
+import { Capacitor } from '@capacitor/core';
+import { subscribePatrolLocation } from './patrol-location.js';
+
 const NOMINATIM='https://nominatim.openstreetmap.org';
-let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0,lastReverseAt=0,lastReverseCoords=null,lastPosition=null;
+let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0,lastReverseAt=0,lastReverseCoords=null,lastPosition=null,patrolUnsubscribe=null;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadLeaflet(){
@@ -18,7 +21,7 @@ function bearingBetween(a,b){const r=Math.PI/180,y=Math.sin((b.lng-a.lng)*r)*Mat
 function status(text){const el=$('[data-nearby-status]');if(el)el.textContent=text;const street=$('#nearbyStreet');if(street&&street.textContent==='Aguardando GPS…'&&/GPS|localiza|posição/i.test(text))street.textContent=text}
 async function nominatim(path){const wait=Math.max(0,1100-(Date.now()-lastGeoRequest));if(wait)await new Promise(r=>setTimeout(r,wait));lastGeoRequest=Date.now();const response=await fetch(NOMINATIM+path,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error('Serviço de geocodificação indisponível ('+response.status+').');return response.json()}
 function stopWatch(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
-function clearMap(){stopWatch();if(activeMap){activeMap.remove();activeMap=null}nearbyState=null;lastPosition=null}
+function clearMap(){stopWatch();if(patrolUnsubscribe){patrolUnsubscribe();patrolUnsubscribe=null}if(activeMap){activeMap.remove();activeMap=null}nearbyState=null;lastPosition=null}
 export async function renderNearbyMap(client,{cityId,cityName,onOpenPerson,resolvePhoto,canGeocode=true}){
  clearMap();
  const {data,error}=await client.from('people').select('id,full_name,photo_path,address_primary,address_secondary,additional_addresses,geo_latitude,geo_longitude').eq('city_id',cityId).is('archived_at',null).order('full_name').limit(2000);
@@ -72,6 +75,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
    if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
    const first=!nearbyState.user;firstFix=true;setUser(latitude,longitude,heading,speed);const immediateStreet=$('#nearbyStreet');if(first&&immediateStreet)immediateStreet.textContent='Posição obtida · identificando a rua…';
    const currentGps=gpsStatus();if(currentGps)currentGps.textContent='GPS ativo · precisão '+(Number.isFinite(accuracy)?Math.round(accuracy)+' m':'disponível')+(Number.isFinite(speed)&&speed>=0?' · '+(speed*3.6).toFixed(0)+' km/h':'');
+   if(Number.isFinite(accuracy)&&accuracy>50){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='Sinal impreciso ('+Math.round(accuracy)+' m). Aguardando GPS mais preciso…';status('A posição recebida tem baixa precisão. O endereço da rua não será atualizado até melhorar o sinal.');return}
    const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.03;
    if(moved||Date.now()-lastReverseAt>90000){
     lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};
@@ -88,10 +92,25 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
    if(!firstFix){if(currentGps)currentGps.textContent=err?.code===1?'Permissão negada':'Aguardando sinal GPS';if(currentStreet)currentStreet.textContent=message;status(message)}
    else status('O sinal GPS oscilou. Mantendo a última posição conhecida enquanto o aparelho tenta atualizar.');
   };
-  // Solicita uma posição pontual para não depender apenas da primeira entrega do watchPosition.
-  navigator.geolocation.getCurrentPosition(onPosition,onError,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
-  watchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,timeout:25000,maximumAge:3000});
-  setTimeout(()=>{if(!firstFix&&nearbyState&&Date.now()-watchStartedAt>=14000){const currentGps=gpsStatus(),currentStreet=$('#nearbyStreet');if(currentGps)currentGps.textContent='GPS sem resposta';if(currentStreet)currentStreet.textContent='Ainda não recebemos a posição. Verifique a permissão e o sinal GPS.';status('O aparelho ainda não forneceu a localização. Confira: localização ativada, permissão do navegador e sinal GPS em área aberta.')}},14500);
+  if(Capacitor.isNativePlatform()){
+   // O APK deve consumir o GPS nativo compartilhado (incluindo o serviço em primeiro plano).
+   // Não usar navigator.geolocation no WebView: ele pode retornar apenas a posição aproximada da rede.
+   if(patrolUnsubscribe)patrolUnsubscribe();
+   patrolUnsubscribe=subscribePatrolLocation(snapshot=>{
+    if(!nearbyState||!activeMap)return;
+    if(snapshot.status==='active'&&snapshot.position){
+     const p=snapshot.position;
+     onPosition({coords:{latitude:p.lat,longitude:p.lng,accuracy:p.accuracy,heading:p.heading,speed:p.speed},timestamp:p.timestamp});
+    }else if(snapshot.status==='denied'||snapshot.status==='lost'){
+     onError({code:snapshot.status==='denied'?1:2});
+    }
+   });
+  }else{
+   if(!navigator.geolocation){onError({code:2});return}
+   navigator.geolocation.getCurrentPosition(onPosition,onError,{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+   watchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+  }
+  setTimeout(()=>{if(!firstFix&&nearbyState&&Date.now()-watchStartedAt>=20000){const currentGps=gpsStatus(),currentStreet=$('#nearbyStreet');if(currentGps)currentGps.textContent='GPS sem resposta';if(currentStreet)currentStreet.textContent='Ainda não recebemos uma posição precisa. Ative a localização precisa e tente em área aberta.';status('Sem posição precisa. Verifique a permissão de localização precisa do Android e o sinal GPS.')}},20500);
  }
  activeMap.on('click',()=>{if(nearbyState)nearbyState.following=false});
  container.addEventListener('click',async event=>{
