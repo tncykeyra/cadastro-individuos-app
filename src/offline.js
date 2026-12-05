@@ -318,10 +318,14 @@ export async function syncPendingMutations(client, { userId, online = () => type
     rows.sort((a, b) => a.created_at - b.created_at);
     for (const row of rows) {
       if (!online()) break;
+      // A fila é compartilhada pelo navegador, mas cada sessão só pode enviar
+      // operações criadas pelo próprio usuário autenticado.
+      if (row.user_id !== userId) continue;
       if (row.status === 'done' || row.status === 'conflict' || Number(row.next_attempt_at || 0) > Date.now()) continue;
       let mutation;
       try {
         mutation = await unseal(row.encrypted, key);
+        if (!mutation || mutation.userId !== userId) throw new Error('A operação offline não pertence ao usuário autenticado.');
         validateMutation(mutation);
         let result;
         if (mutation.operation === 'insert') {
