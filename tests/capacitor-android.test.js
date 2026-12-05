@@ -63,6 +63,9 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /app-release\.apk/);
   assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
   assert.match(workflow, /upload-artifact@v4/);
+  assert.match(workflow, /rsvg-convert/);
+  assert.match(workflow, /mipmap-anydpi-v26/);
+  assert.match(workflow, /ic_launcher_foreground/);
   assert.match(readme, /PWA continua sendo publicada/);
   assert.match(readme, /Redirect URLs/);
 });
