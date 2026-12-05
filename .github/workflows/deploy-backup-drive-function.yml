@@ -1,0 +1,32 @@
+name: Publicar função de fotos do Google Drive
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/backup-drive/**'
+      - '.github/workflows/deploy-backup-drive-function.yml'
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: etvxrzjtnhuefxeirkxf
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Conferir credencial de publicação
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Configure o secret SUPABASE_ACCESS_TOKEN no repositório."
+            exit 1
+          fi
+      - name: Preparar Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Publicar endpoint autenticado de fotos
+        run: supabase functions deploy backup-drive --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
