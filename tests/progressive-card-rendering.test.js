@@ -60,5 +60,14 @@ test('cards exibem a URL assinada sem aguardar a miniatura e não aguardam prév
   assert.match(main, /if\(cover\.url&&isWifiForPhotoPrefetch\(\)\)void cacheCityCardThumbnail/);
   assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
   assert.doesNotMatch(main, /const preview=await resolveCachedCardPreview\(cover\.photo_path,cover\.url\)/);
-  assert.match(list, /loading="lazy"/);
+  assert.match(list, /loading=\{isNearViewport \? "eager" : "lazy"\}/);
+});
+
+
+test('cards próximos da tela recebem prioridade de rede sem antecipar downloads distantes', () => {
+  assert.match(list, /const \[isNearViewport, setIsNearViewport\] = useState\(false\)/);
+  assert.match(list, /setIsNearViewport\(true\)/);
+  assert.match(list, /loading=\{isNearViewport \? "eager" : "lazy"\}/);
+  assert.match(list, /fetchPriority=\{isNearViewport \? "high" : "auto"\}/);
+  assert.match(list, /connection\?\.saveData \? '0px'/);
 });
