@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.05');
+  assert.equal(parsed.version, '2.53.06');
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
 });
 
@@ -122,4 +122,19 @@ test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes 
   assert.match(main, /await writeCachedPhoto\(key,blob\)/);
   assert.match(main, /image\.dataset\.cachePhotoPath\)void cacheDisplayedPhoto\(image\.dataset\.cachePhotoPath,image\.currentSrc\|\|image\.src\)/);
   assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
+});
+
+test('APK permite pré-carregar capas em segundo plano sem exigir detecção Wi-Fi do WebView', () => {
+  assert.match(main, /return navigator\.onLine&&!connection\?\.saveData&&\(Capacitor\.isNativePlatform\(\)\|\|String\(connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'\)/);
+  assert.match(main, /async function prefetchCityCardThumbnails\(\)/);
+  assert.match(main, /galleryPhotosForRecords\(entity,records,\{coverOnly:true\}\)/);
+  assert.match(main, /cacheCityCardThumbnail\(item\.path,item\.url\)/);
+  assert.match(main, /scheduleCityPhotoPrefetch\(\)/);
+});
+test('fichas de indivíduos e veículos carregam dados associados e fotos em paralelo', () => {
+  assert.match(main, /const \[result,related\]=await Promise\.all\(\[state\.client\.from\('people'\)/);
+  assert.match(main, /const \[result,related\]=await Promise\.all\(\[state\.client\.from\('vehicles'\)/);
+  assert.match(main, /Promise\.allSettled\(\[loadRecordCovers\('vehicles'/);
+  assert.match(main, /Promise\.allSettled\(\[loadRecordCovers\('people'/);
+  assert.match(main, /const relationshipPromise=renderPersonRelationships\(id\)/);
 });
