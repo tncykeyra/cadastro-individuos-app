@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.15');
+  assert.equal(parsed.version, '2.53.16');
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
@@ -168,6 +168,16 @@ test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seleto
 });
 
 
+test('APK exibe ícone manual para verificar atualização e mantém atualização de dados independente', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  assert.match(html, /id="appUpdateButton"/);
+  assert.match(mainSource, /checkNativeAppUpdate\(\{silent:false,force:true\}\)/);
+  assert.match(mainSource, /appUpdateButton\.hidden=false/);
+  assert.match(updater, /force = false/);
+  assert.match(updater, /!force && declinedAt/);
+});
 test('APK possui atualizador nativo e publicação permanente de versões assinadas', async () => {
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
