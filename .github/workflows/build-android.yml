@@ -127,8 +127,11 @@ jobs:
 
           '''
               gradle = gradle.replace('    buildTypes {', signing + '    buildTypes {', 1)
-          if 'signingConfig signingConfigs.release' not in gradle:
-              gradle = gradle.replace('        release {', '        release {\n            signingConfig signingConfigs.release', 1)
+          build_types_start = gradle.index('    buildTypes {')
+          release_start = gradle.index('        release {', build_types_start)
+          insert_at = release_start + len('        release {')
+          if 'signingConfig signingConfigs.release' not in gradle[build_types_start:]:
+              gradle = gradle[:insert_at] + '\n            signingConfig signingConfigs.release' + gradle[insert_at:]
           path.write_text(gradle)
           PY
       - name: Compilar APK assinado de lançamento
