@@ -343,11 +343,8 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
         ? 'Já existe um material com este título nesta categoria.'
         : (error.message || 'Não foi possível salvar o material.');
       notify(message);
-    } finally {
-      form.dataset.submitting = 'false';
-      if (submit?.isConnected) submit.disabled = false;
-    }
-  });;
+    } finally { form.dataset.submitting = 'false'; if (submit?.isConnected) submit.disabled = false; }
+  });
   root.addEventListener('keydown', event => {
     const tab = event.target.closest?.('[data-fiscalization-tab]');
     if (!tab || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
