@@ -1,0 +1,52 @@
+package br.com.cadastrocriminal.app;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import androidx.core.content.ContextCompat;
+
+@CapacitorPlugin(name = "PatrolBackground")
+public class PatrolBackgroundPlugin extends Plugin {
+    @PluginMethod
+    public void start(PluginCall call) {
+        boolean fine = ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean coarse = ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!fine && !coarse) {
+            call.reject("Permissão de localização não concedida.");
+            return;
+        }
+        Intent intent = new Intent(getContext(), PatrolLocationService.class).setAction(PatrolLocationService.ACTION_START);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
+            else getContext().startService(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Não foi possível iniciar o serviço de localização em primeiro plano.", error);
+        }
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        getContext().stopService(new Intent(getContext(), PatrolLocationService.class));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getLatest(PluginCall call) {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
+        JSObject result = new JSObject();
+        if (prefs.contains("lat") && prefs.contains("lng")) {
+            result.put("lat", prefs.getDouble("lat", 0));
+            result.put("lng", prefs.getDouble("lng", 0));
+            result.put("accuracy", prefs.getFloat("accuracy", 0));
+            result.put("timestamp", prefs.getLong("timestamp", 0));
+        }
+        call.resolve(result);
+    }
+}
