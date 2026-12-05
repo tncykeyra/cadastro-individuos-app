@@ -72,6 +72,20 @@ test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em br
   assert.match(pdfViewer, /showModal\(\)/);
 });
 
+test('fotos privadas no APK são convertidas em Blob URL e nunca entregues como link externo ao WebView', () => {
+  assert.match(main, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(main, /URL\.createObjectURL\(blob\)/);
+  assert.match(main, /Falha ao baixar foto do Supabase no Android/);
+  assert.match(main, /Falha ao carregar imagem externa no Android/);
+  assert.match(main, /return ''\}\}/);
+});
+
+test('PDF de mandado é validado como PDF antes de ser enviado ao leitor interno', () => {
+  assert.match(main, /new TextDecoder\(\)\.decode\(bytes\.slice\(0,5\)\)!=='%PDF-'/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Drive/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Supabase/);
+});
+
 test('Capacitor ativa HTTP nativo para fotos e documentos privados no Android', () => {
   const parsed = JSON.parse(config);
   assert.equal(parsed.plugins.CapacitorHttp.enabled, true);
