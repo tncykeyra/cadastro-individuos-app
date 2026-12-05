@@ -11,7 +11,7 @@ const [worker, main, pkg, index, styles] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v226/);
+  assert.match(worker, /cadastro-app-shell-v227/);
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
@@ -27,7 +27,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.11');
+  assert.equal(JSON.parse(pkg).version, '2.53.12');
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {
@@ -96,4 +96,11 @@ test('download automático de miniaturas ocorre somente em Wi-Fi', async () => {
  assert.match(main, /if\(!isWifiForPhotoPrefetch\(\)\)return false/);
  assert.ok(worker.includes('build-manifest.json'));
  assert.match(main, /addEventListener\?\.\('change'/);
+});
+
+
+test('cabeçalho Android respeita a área segura da barra de status', () => {
+  assert.match(styles, /height:calc\\(66px \\+ env\\(safe-area-inset-top,0px\\)\\)/);
+  assert.match(styles, /padding-top:env\\(safe-area-inset-top,0px\\)!important/);
+  assert.match(styles, /connection-status-row\\{top:calc\\(66px \\+ env\\(safe-area-inset-top,0px\\)\\)!important\\}/);
 });
