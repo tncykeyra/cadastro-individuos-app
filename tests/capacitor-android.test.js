@@ -109,3 +109,17 @@ test('Capacitor ativa HTTP nativo para fotos e documentos privados no Android', 
   assert.match(main, /galleryPhotoUrls/);
   assert.match(main, /loadWarrantPdfBytes/);
 });
+
+
+test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes da rede', () => {
+  assert.match(main, /indexedDB\.open\('cadastro-photo-cache-v1',5\)/);
+  assert.match(main, /createObjectStore\('photos'/);
+  assert.match(main, /createObjectStore\('card_thumbnails'/);
+  assert.match(main, /navigator\.storage\?\.persist/);
+  assert.match(main, /async function readCachedPhoto\(key,storeName='photos'\)/);
+  assert.match(main, /const cached=await readCachedPhoto\(key\);[\s\S]*?if\(cached\)\{const objectUrl=URL\.createObjectURL\(cached\)/);
+  assert.match(main, /if\(!navigator\.onLine\)[\s\S]*?readCachedPhoto\(cardKey,'card_thumbnails'\)/);
+  assert.match(main, /await writeCachedPhoto\(key,blob\)/);
+  assert.match(main, /image\.dataset\.cachePhotoPath\)void cacheDisplayedPhoto\(image\.dataset\.cachePhotoPath,image\.currentSrc\|\|image\.src\)/);
+  assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
+});
