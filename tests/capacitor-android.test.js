@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [pkg, config, main, workflow, readme] = await Promise.all([
+  readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  readFile(new URL('../capacitor.config.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
+  readFile(new URL('../README.md', import.meta.url), 'utf8'),
+]);
+
+test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
+  const parsed = JSON.parse(pkg);
+  assert.equal(parsed.dependencies['@capacitor/core'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
+  assert.match(config, /appId: 'br\.com\.cadastrocriminal\.app'/);
+  assert.match(config, /webDir: 'dist'/);
+});
+
+test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
+  assert.match(main, /flowType:native\?'pkce':'implicit'/);
+  assert.match(main, /detectSessionInUrl:!native/);
+  assert.match(main, /br\.com\.cadastrocriminal\.app:\/\/auth\/callback/);
+  assert.match(main, /skipBrowserRedirect:true/);
+  assert.match(main, /exchangeCodeForSession\(code\)/);
+  assert.match(main, /setSession\(\{access_token,refresh_token\}\)/);
+});
+
+test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA', () => {
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /npx cap add android/);
+  assert.match(workflow, /npx cap sync android/);
+  assert.match(workflow, /assembleDebug/);
+  assert.match(workflow, /upload-artifact@v4/);
+  assert.match(readme, /PWA continua sendo publicada/);
+  assert.match(readme, /Redirect URLs/);
+});
