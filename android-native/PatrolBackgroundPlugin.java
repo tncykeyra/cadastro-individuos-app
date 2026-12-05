@@ -42,8 +42,8 @@ public class PatrolBackgroundPlugin extends Plugin {
         android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
         JSObject result = new JSObject();
         if (prefs.contains("lat") && prefs.contains("lng")) {
-            result.put("lat", prefs.getDouble("lat", 0));
-            result.put("lng", prefs.getDouble("lng", 0));
+            result.put("lat", Double.parseDouble(prefs.getString("lat", "0")));
+            result.put("lng", Double.parseDouble(prefs.getString("lng", "0")));
             result.put("accuracy", prefs.getFloat("accuracy", 0));
             result.put("timestamp", prefs.getLong("timestamp", 0));
         }
