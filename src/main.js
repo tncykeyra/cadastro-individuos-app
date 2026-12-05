@@ -3777,6 +3777,14 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
 }
 async function initializeNativeAuthBridge(){
   if(!Capacitor.isNativePlatform())return;
+  if(Capacitor.getPlatform()==='android'){
+    try{
+      const {StatusBar,Style}=await import('@capacitor/status-bar');
+      await StatusBar.setOverlaysWebView({overlay:false});
+      await StatusBar.setBackgroundColor({color:'#50595e'});
+      await StatusBar.setStyle({style:Style.Light});
+    }catch(error){console.warn('Não foi possível ajustar a área da barra de status do Android.',error)}
+  }
   const [{App},{Browser}]=await Promise.all([import('@capacitor/app'),import('@capacitor/browser')]);
   const handleAuthUrl=async url=>{
     try{

@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.08');
+  assert.equal(parsed.version, '2.53.09');
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
 });
 
@@ -166,4 +166,13 @@ test('APK compartilha PDF de indivíduos e veículos pelo seletor nativo do Andr
   assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
   assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative\(blob,filename,title\);return\}/);
   assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{console\.error\('Falha no compartilhamento nativo do PDF:'/);
+});
+
+test('Android mantém a barra de status fora da área do cabeçalho', async () => {
+ const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+ const parsed = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+ assert.ok(parsed.dependencies['@capacitor/status-bar']);
+ assert.match(source, /StatusBar\.setOverlaysWebView\(\{overlay:false\}\)/);
+ assert.match(source, /StatusBar\.setBackgroundColor\(\{color:'#50595e'\}\)/);
+ assert.match(source, /StatusBar\.setStyle\(\{style:Style\.Light\}\)/);
 });
