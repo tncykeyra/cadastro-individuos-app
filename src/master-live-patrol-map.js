@@ -1,4 +1,5 @@
 import './master-live-patrol-map.css';
+import { getPatrolLocationSnapshot, subscribePatrolLocation } from './patrol-location.js';
 
 const LEAFLET_CSS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -29,8 +30,10 @@ function addressFromReverseGeocode(result){
   const neighbourhood=a.neighbourhood||a.suburb||a.quarter||a.city_district||a.borough||a.district||'';
   return {street,number,neighbourhood};
 }
+
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,watchId=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0;
+  let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null;
+  let unsubscribeLocation=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
@@ -45,14 +48,19 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   const $=selector=>root.querySelector(selector);
   const streetName=$('#patrolStreetName'),streetNumber=$('#patrolStreetNumber'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
-  let lastPosition=null;
   const setGpsStatus=(state,label)=>{gpsStatus.dataset.state=state;gpsText.textContent=label};
   const centerOnPosition=()=>{
     if(!map||!lastPosition){onError('Aguardando sinal do GPS para centralizar o mapa.');return}
     map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
   };
   centerButton.addEventListener('click',centerOnPosition);
-  const showAddress=({street,number,neighbourhood}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');const numberLabel=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';const neighbourhoodLabel=neighbourhood?String(neighbourhood).toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';streetNumber.textContent=numberLabel+' • '+neighbourhoodLabel;};
+  const showAddress=({street,number,neighbourhood}={})=>{
+    lastStreet=street||'';
+    streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
+    const numberLabel=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';
+    const neighbourhoodLabel=neighbourhood?String(neighbourhood).toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
+    streetNumber.textContent=numberLabel+' • '+neighbourhoodLabel;
+  };
   async function reverseGeocode(point){
     const now=Date.now();
     if(now-lastGeocodeAt<12000&&lastGeocodePoint&&distanceMeters(lastGeocodePoint,point)<35)return;
@@ -69,6 +77,32 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       if(!disposed&&requestId===geocodeRequest&&!lastStreet)showAddress({street:'VIA NÃO IDENTIFICADA'});
     }
   }
+  const applyPosition=(position)=>{
+    if(!map||disposed||!position)return;
+    lastPosition=position;
+    const point={lat:position.lat,lng:position.lng};
+    const latlng=[point.lat,point.lng];
+    const accuracy=Math.max(1,position.accuracy||0);
+    const markerIcon=window.L.divIcon({className:'patrol-device-marker-wrap',html:'<span class="patrol-device-marker"></span>',iconSize:[26,26],iconAnchor:[13,13]});
+    if(!marker)marker=window.L.marker(latlng,{icon:markerIcon,title:'Localização deste dispositivo'}).addTo(map);
+    else marker.setLatLng(latlng);
+    if(!accuracyCircle)accuracyCircle=window.L.circle(latlng,{radius:accuracy,weight:1,fillOpacity:.08}).addTo(map);
+    else accuracyCircle.setLatLng(latlng).setRadius(accuracy);
+    if(!map._patrolHasFix){map.setView(latlng,17);map._patrolHasFix=true}
+    loading.hidden=true;
+    void reverseGeocode(point);
+  };
+  function handleLocation(snapshot){
+    if(disposed)return;
+    const labels={searching:['searching','LOCALIZANDO GPS'],active:['active','GPS ATIVO'],lost:['lost','GPS SEM SINAL'],denied:['lost','PERMISSÃO NEGADA'],unsupported:['lost','GPS INDISPONÍVEL'],stopped:['searching','GPS PAUSADO']};
+    const [state,label]=labels[snapshot.status]||labels.searching;
+    setGpsStatus(state,label);
+    if(snapshot.position){lastPosition=snapshot.position;if(map)applyPosition(snapshot.position)}
+    else if(snapshot.status==='lost'||snapshot.status==='denied'||snapshot.status==='unsupported'){
+      loading.hidden=false;
+      loading.textContent=snapshot.status==='denied'?'Permissão de localização negada. Autorize o GPS nas configurações do navegador.':'Sinal de localização indisponível. Verifique o GPS do aparelho.';
+    }
+  }
   async function start(){
     if(!('geolocation' in navigator)){loading.textContent='Este navegador não oferece geolocalização.';onError('Este navegador não oferece geolocalização.');return}
     if(!window.isSecureContext){loading.textContent='A localização exige HTTPS.';onError('A localização exige uma conexão HTTPS.');return}
@@ -76,34 +110,16 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       const L=await loadLeaflet();if(disposed)return;
       map=L.map('patrolLiveMap',{zoomControl:true,preferCanvas:true}).setView([-22.32,-49.07],15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
-      const markerIcon=L.divIcon({className:'patrol-device-marker-wrap',html:'<span class="patrol-device-marker"></span>',iconSize:[26,26],iconAnchor:[13,13]});
-      watchId=navigator.geolocation.watchPosition(position=>{
-        if(disposed)return;
-        const point={lat:position.coords.latitude,lng:position.coords.longitude};
-        lastPosition=point;
-        setGpsStatus('active','GPS ATIVO');
-        const accuracy=Math.max(1,position.coords.accuracy||0);
-        const latlng=[point.lat,point.lng];
-        if(!marker){marker=L.marker(latlng,{icon:markerIcon,title:'Localização deste dispositivo'}).addTo(map)}
-        else marker.setLatLng(latlng);
-        if(!accuracyCircle)accuracyCircle=L.circle(latlng,{radius:accuracy,weight:1,fillOpacity:.08}).addTo(map);else accuracyCircle.setLatLng(latlng).setRadius(accuracy);
-        if(!map._patrolHasFix){map.setView(latlng,17);map._patrolHasFix=true}
-        loading.hidden=true;
-        void reverseGeocode(point);
-      },error=>{
-        if(disposed)return;
-        const messages={1:'Permissão de localização negada. Autorize o GPS nas configurações do navegador.',2:'Sinal de localização indisponível. Verifique o GPS do aparelho.',3:'Tempo esgotado ao obter a localização. Tentando novamente…'};
-        const message=messages[error.code]||'Não foi possível obter a localização.';
-        setGpsStatus('lost','GPS SEM SINAL');
-        loading.hidden=false;loading.textContent=message;onError(message);
-      },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+      unsubscribeLocation=subscribePatrolLocation(handleLocation);
+      const snapshot=getPatrolLocationSnapshot();
+      if(snapshot.position)applyPosition(snapshot.position);
       setTimeout(()=>{if(!disposed)map.invalidateSize()},150);
     }catch(error){loading.hidden=false;loading.textContent=error.message||'Não foi possível iniciar o mapa.';onError(error.message||'Não foi possível iniciar o mapa.')}
   }
   void start();
   return ()=>{
     disposed=true;
-    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+    unsubscribeLocation();
     if(map){map.remove();map=null}
     root.innerHTML='';
   };
