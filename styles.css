@@ -2492,3 +2492,17 @@ body.readonly-viewer .record-edit-actions {
     gap:12px;
   }
 }
+
+
+/* Android: reservar a área de status para impedir sobreposição com o cabeçalho. */
+@media(max-width:899px){
+  .topbar{
+    box-sizing:border-box!important;
+    height:calc(66px + env(safe-area-inset-top,0px))!important;
+    min-height:calc(66px + env(safe-area-inset-top,0px))!important;
+    padding-top:env(safe-area-inset-top,0px)!important;
+    scroll-margin-top:env(safe-area-inset-top,0px);
+  }
+  .connection-status-row{top:calc(66px + env(safe-area-inset-top,0px))!important}
+  #drawer.drawer{padding-top:calc(18px + env(safe-area-inset-top,0px))!important}
+}
