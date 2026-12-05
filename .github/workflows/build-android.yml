@@ -129,6 +129,30 @@ jobs:
               code = code.replace(needle, block, 1)
               main.write_text(code)
           PY
+      - name: Garantir registro do plugin nativo AppUpdater no Android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
+          if not mains:
+              raise SystemExit('MainActivity.java não encontrado para registrar AppUpdater')
+          main = mains[0]
+          code = main.read_text()
+          import_line = 'import br.com.cadastrocriminal.app.AppUpdaterPlugin;'
+          if import_line not in code:
+              bridge_import = 'import com.getcapacitor.BridgeActivity;'
+              if bridge_import not in code:
+                  raise SystemExit('Import de BridgeActivity não encontrado')
+              code = code.replace(bridge_import, bridge_import + chr(10) + import_line, 1)
+          register_line = 'registerPlugin(AppUpdaterPlugin.class);'
+          if register_line not in code:
+              anchor = 'super.onCreate(savedInstanceState);'
+              if anchor not in code:
+                  raise SystemExit('onCreate padrão não encontrado para registrar AppUpdater')
+              code = code.replace(anchor, anchor + chr(10) + '        ' + register_line, 1)
+          main.write_text(code)
+          print('AppUpdater registrado em MainActivity:', main)
+          PY
       - name: Configurar retorno seguro do login Google
         run: |
           python3 - <<'PY'
