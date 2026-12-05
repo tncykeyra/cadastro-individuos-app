@@ -1,8 +1,12 @@
-// Rastreador compartilhado durante a sessão autenticada. Não persiste nem transmite coordenadas.
+// Rastreador compartilhado durante a sessão autenticada.
+// No Android, mantém um serviço de localização em primeiro plano (gratuito, nativo).
+// Na PWA, utiliza a Geolocation API do navegador.
 let watchId = null;
+let nativeWatchId = null;
 let current = null;
 let status = 'searching';
-const listeners = new Set();
+let nativeStarted = false;
+let listeners = new Set();
 let visibilityHandler = null;
 
 function publish(nextStatus, position = current) {
@@ -13,17 +17,18 @@ function publish(nextStatus, position = current) {
 }
 
 function handlePosition(position) {
-  const point = {
-    lat: position.coords.latitude,
-    lng: position.coords.longitude,
-    accuracy: Math.max(0, Number(position.coords.accuracy) || 0),
+  const coords = position?.coords || {};
+  if (!Number.isFinite(Number(coords.latitude)) || !Number.isFinite(Number(coords.longitude))) return;
+  publish('active', {
+    lat: Number(coords.latitude),
+    lng: Number(coords.longitude),
+    accuracy: Math.max(0, Number(coords.accuracy) || 0),
     timestamp: position.timestamp || Date.now(),
-  };
-  publish('active', point);
+  });
 }
 
 function handleError(error) {
-  const nextStatus = error?.code === 1 ? 'denied' : 'lost';
+  const nextStatus = error?.code === 1 || error?.message?.toLowerCase?.().includes('denied') ? 'denied' : 'lost';
   publish(nextStatus, current);
 }
 
@@ -37,23 +42,67 @@ export function subscribePatrolLocation(listener) {
   return () => listeners.delete(listener);
 }
 
-export function startPatrolLocation() {
-  if (watchId !== null) return;
+async function startNativeTracking() {
+  const [{ Geolocation }, { LocalNotifications }, { registerPlugin }] = await Promise.all([
+    import('@capacitor/geolocation'),
+    import('@capacitor/local-notifications'),
+    import('@capacitor/core'),
+  ]);
+  const permission = await Geolocation.checkPermissions();
+  const locationPermission = permission.location;
+  if (locationPermission !== 'granted' && locationPermission !== 'limited') {
+    const requested = await Geolocation.requestPermissions();
+    if (requested.location !== 'granted' && requested.location !== 'limited') {
+      publish('denied', current);
+      return;
+    }
+  }
+  try {
+    const notificationPermission = await LocalNotifications.checkPermissions();
+    if (notificationPermission.display !== 'granted') await LocalNotifications.requestPermissions();
+  } catch (error) {
+    console.warn('Permissão de notificação não concedida; o Android ainda pode exibir a notificação do serviço na área de tarefas.', error);
+  }
+  const PatrolBackground = registerPlugin('PatrolBackground');
+  try {
+    await PatrolBackground.start();
+    nativeStarted = true;
+  } catch (error) {
+    console.warn('Não foi possível iniciar o serviço nativo de GPS em primeiro plano.', error);
+    // O rastreamento em primeiro plano continua disponível pelo plugin Geolocation.
+  }
+  if (nativeWatchId === null) {
+    nativeWatchId = await Geolocation.watchPosition(
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      (position, error) => error ? handleError(error) : handlePosition(position),
+    );
+  }
+  const latest = await PatrolBackground.getLatest().catch(() => null);
+  if (latest?.lat != null && latest?.lng != null) {
+    handlePosition({ coords: { latitude: latest.lat, longitude: latest.lng, accuracy: latest.accuracy }, timestamp: latest.timestamp });
+  }
+}
+
+export async function startPatrolLocation() {
+  if (watchId !== null || nativeWatchId !== null) return;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    try {
+      await startNativeTracking();
+    } catch (error) {
+      console.warn('Falha ao preparar permissões de localização do Android.', error);
+      handleError(error);
+    }
+    return;
+  }
   if (!('geolocation' in navigator) || !window.isSecureContext) {
     publish('unsupported', current);
     return;
   }
-
-  // watchPosition fica ativo enquanto a sessão React permanece montada,
-  // inclusive durante a troca entre as abas internas do aplicativo.
   watchId = navigator.geolocation.watchPosition(
     handlePosition,
     handleError,
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
   );
-
-  // Navegadores podem suspender atualizações quando a página fica oculta.
-  // Ao retornar ao primeiro plano, solicita uma posição nova sem bloquear a interface.
   visibilityHandler = () => {
     if (document.visibilityState !== 'visible') return;
     navigator.geolocation.getCurrentPosition(
@@ -66,11 +115,23 @@ export function startPatrolLocation() {
   if (document.visibilityState === 'visible') visibilityHandler();
 }
 
-export function stopPatrolLocation() {
-  if (watchId !== null && 'geolocation' in navigator) {
-    navigator.geolocation.clearWatch(watchId);
-  }
+export async function stopPatrolLocation() {
+  if (watchId !== null && 'geolocation' in navigator) navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  if (nativeWatchId !== null) {
+    try {
+      const { Geolocation } = await import('@capacitor/geolocation');
+      await Geolocation.clearWatch({ id: nativeWatchId });
+    } catch {}
+  }
+  nativeWatchId = null;
+  if (nativeStarted) {
+    try {
+      const { registerPlugin } = await import('@capacitor/core');
+      await registerPlugin('PatrolBackground').stop();
+    } catch {}
+  }
+  nativeStarted = false;
   if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler);
   visibilityHandler = null;
   current = null;
