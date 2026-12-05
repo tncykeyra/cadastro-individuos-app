@@ -56,11 +56,19 @@ public class PatrolLocationService extends Service implements LocationListener {
         boolean coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         if (!fine && !coarse) { stopSelf(); return; }
         try {
-            String provider = fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                ? LocationManager.GPS_PROVIDER : LocationManager.NETWORK_PROVIDER;
-            locationManager.requestLocationUpdates(provider, 5000L, 0f, this);
+            String provider;
+            if (fine) {
+                if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    // Não substituir silenciosamente o GPS preciso por uma posição aproximada da rede.
+                    return;
+                }
+                provider = LocationManager.GPS_PROVIDER;
+            } else {
+                provider = LocationManager.NETWORK_PROVIDER;
+            }
+            locationManager.requestLocationUpdates(provider, 3000L, 0f, this);
             Location last = locationManager.getLastKnownLocation(provider);
-            if (last != null) onLocationChanged(last);
+            if (last != null && (!fine || last.hasAccuracy() && last.getAccuracy() <= 50f)) onLocationChanged(last);
         } catch (SecurityException error) {
             stopSelf();
         } catch (Exception error) {
