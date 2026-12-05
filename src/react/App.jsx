@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Button from './ui/Button.jsx';
-import { supabase, supabaseConfigured } from './supabase.js';
+import { supabase, supabaseConfigured, supabaseAnonKey } from './supabase.js';
 import { startPatrolLocation, stopPatrolLocation } from '../patrol-location.js';
 import './react.css';
 
 const number = (value) => Number(value || 0).toLocaleString('pt-BR');
 const date = (value) => value ? new Date(value + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
 const cleanError = (error) => error?.message || 'Não foi possível concluir a operação. Tente novamente.';
+const DRIVE_FUNCTION_URL = 'https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive';
+const photoObjectUrls = new Map();
+function driveFileId(path) { const value = String(path || '').trim(); if (value.startsWith('drive:')) return value.slice(6).trim(); try { const url = new URL(value); if (url.hostname !== 'drive.google.com' && url.hostname !== 'docs.google.com') return ''; return url.searchParams.get('id') || (url.pathname.split('/d/')[1] || '').split('/')[0]; } catch { return ''; } }
 
 function Brand() {
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -162,6 +165,7 @@ export default function App() {
   const isViewer = effectiveRole === 'viewer';
   const isAdmin = !isViewer && (['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role));
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
+  const resolvePhoto = useCallback(async (path) => { const source = String(path || '').trim(); if (!source) return ''; if (photoObjectUrls.has(source)) return photoObjectUrls.get(source); try { const id = driveFileId(source); let response; if (id) { if (!session?.access_token) return ''; response = await fetch(DRIVE_FUNCTION_URL + '/photo?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + session.access_token, apikey: supabaseAnonKey, Accept: 'image/*' }, cache: 'no-store' }); } else { const signed = await supabase.storage.from('people-photos').createSignedUrl(source, 3600); if (signed.error || !signed.data?.signedUrl) return ''; response = await fetch(signed.data.signedUrl, { cache: 'force-cache' }); } if (!response.ok) return ''; const blob = await response.blob(); if (!blob.size || !blob.type.startsWith('image/')) return ''; const objectUrl = URL.createObjectURL(blob); photoObjectUrls.set(source, objectUrl); return objectUrl; } catch (photoError) { console.warn('Erro ao carregar foto:', photoError); return ''; } }, [session?.access_token]);
 
   // Mantém uma única leitura GPS durante a sessão master, mesmo ao trocar de aba.
   useEffect(() => {
