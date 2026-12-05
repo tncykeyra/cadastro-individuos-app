@@ -38,7 +38,7 @@ export async function checkNativeAppUpdate({ silent = true } = {}) {
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
-      `Há uma atualização do Cadastro Criminal disponível.\\n\\nVersão instalada: ${APP_VERSION}\\nNova versão: ${match[1]}\\n\\nDeseja baixar e instalar agora?`
+      `Há uma atualização do Cadastro Criminal disponível.\n\nVersão instalada: ${APP_VERSION}\nNova versão: ${match[1]}\n\nDeseja baixar e instalar agora?`
     );
     if (!accepted) { localStorage.setItem(LAST_DECLINED_KEY, String(Date.now())); return false; }
     localStorage.removeItem(LAST_DECLINED_KEY);
