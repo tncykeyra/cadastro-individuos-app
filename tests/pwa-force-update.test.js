@@ -101,6 +101,6 @@ test('download automático de miniaturas ocorre somente em Wi-Fi', async () => {
 
 test('cabeçalho Android respeita a área segura da barra de status', () => {
   assert.match(styles, /height:calc\(66px \+ env\(safe-area-inset-top,0px\)\)!important/);
-  assert.match(styles, /padding-top:env\\(safe-area-inset-top,0px\\)!important/);
+  assert.match(styles, /padding-top:env\(safe-area-inset-top,0px\)!important/);
   assert.match(styles, /connection-status-row\{top:calc\(66px \+ env\(safe-area-inset-top,0px\)\)!important\}/);
 });
