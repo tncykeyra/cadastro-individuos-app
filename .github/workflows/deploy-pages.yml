@@ -29,6 +29,16 @@ jobs:
         run: node -e 'for (const k of ["VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY"]) if (!process.env[k]) { console.error("Configure o secret "+k); process.exit(1) }'
       - name: Instalar dependências
         run: npm install --no-audit --no-fund
+      - name: Validar fonte única da versão
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Versão inválida no package.json');
+          const main = fs.readFileSync('src/main.js', 'utf8');
+          if (!main.includes("import packageJson from '../package.json'")) throw new Error('PWA não está vinculada à versão do package.json');
+          console.log('Versão PWA: ' + version);
+          NODE
       - name: Gerar site
         run: npm run build
       - name: Preparar GitHub Pages
