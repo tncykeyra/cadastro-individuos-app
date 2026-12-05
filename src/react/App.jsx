@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Button from './ui/Button.jsx';
 import { supabase, supabaseConfigured } from './supabase.js';
+import { startPatrolLocation, stopPatrolLocation } from '../patrol-location.js';
 import './react.css';
 
 const number = (value) => Number(value || 0).toLocaleString('pt-BR');
@@ -161,6 +162,13 @@ export default function App() {
   const isViewer = effectiveRole === 'viewer';
   const isAdmin = !isViewer && (['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role));
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
+
+  // Mantém uma única leitura GPS durante a sessão master, mesmo ao trocar de aba.
+  useEffect(() => {
+    if (session?.user?.id && isMaster) startPatrolLocation();
+    else stopPatrolLocation();
+    return () => stopPatrolLocation();
+  }, [session?.user?.id, isMaster]);
 
   useEffect(() => {
     if (isViewer && !['dashboard', 'people', 'vehicles', 'patrolMap'].includes(page)) {
