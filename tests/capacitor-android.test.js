@@ -59,7 +59,7 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /PatrolBackgroundPlugin/);
   assert.match(workflow, /assembleRelease/);
   assert.doesNotMatch(workflow, /assembleDebug/);
-  assert.match(workflow, /const \\{ version \\} = JSON\\.parse\\(fs\\.readFileSync\\('package\\.json'/);
+  assert.match(workflow, /const \{ version \} = JSON\.parse\(fs\.readFileSync\('package\.json'/);
   assert.match(workflow, /app-release\.apk/);
   assert.match(workflow, /versionName.*version/);
   assert.match(workflow, /versionCode.*versionCode/);
@@ -154,5 +154,5 @@ test('APK e PWA usam package.json como fonte única de versão', () => {
   assert.match(workflow, /versionName.*version/);
   assert.match(workflow, /versionCode.*versionCode/);
   assert.match(workflow, /steps\.app_version\.outputs\.version/);
-  assert.match(version, /^\\d+\\.\\d+\\.\\d+$/);
+  assert.match(version, /^\d+\.\d+\.\d+$/);
 });
