@@ -22,13 +22,14 @@ function distanceMeters(a,b){
   const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
   return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
-function streetFromAddress(address){
-  if(!address)return '';
-  const a=address.address||{};
-  return a.road||a.pedestrian||a.residential||a.footway||a.path||a.neighbourhood||a.suburb||a.city_district||'';
+function addressFromReverseGeocode(result){
+  const a=result?.address||{};
+  const street=a.road||a.pedestrian||a.residential||a.footway||a.path||a.neighbourhood||a.suburb||a.city_district||'';
+  const number=a.house_number||a.house_name||'';
+  return {street,number};
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,watchId=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='';
+  let map=null,marker=null,accuracyCircle=null,watchId=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0;
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
@@ -37,11 +38,11 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Centralizar mapa na minha localização" title="Centralizar na minha localização"><span aria-hidden="true">◎</span><span>Centralizar</span></button>
       </div>
       <footer class="patrol-street-footer" aria-live="polite">
-        <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
+        <div class="patrol-street-address"><strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong><span id="patrolStreetNumber">NÚMERO A CONFIRMAR</span></div>
       </footer>
     </section>`;
   const $=selector=>root.querySelector(selector);
-  const streetName=$('#patrolStreetName'),loading=$('#patrolMapLoading');
+  const streetName=$('#patrolStreetName'),streetNumber=$('#patrolStreetNumber'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
   let lastPosition=null;
   const setGpsStatus=(state,label)=>{gpsStatus.dataset.state=state;gpsText.textContent=label};
@@ -50,20 +51,21 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
   };
   centerButton.addEventListener('click',centerOnPosition);
-  const showStreet=street=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR')};
+  const showAddress=({street,number}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'NÚMERO NÃO IDENTIFICADO';};
   async function reverseGeocode(point){
     const now=Date.now();
     if(now-lastGeocodeAt<12000&&lastGeocodePoint&&distanceMeters(lastGeocodePoint,point)<35)return;
     lastGeocodeAt=now;lastGeocodePoint=point;
+    const requestId=++geocodeRequest;
     try{
       const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat='+encodeURIComponent(point.lat)+'&lon='+encodeURIComponent(point.lng);
       const response=await fetch(url,{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Consulta de endereço indisponível');
       const data=await response.json();
-      if(disposed)return;
-      showStreet(streetFromAddress(data));
+      if(disposed||requestId!==geocodeRequest)return;
+      showAddress(addressFromReverseGeocode(data));
     }catch(error){
-      if(!disposed&&!lastStreet)showStreet('VIA NÃO IDENTIFICADA');
+      if(!disposed&&requestId===geocodeRequest&&!lastStreet)showAddress({street:'VIA NÃO IDENTIFICADA'});
     }
   }
   async function start(){
