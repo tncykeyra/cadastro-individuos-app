@@ -138,3 +138,8 @@ test('fichas de indivíduos e veículos carregam dados associados e fotos em par
   assert.match(main, /Promise\.allSettled\(\[loadRecordCovers\('people'/);
   assert.match(main, /const relationshipPromise=renderPersonRelationships\(id\)/);
 });
+
+test('pré-carregamento de capas reutiliza a foto original e evita transferência duplicada', () => {
+  assert.match(main, /const originalKey=String\(state\.session\?\.user\?\.id\|\|'\'\)\+':'\+String\(path\),original=originalKey!==':'\?await readCachedPhoto\(originalKey\):null/);
+  assert.match(main, /if\(original\)\{await writeCachedPhoto\(key,original,'card_thumbnails'\)/);
+});
