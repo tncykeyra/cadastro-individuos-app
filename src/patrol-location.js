@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 // Rastreador compartilhado durante a sessão autenticada.
 // No Android, mantém um serviço de localização em primeiro plano (gratuito, nativo).
 // Na PWA, utiliza a Geolocation API do navegador.
@@ -43,10 +44,9 @@ export function subscribePatrolLocation(listener) {
 }
 
 async function startNativeTracking() {
-  const [{ Geolocation }, { LocalNotifications }, { registerPlugin }] = await Promise.all([
+  const [{ Geolocation }, { LocalNotifications }] = await Promise.all([
     import('@capacitor/geolocation'),
     import('@capacitor/local-notifications'),
-    import('@capacitor/core'),
   ]);
   const permission = await Geolocation.checkPermissions();
   const locationPermission = permission.location;
@@ -85,7 +85,7 @@ async function startNativeTracking() {
 
 export async function startPatrolLocation() {
   if (watchId !== null || nativeWatchId !== null) return;
-  if (window.Capacitor?.isNativePlatform?.()) {
+  if (Capacitor.isNativePlatform()) {
     try {
       await startNativeTracking();
     } catch (error) {
