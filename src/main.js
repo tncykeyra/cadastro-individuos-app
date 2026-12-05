@@ -745,6 +745,9 @@ async function cacheCityCardThumbnail(path,url=''){
  const key=cardPhotoCacheKey(path,'thumb');
  if(!key||!path)return false;
  if(await readCachedPhoto(key,'card_thumbnails'))return true;
+ // A galeria nativa pode já ter baixado a imagem original. Gera a miniatura localmente e evita uma segunda transferência.
+ const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null;
+ if(original){await writeCachedPhoto(key,original,'card_thumbnails');return !!await readCachedPhoto(key,'card_thumbnails')}
  if(!isWifiForPhotoPrefetch())return false;
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return !!await readCachedPhoto(key,'card_thumbnails')}
  const pending=(async()=>{
