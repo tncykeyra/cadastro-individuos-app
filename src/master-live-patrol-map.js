@@ -33,6 +33,8 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
         <div class="patrol-map-loading" id="patrolMapLoading">Obtendo localização do dispositivo…</div>
+        <div class="patrol-map-gps-status" id="patrolGpsStatus" data-state="searching" role="status" aria-live="polite"><span class="patrol-gps-dot"></span><span id="patrolGpsText">LOCALIZANDO GPS</span></div>
+        <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Centralizar mapa na minha localização" title="Centralizar na minha localização"><span aria-hidden="true">◎</span><span>Centralizar</span></button>
       </div>
       <footer class="patrol-street-footer" aria-live="polite">
         <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
@@ -40,6 +42,14 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     </section>`;
   const $=selector=>root.querySelector(selector);
   const streetName=$('#patrolStreetName'),loading=$('#patrolMapLoading');
+  const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
+  let lastPosition=null;
+  const setGpsStatus=(state,label)=>{gpsStatus.dataset.state=state;gpsText.textContent=label};
+  const centerOnPosition=()=>{
+    if(!map||!lastPosition){onError('Aguardando sinal do GPS para centralizar o mapa.');return}
+    map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
+  };
+  centerButton.addEventListener('click',centerOnPosition);
   const showStreet=street=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR')};
   async function reverseGeocode(point){
     const now=Date.now();
@@ -67,6 +77,8 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       watchId=navigator.geolocation.watchPosition(position=>{
         if(disposed)return;
         const point={lat:position.coords.latitude,lng:position.coords.longitude};
+        lastPosition=point;
+        setGpsStatus('active','GPS ATIVO');
         const accuracy=Math.max(1,position.coords.accuracy||0);
         const latlng=[point.lat,point.lng];
         if(!marker){marker=L.marker(latlng,{icon:markerIcon,title:'Localização deste dispositivo'}).addTo(map)}
@@ -79,6 +91,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         if(disposed)return;
         const messages={1:'Permissão de localização negada. Autorize o GPS nas configurações do navegador.',2:'Sinal de localização indisponível. Verifique o GPS do aparelho.',3:'Tempo esgotado ao obter a localização. Tentando novamente…'};
         const message=messages[error.code]||'Não foi possível obter a localização.';
+        setGpsStatus('lost','GPS SEM SINAL');
         loading.hidden=false;loading.textContent=message;onError(message);
       },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
       setTimeout(()=>{if(!disposed)map.invalidateSize()},150);
