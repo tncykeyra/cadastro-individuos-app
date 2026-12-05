@@ -104,6 +104,10 @@ function LegacyFeature({ page, activeCity, session, isAdmin }) {
     const start = async () => {
       try {
         if (page === 'vehicleInterest') await loadVehicleInterest();
+        if (page === 'patrolMap') {
+          const { mountMasterLivePatrolMap } = await import('../master-live-patrol-map.js');
+          if (alive) root.__patrolMapDispose = mountMasterLivePatrolMap(root, { onError: (message) => { const status = root.querySelector('#patrolMapLoading'); if (status && !status.hidden) status.textContent = message; } });
+        }
         if (page === 'fiscalization') {
           await loadFiscalization();
           if (alive) wireFiscalizationActions(supabase, () => isAdmin, loadFiscalization, (message) => window.alert(message));
@@ -115,6 +119,7 @@ function LegacyFeature({ page, activeCity, session, isAdmin }) {
     void start();
     return () => {
       alive = false;
+      root.__patrolMapDispose?.();
       root.__vehicleInterestAbort?.abort?.();
       document.__fiscalizationAbort?.abort?.();
       root.replaceChildren();
@@ -158,7 +163,7 @@ export default function App() {
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
 
   useEffect(() => {
-    if (isViewer && !['dashboard', 'people', 'vehicles'].includes(page)) {
+    if (isViewer && !['dashboard', 'people', 'vehicles', 'patrolMap'].includes(page)) {
       setPage('dashboard');
       setSelected(null);
     }
@@ -419,7 +424,7 @@ export default function App() {
 
       <main className="react-main">
         <header className="react-topbar">
-          <div><span className="react-eyebrow">ÁREA DE TRABALHO</span><strong>{{ dashboard: 'Painel da cidade', people: 'Indivíduos', vehicles: 'Veículos', vehicleInterest: 'Veículos de interesse', fiscalization: 'Fiscalização', users: 'Usuários' }[page] || 'Cadastro de Indivíduos'}</strong></div>
+          <div><span className="react-eyebrow">ÁREA DE TRABALHO</span><strong>{{ dashboard: 'Painel da cidade', people: 'Indivíduos', vehicles: 'Veículos', vehicleInterest: 'Veículos de interesse', fiscalization: 'Fiscalização', patrolMap: 'Mapa de patrulhamento', users: 'Usuários' }[page] || 'Cadastro de Indivíduos'}</strong></div>
           <div className="react-top-actions">
             {cities.length > 1 && <select aria-label="Cidade ativa" value={activeCity.id} onChange={(event) => void changeCity(event.target.value)} disabled={busy}>{cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select>}
             <Button className="react-icon-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Alternar tema"><DashboardIcon name={theme === 'dark' ? 'sun' : 'moon'} /></Button>
@@ -431,7 +436,7 @@ export default function App() {
         <section className="react-content">
           {error && <div className="react-alert error" role="alert">{error}</div>}
           <div className="react-page-heading">
-            <div className="react-heading-copy"><span className="react-eyebrow">{page === 'dashboard' ? 'CENTRAL OPERACIONAL' : activeCity.name.toUpperCase()}</span><h1>{selected ? 'Detalhes do cadastro' : ({ dashboard: 'Painel da cidade', people: 'Indivíduos cadastrados', vehicles: 'Veículos cadastrados', vehicleInterest: 'Veículos de interesse', fiscalization: 'Materiais de fiscalização', users: 'Gerenciar usuários' }[page] || 'Cadastro de Indivíduos')}</h1><p>{page === 'dashboard' ? 'Acompanhe os principais indicadores e acesse os módulos da unidade.' : 'Consulta protegida pelo mesmo acesso do sistema atual.'}</p></div>
+            <div className="react-heading-copy"><span className="react-eyebrow">{page === 'dashboard' ? 'CENTRAL OPERACIONAL' : activeCity.name.toUpperCase()}</span><h1>{selected ? 'Detalhes do cadastro' : ({ dashboard: 'Painel da cidade', people: 'Indivíduos cadastrados', vehicles: 'Veículos cadastrados', vehicleInterest: 'Veículos de interesse', fiscalization: 'Materiais de fiscalização', patrolMap: 'Mapa de patrulhamento', users: 'Gerenciar usuários' }[page] || 'Cadastro de Indivíduos')}</h1><p>{page === 'dashboard' ? 'Acompanhe os principais indicadores e acesse os módulos da unidade.' : 'Consulta protegida pelo mesmo acesso do sistema atual.'}</p></div>
             {page === 'dashboard' && <Button className="react-refresh-button" type="button" onClick={() => void loadDashboard()} disabled={busy} aria-busy={busy}><DashboardIcon name="refresh" />{busy ? 'Atualizando…' : 'Atualizar dados'}</Button>}
           </div>
 
@@ -458,7 +463,7 @@ export default function App() {
               </section>
             </div>
           )}
-          {!isViewer && (page === 'vehicleInterest' || page === 'fiscalization') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
+          {!isViewer && (page === 'vehicleInterest' || page === 'fiscalization' || page === 'patrolMap') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
           {page === 'dashboard' && (
             <div className="react-dashboard">
               <section className="react-welcome">
@@ -501,6 +506,13 @@ export default function App() {
           {!['vehicleInterest', 'fiscalization'].includes(page) && <p className="react-readonly-note">Etapa de consulta: esta interface não cria, edita, arquiva nem exclui registros.</p>}
         </section>
       </main>
+
+      <nav className="react-bottom-nav" aria-label="Navegação inferior">
+        <Button className={'react-bottom-nav-item ' + (page === 'people' ? 'active' : '')} type="button" onClick={() => { setPage('people'); setSelected(null); setSearch(''); }}><DashboardIcon name="people" /><span>Indivíduos</span></Button>
+        <Button className={'react-bottom-nav-item ' + (page === 'vehicles' ? 'active' : '')} type="button" onClick={() => { setPage('vehicles'); setSelected(null); setSearch(''); }}><DashboardIcon name="vehicle" /><span>Veículos</span></Button>
+        <Button className="react-bottom-nav-item" type="button" disabled title="Módulo de mandados ainda não integrado à interface React"><DashboardIcon name="document" /><span>Mandados</span></Button>
+        <Button className={'react-bottom-nav-item ' + (page === 'patrolMap' ? 'active' : '')} type="button" onClick={() => { setPage('patrolMap'); setSelected(null); }}><span className="react-bottom-map-icon" aria-hidden="true">⌖</span><span>Mapa</span></Button>
+      </nav>
     </div>
   );
 }
