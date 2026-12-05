@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
+import { startNativeAppUpdateChecks } from './native-updater.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
 import { parseNationwideWarrantCsv, findWarrantNameCandidates, findExistingWarrantRows, inferWarrantStateFromFilename } from './national-warrant-review.js';
@@ -4039,6 +4040,8 @@ async function openCrossCityPerson(sourceId,targetId,button){
 
 document.addEventListener('click',event=>{const retry=event.target.closest('[data-cross-city-retry]');if(retry){event.preventDefault();void loadCrossCityAlert(retry.dataset.crossCityRetry);return}const button=event.target.closest('[data-cross-city-view]');if(!button)return;event.preventDefault();void openCrossCityPerson(button.dataset.crossCitySource,button.dataset.crossCityView,button)});
 
+
+startNativeAppUpdateChecks();
 
 initialize().catch(error=>{console.error(error);frame('<div class="error-box">Não foi possível iniciar o aplicativo.</div>')});
 
