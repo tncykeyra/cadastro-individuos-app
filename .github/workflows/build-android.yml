@@ -142,10 +142,29 @@ jobs:
               xml = xml.replace('</activity>', intent + '\n        </activity>', 1)
               path.write_text(xml)
           PY
-      - name: Definir versão do APK
+      - name: Definir versão única a partir do package.json
+        id: app_version
         run: |
-          sed -i 's/versionCode [0-9]*/versionCode 25306/' android/app/build.gradle
-          sed -i 's/versionName "[^"]*"/versionName "2.53.06"/' android/app/build.gradle
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const match = /^(\\d+)\\.(\\d+)\\.(\\d+)$/.exec(String(version || ''));
+          if (!match) throw new Error('Versão inválida no package.json: ' + version);
+          const [, major, minor, patch] = match.map(Number);
+          if (minor > 99 || patch > 99) throw new Error('A versão precisa seguir major.minor.patch, com minor e patch até 99.');
+          const versionCode = major * 10000 + minor * 100 + patch;
+          if (!Number.isSafeInteger(versionCode) || versionCode <= 0) throw new Error('versionCode inválido.');
+          const gradlePath = 'android/app/build.gradle';
+          let gradle = fs.readFileSync(gradlePath, 'utf8');
+          if (!/versionCode\\s+\\d+/.test(gradle) || !/versionName\\s+"[^"]+"/.test(gradle)) {
+            throw new Error('Não foi possível localizar versionCode/versionName no build.gradle.');
+          }
+          gradle = gradle.replace(/versionCode\\s+\\d+/, 'versionCode ' + versionCode);
+          gradle = gradle.replace(/versionName\\s+"[^"]+"/, 'versionName "' + version + '"');
+          fs.writeFileSync(gradlePath, gradle);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\\nversion_code=' + versionCode + '\\n');
+          console.log('Versão web/APK: ' + version + ' | versionCode: ' + versionCode);
+          NODE
       - name: Validar assinatura de lançamento
         run: |
           for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
@@ -184,7 +203,7 @@ jobs:
       - name: Disponibilizar único APK para instalação
         uses: actions/upload-artifact@v4
         with:
-          name: cadastro-criminal-android-2.53.06
+          name: cadastro-criminal-android-${{ steps.app_version.outputs.version }}
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
