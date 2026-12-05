@@ -26,7 +26,8 @@ function addressFromReverseGeocode(result){
   const a=result?.address||{};
   const street=a.road||a.pedestrian||a.residential||a.footway||a.path||a.neighbourhood||a.suburb||a.city_district||'';
   const number=a.house_number||a.house_name||'';
-  return {street,number};
+  const neighbourhood=a.neighbourhood||a.suburb||a.quarter||a.city_district||a.borough||a.district||'';
+  return {street,number,neighbourhood};
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   let map=null,marker=null,accuracyCircle=null,watchId=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0;
@@ -38,7 +39,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Centralizar mapa na minha localização" title="Centralizar na minha localização"><span aria-hidden="true">◎</span><span>Centralizar</span></button>
       </div>
       <footer class="patrol-street-footer" aria-live="polite">
-        <div class="patrol-street-address"><strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong><span id="patrolStreetNumber">NÚMERO A CONFIRMAR</span></div>
+        <div class="patrol-street-address"><strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong><span id="patrolStreetNumber">S/N • BAIRRO A CONFIRMAR</span></div>
       </footer>
     </section>`;
   const $=selector=>root.querySelector(selector);
@@ -51,7 +52,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
   };
   centerButton.addEventListener('click',centerOnPosition);
-  const showAddress=({street,number}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';};
+  const showAddress=({street,number,neighbourhood}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');const numberLabel=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';const neighbourhoodLabel=neighbourhood?String(neighbourhood).toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';streetNumber.textContent=numberLabel+' • '+neighbourhoodLabel;};
   async function reverseGeocode(point){
     const now=Date.now();
     if(now-lastGeocodeAt<12000&&lastGeocodePoint&&distanceMeters(lastGeocodePoint,point)<35)return;
