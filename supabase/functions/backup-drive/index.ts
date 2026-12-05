@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const REDIRECT_URI = "https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive/oauth/callback";
 const APP_RETURN = "https://tncykeyra.github.io/cadastro-individuos-app/?drive=connected#";
-const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "http://localhost:5173", "http://127.0.0.1:5173"]);
+const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "https://localhost", "capacitor://localhost", "http://localhost:5173", "http://127.0.0.1:5173"]);
 const jsonHeaders = { "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin" };
 
 function response(body: unknown, status = 200, origin = "") {
