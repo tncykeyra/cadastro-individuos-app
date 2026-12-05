@@ -15,7 +15,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.dependencies['@capacitor/core'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
-  assert.match(config, /appId: 'br\.com\.cadastrocriminal\.app'/);
+  assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
 });
 
