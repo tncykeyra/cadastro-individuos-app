@@ -77,23 +77,26 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState('');
+  const [isNearViewport, setIsNearViewport] = useState(false);
   useEffect(() => subscribeConnection(setIsOnline), []);
   useEffect(() => {
     const node = cardRef.current;
-    // URLs assinadas podem expirar quando a conexão cai. Nesse caso, força
-    // a hidratação pelo cache persistente do IndexedDB, mesmo se a galeria
-    // já tiver sido carregada enquanto o aparelho estava online.
-    if (!node || (isOnline && record.photosLoaded === true) || typeof onPhotoVisible !== 'function') return undefined;
+    if (!node) return undefined;
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const type = String(connection?.effectiveType || '');
     const rootMargin = connection?.saveData ? '0px' : ['slow-2g', '2g'].includes(type) ? '80px 0px' : type === '3g' ? '140px 0px' : '220px 0px';
     return observePhotoCard(node, entry => {
       if (!entry) return;
+      setIsNearViewport(true);
+      // Mesmo quando a capa já está no cache, avisa o navegador para priorizar
+      // a transferência da imagem assim que o card se aproxima da tela.
+      if (isOnline && record.photosLoaded === true) return;
+      if (typeof onPhotoVisible !== 'function') return;
       const rect = entry.boundingClientRect || node.getBoundingClientRect();
       const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
       onPhotoVisible(record, entity, onScreen ? 2 : 1);
     }, rootMargin);
-  }, [entity, record.id, record.photos, record.photosLoaded, onPhotoVisible, isOnline]);
+  }, [entity, record.id, onPhotoVisible, isOnline]);
   const isPerson = entity === 'people';
   const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
@@ -106,7 +109,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading="lazy" onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
           : photoPending
             ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
             : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
