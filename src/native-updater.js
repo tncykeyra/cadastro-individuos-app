@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import packageJson from '../package.json';
 
 const APP_VERSION = String(packageJson.version || '0.0.0');
+const REPOSITORY = 'https://github.com/tncykeyra/cadastro-individuos-app';
 const RELEASE_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases/latest';
 const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
@@ -17,32 +18,88 @@ function compareVersions(left, right) {
   return 0;
 }
 
-export async function checkNativeAppUpdate({ silent = true, force = false } = {}) {
-  if (!Capacitor.isNativePlatform() || checkInProgress || !navigator.onLine) return false;
-  checkInProgress = true;
+async function fetchLatestRelease() {
+  let apiFailure = null;
   try {
     const response = await fetch(RELEASE_API, {
       cache: 'no-store',
       headers: { Accept: 'application/vnd.github+json' }
     });
-    if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.');
-    const release = await response.json();
+    if (response.ok) {
+      const release = await response.json();
+      if (release?.tag_name) return release;
+    } else {
+      apiFailure = new Error('GitHub API respondeu HTTP ' + response.status + '.');
+    }
+  } catch (error) {
+    apiFailure = error;
+  }
+
+  // Alternativa ao limite de requisições da API: o endereço /releases/latest
+  // redireciona para a página da versão marcada como mais recente.
+  try {
+    const response = await fetch(REPOSITORY + '/releases/latest', {
+      cache: 'no-store',
+      redirect: 'follow',
+      headers: { Accept: 'text/html' }
+    });
+    if (!response.ok) throw new Error('Página de versões respondeu HTTP ' + response.status + '.');
+    const finalUrl = String(response.url || '');
+    const html = await response.text();
+    const tag = finalUrl.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/) ||
+      html.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/);
+    if (!tag) throw new Error('Não foi possível identificar a versão mais recente publicada.');
+    const version = tag[1];
+    return {
+      tag_name: 'v' + version,
+      assets: [{
+        name: 'cadastro-criminal-android-' + version + '.apk',
+        browser_download_url: REPOSITORY + '/releases/download/v' + version + '/cadastro-criminal-android-' + version + '.apk'
+      }]
+    };
+  } catch (fallbackError) {
+    throw new Error('Não foi possível consultar a versão publicada. ' +
+      (fallbackError?.message || apiFailure?.message || 'Verifique sua conexão e tente novamente.'));
+  }
+}
+
+export async function checkNativeAppUpdate({ silent = true, force = false } = {}) {
+  if (!Capacitor.isNativePlatform() || checkInProgress) return false;
+  if (!navigator.onLine) {
+    if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
+    return false;
+  }
+  checkInProgress = true;
+  try {
+    const release = await fetchLatestRelease();
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
-    if (!match || compareVersions(match[1], APP_VERSION) <= 0) { if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.'); return false; }
-    const asset = (release.assets || []).find(item =>
-      item.name === `cadastro-criminal-android-${match[1]}.apk` &&
+    if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
+    if (compareVersions(match[1], APP_VERSION) <= 0) {
+      if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.');
+      return false;
+    }
+    const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';
+    const listedAsset = (release.assets || []).find(item =>
+      item.name === expectedName &&
       typeof item.browser_download_url === 'string' &&
       item.browser_download_url.startsWith('https://')
     );
-    if (!asset) throw new Error('A versão mais recente ainda não possui APK publicado.');
+    const assetUrl = listedAsset?.browser_download_url ||
+      (release.tag_name && REPOSITORY + '/releases/download/v' + match[1] + '/' + expectedName);
+    if (!assetUrl) throw new Error('A versão mais recente ainda não possui APK publicado.');
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
-      `Há uma atualização do Cadastro Criminal disponível.\n\nVersão instalada: ${APP_VERSION}\nNova versão: ${match[1]}\n\nDeseja baixar e instalar agora?`
+      'Há uma atualização do Cadastro Criminal disponível.\n\n' +
+      'Versão instalada: ' + APP_VERSION + '\n' +
+      'Nova versão: ' + match[1] + '\n\nDeseja baixar e instalar agora?'
     );
-    if (!accepted) { localStorage.setItem(LAST_DECLINED_KEY, String(Date.now())); return false; }
+    if (!accepted) {
+      localStorage.setItem(LAST_DECLINED_KEY, String(Date.now()));
+      return false;
+    }
     localStorage.removeItem(LAST_DECLINED_KEY);
-    await AppUpdater.downloadAndInstall({ url: asset.browser_download_url });
+    await AppUpdater.downloadAndInstall({ url: assetUrl });
     return true;
   } catch (error) {
     if (!silent) window.alert(error?.message || 'Não foi possível verificar atualizações.');
@@ -55,7 +112,9 @@ export async function checkNativeAppUpdate({ silent = true, force = false } = {}
 
 export function startNativeAppUpdateChecks() {
   if (!Capacitor.isNativePlatform()) return;
-  const run = () => { if (document.visibilityState === 'visible') void checkNativeAppUpdate(); };
+  const run = () => {
+    if (document.visibilityState === 'visible') void checkNativeAppUpdate();
+  };
   window.addEventListener('online', run);
   window.addEventListener('focus', run);
   window.addEventListener('pageshow', run);
