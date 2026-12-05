@@ -108,8 +108,8 @@ jobs:
           PY
       - name: Definir versão do APK
         run: |
-          sed -i 's/versionCode [0-9]*/versionCode 25303/' android/app/build.gradle
-          sed -i 's/versionName "[^"]*"/versionName "2.53.03"/' android/app/build.gradle
+          sed -i 's/versionCode [0-9]*/versionCode 25304/' android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "2.53.04"/' android/app/build.gradle
       - name: Validar assinatura de lançamento
         run: |
           for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
@@ -148,7 +148,7 @@ jobs:
       - name: Disponibilizar único APK para instalação
         uses: actions/upload-artifact@v4
         with:
-          name: cadastro-criminal-android-2.53.03
+          name: cadastro-criminal-android-2.53.04
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
