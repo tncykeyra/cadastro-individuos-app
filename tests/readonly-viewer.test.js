@@ -41,7 +41,7 @@ test('bloqueio de escrita é aplicado no banco e não somente na interface', () 
 test('perfil de consulta por cidade prevalece sobre perfil base administrativo na interface React', () => {
   assert.match(reactApp, /activeCity\?\.role === 'viewer'[\s\S]*?'viewer'/);
   assert.match(reactApp, /const isAdmin = !isViewer &&/);
-  assert.match(reactApp, /if \(isViewer && !\['dashboard', 'people', 'vehicles'\]\.includes\(page\)\)/);
+  assert.match(reactApp, /if \(isViewer && !\['dashboard', 'people', 'vehicles', 'patrolMap'\]\.includes\(page\)\)/);
   assert.match(reactApp, /!isViewer && \(page === 'vehicleInterest' \|\| page === 'fiscalization'\)/);
 });
 
