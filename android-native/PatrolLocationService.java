@@ -70,8 +70,8 @@ public class PatrolLocationService extends Service implements LocationListener {
 
     @Override public void onLocationChanged(Location location) {
         getSharedPreferences("patrol_location", MODE_PRIVATE).edit()
-            .putDouble("lat", location.getLatitude())
-            .putDouble("lng", location.getLongitude())
+            .putString("lat", Double.toString(location.getLatitude()))
+            .putString("lng", Double.toString(location.getLongitude()))
             .putFloat("accuracy", location.hasAccuracy() ? location.getAccuracy() : 0f)
             .putLong("timestamp", location.getTime())
             .apply();
