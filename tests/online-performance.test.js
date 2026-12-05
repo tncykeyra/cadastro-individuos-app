@@ -31,8 +31,8 @@ test('pesquisa reduz requisições por tecla com debounce e mantém o envio manu
 });
 
 test('cartões carregam imagens sob demanda e mantêm observação de visibilidade', () => {
-  assert.match(list, /loading="lazy"/);
-  assert.doesNotMatch(list, /loading="eager"|fetchPriority="high"/);
+  assert.match(list, /loading=\{isNearViewport \? "eager" : "lazy"\}/);
+  assert.match(list, /fetchPriority=\{isNearViewport \? "high" : "auto"\}/);
   assert.match(list, /const photoObserverPools = new Map\(\)/);
   assert.match(list, /function observePhotoCard\(/);
   assert.match(list, /new IntersectionObserver/);
@@ -58,7 +58,7 @@ test('MutationObserver dos botões fica restrito aos módulos e ao diálogo', ()
 });
 
 test('nova versão atualiza o shell do service worker', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.91');
+  assert.equal(JSON.parse(pkg).version, '2.52.92');
   assert.match(worker, /cadastro-app-shell-v222/);
   assert.match(worker, /isImmutableAsset/);
   assert.match(worker, /isNavigation \? 1800 : isImmutableAsset \? 3000 : 2500/);
