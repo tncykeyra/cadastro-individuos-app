@@ -6,6 +6,9 @@ on:
       - main
       - feat/android-capacitor-apk-20261205
       - fix/android-native-media-gps-permissions-20261205
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 permissions:
   contents: read
