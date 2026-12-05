@@ -28,7 +28,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false } = {}
     if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.');
     const release = await response.json();
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
-    if (!match || compareVersions(match[1], APP_VERSION) <= 0) return false;
+    if (!match || compareVersions(match[1], APP_VERSION) <= 0) { if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.'); return false; }
     const asset = (release.assets || []).find(item =>
       item.name === `cadastro-criminal-android-${match[1]}.apk` &&
       typeof item.browser_download_url === 'string' &&
