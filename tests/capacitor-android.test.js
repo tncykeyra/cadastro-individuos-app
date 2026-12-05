@@ -28,7 +28,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
 });
 
 test('APK Android oculta a instalação PWA no cabeçalho e mantém o botão no navegador', () => {
-  assert.match(main, /if\\(Capacitor\\.isNativePlatform\\(\\)\\)\\{if\\(installButton\\)installButton\\.hidden=true\\}else\\{/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{if\(installButton\)installButton\.hidden=true\}else\{/);
   assert.match(main, /beforeinstallprompt/);
 });
 
