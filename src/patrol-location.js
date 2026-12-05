@@ -20,12 +20,20 @@ function publish(nextStatus, position = current) {
 function handlePosition(position) {
   const coords = position?.coords || {};
   if (!Number.isFinite(Number(coords.latitude)) || !Number.isFinite(Number(coords.longitude))) return;
-  publish('active', {
+  const incoming = {
     lat: Number(coords.latitude),
     lng: Number(coords.longitude),
     accuracy: Math.max(0, Number(coords.accuracy) || 0),
-    timestamp: position.timestamp || Date.now(),
-  });
+    timestamp: Number(position.timestamp) || Date.now(),
+  };
+  // Ignora correções antigas ou muito menos precisas vindas do cache do serviço.
+  if (current) {
+    const currentTime = Number(current.timestamp) || 0;
+    const incomingTime = Number(incoming.timestamp) || Date.now();
+    if (incomingTime < currentTime) return;
+    if (incoming.accuracy > Math.max(current.accuracy * 1.5, current.accuracy + 25) && incomingTime <= currentTime + 5000) return;
+  }
+  publish('active', incoming);
 }
 
 function handleError(error) {
@@ -78,7 +86,7 @@ async function startNativeTracking() {
     );
   }
   const latest = await PatrolBackground.getLatest().catch(() => null);
-  if (latest?.lat != null && latest?.lng != null) {
+  if (latest?.lat != null && latest?.lng != null && Date.now() - Number(latest.timestamp || 0) < 30000) {
     handlePosition({ coords: { latitude: latest.lat, longitude: latest.lng, accuracy: latest.accuracy }, timestamp: latest.timestamp });
   }
 }
