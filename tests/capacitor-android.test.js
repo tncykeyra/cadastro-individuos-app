@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [pkg, config, main, workflow, readme] = await Promise.all([
+const [pkg, config, main, workflow, readme, reactApp] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
   readFile(new URL('../README.md', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
 ]);
 
 test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
@@ -44,4 +45,14 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /upload-artifact@v4/);
   assert.match(readme, /PWA continua sendo publicada/);
   assert.match(readme, /Redirect URLs/);
+});
+
+
+test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
+  assert.match(reactApp, /CapacitorHttp\.get/);
+  assert.match(reactApp, /responseType: 'blob'/);
+  assert.match(reactApp, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(reactApp, /atob\(result\.data/);
+  assert.match(reactApp, /URL\.createObjectURL\(blob\)/);
+  assert.match(reactApp, /DRIVE_FUNCTION_URL \+ '\/photo\?id='/);
 });
