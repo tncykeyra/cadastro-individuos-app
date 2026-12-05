@@ -72,3 +72,6 @@ O pacote Android reutiliza as funcionalidades web disponíveis no WebView. O APK
 O acesso às fotos do Google Drive é feito pelo endpoint autenticado `backup-drive/photo`, usando a sessão do usuário. Links `drive.google.com` são convertidos para identificadores de arquivo e não são carregados diretamente como miniaturas públicas, pois os arquivos podem estar privados. As fotos recebidas são guardadas no cache local do aparelho.
 
 Para gerar APK assinado de produção, configure os secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEY_PASSWORD` em **Settings → Secrets and variables → Actions**. O arquivo e as credenciais da chave inicial são fornecidos separadamente ao responsável pelo projeto; mantenha cópias seguras e nunca os publique. Sem esses secrets, o fluxo gera somente o APK de depuração.
+
+
+No APK Android, o carregamento de fotos e PDFs privados usa a camada HTTP nativa do Capacitor. Os PDFs de mandados são apresentados em um leitor interno baseado em PDF.js, evitando abrir uma janela externa em branco no WebView. A PWA continua usando o transporte HTTP padrão do navegador.
