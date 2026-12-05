@@ -51,7 +51,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
   };
   centerButton.addEventListener('click',centerOnPosition);
-  const showAddress=({street,number}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'NÚMERO NÃO IDENTIFICADO';};
+  const showAddress=({street,number}={})=>{lastStreet=street||'';streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';};
   async function reverseGeocode(point){
     const now=Date.now();
     if(now-lastGeocodeAt<12000&&lastGeocodePoint&&distanceMeters(lastGeocodePoint,point)<35)return;
