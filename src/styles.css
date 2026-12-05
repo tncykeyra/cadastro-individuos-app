@@ -950,3 +950,147 @@ main :where(pre,code,.info-value,.card-meta,.form-help,.error-message,.success-m
  .fiscalization-detail-actions .button{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.fiscalization-tabs *{scroll-behavior:auto}}
+
+
+/* Fiscalização — reforço de contraste, hierarquia e leitura em campo.
+   Escopo limitado ao módulo: mantém a paleta neutra institucional e não altera o menu. */
+#mainContent:has(.fiscalization-tabs){
+  --fiscal-text:#20272b;
+  --fiscal-muted:#4d585e;
+  --fiscal-line:#cbd2d5;
+  --fiscal-surface:#ffffff;
+  --fiscal-soft:#edf1f2;
+  --fiscal-focus:#687b84;
+}
+:root[data-theme="dark"] #mainContent:has(.fiscalization-tabs){
+  --fiscal-text:#f3f6f7;
+  --fiscal-muted:#c3cdd1;
+  --fiscal-line:#566168;
+  --fiscal-surface:#20282c;
+  --fiscal-soft:#303a3f;
+  --fiscal-focus:#c2d0d5;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-tabs{gap:10px;margin:20px 0 18px;padding:0 0 12px;border-bottom:1px solid var(--fiscal-line)}
+#mainContent:has(.fiscalization-tabs) .fiscalization-tab{
+  min-height:48px;padding:11px 18px;border:1px solid var(--fiscal-line);border-radius:10px;
+  background:var(--fiscal-surface);color:var(--fiscal-text);font-size:.96rem;font-weight:750;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-tab.active{
+  border-color:var(--brand-dark);background:var(--brand-dark);color:#fff;
+  box-shadow:inset 0 -3px #ffffff45,0 2px 5px #11182718;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-tab:not(.active):hover,
+#mainContent:has(.fiscalization-tabs) .fiscalization-filter:not(.active):hover{
+  background:var(--fiscal-soft);border-color:var(--fiscal-focus);color:var(--fiscal-text);
+}
+#mainContent:has(.fiscalization-tabs) :is(.fiscalization-tab,.fiscalization-filter,.fiscalization-guide-open,.fiscalization-image-button):focus-visible{
+  outline:3px solid var(--fiscal-focus);outline-offset:3px;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-notice{
+  padding:14px 16px;border:1px solid #a8b3b8;border-left:4px solid #687b84;border-radius:10px;
+  background:#f0f3f4;color:#263238;font-size:.94rem;line-height:1.65;
+}
+:root[data-theme="dark"] #mainContent:has(.fiscalization-tabs) .fiscalization-notice{
+  border-color:#73828a;background:#303a3f;color:#f2f5f6;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-toolbar>label{color:var(--fiscal-text);font-size:.98rem;font-weight:750}
+#mainContent:has(.fiscalization-tabs) .fiscalization-toolbar .search{
+  min-height:50px;border:1px solid var(--fiscal-line);background:var(--fiscal-surface);color:var(--fiscal-text);
+  font-size:1rem;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-toolbar .search::placeholder{color:var(--fiscal-muted);opacity:1}
+#mainContent:has(.fiscalization-tabs) .fiscalization-search-count{color:var(--fiscal-muted);font-size:.9rem;font-weight:650}
+#mainContent:has(.fiscalization-tabs) .fiscalization-filters{gap:9px;padding:5px 3px 14px}
+#mainContent:has(.fiscalization-tabs) .fiscalization-filter{
+  min-height:42px;padding:9px 15px;border:1px solid var(--fiscal-line);border-radius:9px;
+  background:var(--fiscal-surface);color:var(--fiscal-text);font-size:.9rem;font-weight:650;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-filter.active{
+  border-color:var(--brand-dark);background:var(--brand-dark);color:#fff;font-weight:750;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-group>h2{
+  margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--fiscal-line);
+  color:var(--fiscal-text);font-size:1.12rem;font-weight:800;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-card,
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-card{
+  border:1px solid var(--fiscal-line);background:var(--fiscal-surface);color:var(--fiscal-text);
+  box-shadow:0 2px 8px #1721270d;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-card:hover,
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-card:hover{
+  border-color:var(--fiscal-focus);box-shadow:0 5px 16px #17212714;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-category{
+  background:var(--fiscal-soft);color:var(--fiscal-text);font-size:.8rem;font-weight:750;letter-spacing:.015em;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-review-badge{
+  border-color:#a77a22;background:#fff0c2;color:#4d3500;font-size:.78rem;font-weight:800;
+}
+:root[data-theme="dark"] #mainContent:has(.fiscalization-tabs) .fiscalization-review-badge{
+  border-color:#c6a45e;background:#493916;color:#fff0bd;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-guide-copy>strong{
+  color:var(--fiscal-text);font-size:1.12rem;line-height:1.4;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-summary,
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-note,
+#mainContent:has(.fiscalization-tabs) .fiscalization-source,
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-placeholder p{
+  color:var(--fiscal-muted);font-size:.96rem;line-height:1.6;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-guide-arrow{
+  background:var(--fiscal-soft);color:var(--fiscal-text);border:1px solid var(--fiscal-line);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-intro h2,
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-card h2,
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-section h3{color:var(--fiscal-text)}
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-intro p,
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-summary{color:var(--fiscal-muted);line-height:1.65}
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-card{
+  border:1px solid var(--fiscal-line);background:var(--fiscal-surface);color:var(--fiscal-text);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-section{
+  max-width:76ch;margin:26px 0;padding-top:18px;border-top:1px solid var(--fiscal-line);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-detail-section .fiscalization-content{
+  color:var(--fiscal-text);font-size:1.04rem;line-height:1.8;letter-spacing:.005em;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-source-warning{
+  border:1px solid #a77a22;border-left:5px solid #946600;background:#fff0c2;color:#493300;
+  font-size:.96rem;line-height:1.7;
+}
+:root[data-theme="dark"] #mainContent:has(.fiscalization-tabs) .fiscalization-source-warning{
+  border-color:#c6a45e;border-left-color:#e2bd67;background:#493916;color:#fff0bd;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-reference{
+  color:var(--fiscal-text);font-size:.96rem;text-decoration-thickness:2px;
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-video-player{border:1px solid var(--fiscal-line);background:var(--fiscal-soft)}
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog{
+  border:1px solid var(--fiscal-line);background:var(--fiscal-surface);color:var(--fiscal-text);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog .dialog-inner,
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog .dialog-head,
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog .dialog-actions{
+  background:var(--fiscal-surface);color:var(--fiscal-text);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog :is(label,legend,small){color:var(--fiscal-text)}
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog :is(input,textarea,select){
+  border:1px solid var(--fiscal-line);background:var(--fiscal-surface);color:var(--fiscal-text);
+}
+#mainContent:has(.fiscalization-tabs) .fiscalization-dialog :is(input,textarea,select)::placeholder{color:var(--fiscal-muted);opacity:1}
+:root[data-theme="dark"] #mainContent:has(.fiscalization-tabs) .fiscalization-dialog :is(input,textarea,select){
+  color-scheme:dark;
+}
+@media(max-width:620px){
+  #mainContent:has(.fiscalization-tabs) .fiscalization-tab{min-height:48px;padding:10px 8px;font-size:.92rem}
+  #mainContent:has(.fiscalization-tabs) .fiscalization-filter{min-height:44px}
+  #mainContent:has(.fiscalization-tabs) .fiscalization-card{padding:15px}
+  #mainContent:has(.fiscalization-tabs) .fiscalization-guide-copy>strong{font-size:1.06rem}
+  #mainContent:has(.fiscalization-tabs) .fiscalization-summary{font-size:.94rem}
+  #mainContent:has(.fiscalization-tabs) .fiscalization-detail-section .fiscalization-content{font-size:1rem;line-height:1.75}
+}
+@media(prefers-reduced-motion:reduce){
+  #mainContent:has(.fiscalization-tabs) *{scroll-behavior:auto!important;transition:none!important}
+}
