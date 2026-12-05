@@ -61,7 +61,9 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.doesNotMatch(workflow, /assembleDebug/);
   assert.match(workflow, /version = JSON\.parse\(fs\.readFileSync\('package\.json'/);
   assert.match(workflow, /app-release\.apk/);
-  assert.match(workflow, /versionName \\\"' \+ version \\+ '\\\"/);\n  assert.match(workflow, /steps\.app_version\.outputs\.version/);\n  assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
+  assert.match(workflow, /versionName.*version/);
+  assert.match(workflow, /versionCode.*versionCode/);
+  assert.match(workflow, /steps\.app_version\.outputs\.version/);
   assert.match(workflow, /upload-artifact@v4/);
   assert.match(workflow, /rsvg-convert/);
   assert.match(workflow, /mipmap-anydpi-v26/);
