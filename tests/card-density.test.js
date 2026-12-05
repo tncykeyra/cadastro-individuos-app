@@ -43,7 +43,7 @@ test('modo miniatura fica limitado aos cartões das duas abas', () => {
 });
 
 test('versão, cache e atualização do service worker acompanham a correção', () => {
-  assert.equal(JSON.parse(pkg).version, '2.52.96');
+  assert.equal(JSON.parse(pkg).version, '2.52.97');
   assert.match(worker, /cadastro-app-shell-v223/);
   assert.match(main, /sw\.js\?v=177/);
   assert.match(index, /card-density\.css\?v=5/);
@@ -79,4 +79,12 @@ test('miniaturas de cards ficam permanentes em 480px e prévias melhores são te
   assert.match(main, /async function prefetchCityCardThumbnails\(\)/);
   assert.match(main, /\.eq\('city_id',cityId\)/);
   assert.match(main, /scheduleCityPhotoPrefetch\(\)/);
+});
+
+
+test('mapa de patrulhamento aparece na navegação inferior real para usuários autorizados', () => {
+  assert.match(main, /const bottomItems=allowed\?\(viewer\?\[\['people','Indivíduos'\],\['vehicles','Veículos'\],\['patrolMap','Mapa'\]\]:\[\['people','Indivíduos'\],\['vehicles','Veículos'\],\['warrants','Mandados'\],\['patrolMap','Mapa'\]\]\):\[\];/);
+  assert.match(main, /patrolMap:uiIcon\('map'\)/);
+  assert.match(main, /else if\(state\.page==='patrolMap'\)/);
+  assert.doesNotMatch(main, /state\.page==='patrolMap'&&!isMasterAdmin\(\)/);
 });
