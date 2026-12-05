@@ -2492,3 +2492,8 @@ body.readonly-viewer .record-edit-actions {
     gap:12px;
   }
 }
+
+.app-update-button{position:absolute;right:68px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:50%;background:#ffffff18;color:inherit;cursor:pointer;padding:9px}
+.app-update-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.app-update-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:620px){.app-update-button{right:68px;width:42px;height:42px}}
