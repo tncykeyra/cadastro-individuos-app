@@ -2492,6 +2492,3 @@ body.readonly-viewer .record-edit-actions {
     gap:12px;
   }
 }
-
-/* Android: a barra de status é reservada pelo plugin nativo; o cabeçalho começa abaixo dela. */
-html.capacitor-native .topbar{top:0;}
