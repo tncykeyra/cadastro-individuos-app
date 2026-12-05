@@ -1,12 +1,46 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Button from './ui/Button.jsx';
-import { supabase, supabaseConfigured } from './supabase.js';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { supabase, supabaseConfigured, supabaseAnonKey } from './supabase.js';
 import { startPatrolLocation, stopPatrolLocation } from '../patrol-location.js';
 import './react.css';
 
 const number = (value) => Number(value || 0).toLocaleString('pt-BR');
 const date = (value) => value ? new Date(value + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
 const cleanError = (error) => error?.message || 'Não foi possível concluir a operação. Tente novamente.';
+const DRIVE_FUNCTION_URL = 'https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive';
+const photoObjectUrls = new Map();
+function driveFileId(path) { const value = String(path || '').trim(); if (value.startsWith('drive:')) return value.slice(6).trim(); try { const url = new URL(value); if (url.hostname !== 'drive.google.com' && url.hostname !== 'docs.google.com') return ''; return url.searchParams.get('id') || (url.pathname.split('/d/')[1] || '').split('/')[0]; } catch { return ''; } }
+
+// No Android, baixa imagens pelo HTTP nativo. Isso evita bloqueios CORS do WebView
+// e converte a resposta binária (Base64 no bridge nativo) em Blob para o cache local.
+async function fetchPhotoResponse(url, headers = {}) {
+  if (Capacitor.isNativePlatform()) {
+    const result = await CapacitorHttp.get({
+      url,
+      headers,
+      responseType: 'blob',
+      connectTimeout: 20000,
+      readTimeout: 30000,
+    });
+    if (result.status < 200 || result.status >= 300) {
+      throw new Error('Falha HTTP ' + result.status + ' ao carregar fotografia.');
+    }
+    const mime = result.headers?.['content-type'] || result.headers?.['Content-Type'] || 'application/octet-stream';
+    if (result.data instanceof Blob) return result.data;
+    if (result.data instanceof ArrayBuffer) return new Blob([result.data], { type: mime });
+    if (typeof result.data === 'string') {
+      const binary = atob(result.data.replace(/^data:[^,]*,/, ''));
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      return new Blob([bytes], { type: mime });
+    }
+    throw new Error('Resposta de imagem inválida recebida pelo Android.');
+  }
+  const response = await fetch(url, { headers, cache: 'no-store' });
+  if (!response.ok) throw new Error('Falha HTTP ' + response.status + ' ao carregar fotografia.');
+  return await response.blob();
+}
 
 function Brand() {
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -162,6 +196,7 @@ export default function App() {
   const isViewer = effectiveRole === 'viewer';
   const isAdmin = !isViewer && (['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role));
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
+  const resolvePhoto = useCallback(async (path) => { const source = String(path || '').trim(); if (!source) return ''; if (photoObjectUrls.has(source)) return photoObjectUrls.get(source); try { const id = driveFileId(source); let blob; if (id) { if (!session?.access_token) return ''; blob = await fetchPhotoResponse(DRIVE_FUNCTION_URL + '/photo?id=' + encodeURIComponent(id), { Authorization: 'Bearer ' + session.access_token, apikey: supabaseAnonKey, Accept: 'image/*' }); } else { const signed = await supabase.storage.from('people-photos').createSignedUrl(source, 3600); if (signed.error || !signed.data?.signedUrl) return ''; blob = await fetchPhotoResponse(signed.data.signedUrl); } if (!blob.size || !blob.type.startsWith('image/')) return ''; const objectUrl = URL.createObjectURL(blob); photoObjectUrls.set(source, objectUrl); return objectUrl; } catch (photoError) { console.warn('Erro ao carregar foto:', photoError); return ''; } }, [session?.access_token]);
 
   // Mantém uma única leitura GPS durante a sessão master, mesmo ao trocar de aba.
   useEffect(() => {
@@ -292,8 +327,18 @@ export default function App() {
           .order(kind === 'people' ? 'full_name' : 'plate').limit(50);
       }
       if (result.error) throw result.error;
+      let rows = result.data || [];
+      const missingPaths = rows.filter((record) => !record.photo_path).map((record) => record.id);
+      if (missingPaths.length) {
+        const coverResult = await supabase.from(kind).select('id,photo_path').in('id', missingPaths);
+        if (!coverResult.error) {
+          const covers = new Map((coverResult.data || []).map((record) => [String(record.id), record.photo_path]));
+          rows = rows.map((record) => ({ ...record, photo_path: record.photo_path || covers.get(String(record.id)) || '' }));
+        }
+      }
+      const withPhotos = await Promise.all(rows.map(async (record) => { const photo_url = await resolvePhoto(record.photo_path); return { ...record, photo_url }; }));
       if (requestId !== recordsRequestRef.current) return;
-      setRecords(result.data || []);
+      setRecords(withPhotos);
     } catch (loadError) {
       if (requestId !== recordsRequestRef.current) return;
       setRecords([]);
@@ -301,7 +346,7 @@ export default function App() {
     } finally {
       if (requestId === recordsRequestRef.current) setBusy(false);
     }
-  }, [activeCity]);
+  }, [activeCity, resolvePhoto]);
 
   useEffect(() => {
     if (!session || !activeCity) return undefined;
@@ -324,11 +369,26 @@ export default function App() {
     try {
       const kind = page === 'people' ? 'people' : 'vehicles';
       const columns = kind === 'people'
-        ? 'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,notes,occurrence_notes,occurrence_reference,created_at'
-        : 'id,plate,make,model,color,notes,created_at';
+        ? 'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,created_at,photo_path,photo_paths,photo_position'
+        : 'id,plate,make,model,color,notes,created_at,photo_path,photo_paths,photo_position';
       const result = await supabase.from(kind).select(columns).eq('id', id).eq('city_id', activeCity.id).is('archived_at', null).single();
       if (result.error) throw result.error;
-      setSelected({ kind, data: result.data });
+      const gallery = await supabase.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity', kind).eq('entity_id', id).order('created_at', { ascending: true });
+      let sources = gallery.error ? [] : (gallery.data || []);
+      if (!sources.length) {
+        const legacyTable = kind === 'people' ? 'person_photos' : 'vehicle_photos';
+        const foreignKey = kind === 'people' ? 'person_id' : 'vehicle_id';
+        const legacy = await supabase.from(legacyTable).select('id,photo_path,is_cover,crop_position,created_at').eq(foreignKey, id).order('created_at', { ascending: true });
+        if (!legacy.error) sources = legacy.data || [];
+      }
+      if (Array.isArray(result.data.photo_paths)) sources.push(...result.data.photo_paths.map((photoPath) => ({ photo_path: photoPath })));
+      if (result.data.photo_path) sources.push({ photo_path: result.data.photo_path, is_cover: true, crop_position: result.data.photo_position });
+      const unique = [...new Map(sources.filter((photo) => photo && photo.photo_path).map((photo) => [String(photo.photo_path), photo])).values()];
+      const photos = await Promise.all(unique.map(async (photo) => { const url = await resolvePhoto(photo.photo_path); return { ...photo, url }; }));
+      const usable = photos.filter((photo) => photo.url);
+      const coverPath = String(result.data.photo_path || '');
+      usable.sort((a, b) => Number((String(b.photo_path) === coverPath) || b.is_cover) - Number((String(a.photo_path) === coverPath) || a.is_cover));
+      setSelected({ kind, data: result.data, photos: usable });
     } catch (detailError) {
       setError(cleanError(detailError));
     } finally {
@@ -508,9 +568,9 @@ export default function App() {
             </div>
           )}
 
-          {(page === 'people' || page === 'vehicles') && !selected && <section className="react-panel"><div className="react-list-heading"><div><span className="react-eyebrow">PESQUISA</span><h2>{page === 'people' ? 'Localizar indivíduo' : 'Localizar veículo'}</h2></div><span className="react-count">{number(records.length)} resultado(s)</span></div><div className="react-search-wrap"><DashboardIcon name="search" /><input className="react-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={page === 'people' ? 'Nome, CPF, RG ou matrícula' : 'Placa, marca, modelo ou cor'} aria-label="Pesquisar registros" /></div><p className="react-helper">A pesquisa respeita a cidade ativa e as regras de acesso do banco.</p>{busy && <p className="react-loading-inline">Consultando…</p>}{!busy && records.length === 0 && <EmptyState title="Nenhum registro encontrado" detail="Confira os termos da pesquisa ou tente novamente." />}{records.length > 0 && <div className="react-record-list">{records.map((record) => <Button className="react-record-row" key={record.id} onClick={() => void openDetail(record.id)}><span className="react-record-avatar"><DashboardIcon name={page === 'people' ? 'people' : 'vehicle'} /></span><span className="react-record-copy"><strong>{page === 'people' ? record.full_name : record.plate}</strong><small>{page === 'people' ? ['CPF: ' + (record.cpf_digits || '—'), 'RG: ' + (record.rg || '—')].join(' · ') : [record.make, record.model, record.color].filter(Boolean).join(' · ') || 'Dados complementares não informados'}</small></span><span className="react-record-arrow"><DashboardIcon name="arrow" /></span></Button>)}</div>}</section>}
+          {(page === 'people' || page === 'vehicles') && !selected && <section className="react-panel"><div className="react-list-heading"><div><span className="react-eyebrow">PESQUISA</span><h2>{page === 'people' ? 'Localizar indivíduo' : 'Localizar veículo'}</h2></div><span className="react-count">{number(records.length)} resultado(s)</span></div><div className="react-search-wrap"><DashboardIcon name="search" /><input className="react-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={page === 'people' ? 'Nome, CPF, RG ou matrícula' : 'Placa, marca, modelo ou cor'} aria-label="Pesquisar registros" /></div><p className="react-helper">A pesquisa respeita a cidade ativa e as regras de acesso do banco.</p>{busy && <p className="react-loading-inline">Consultando…</p>}{!busy && records.length === 0 && <EmptyState title="Nenhum registro encontrado" detail="Confira os termos da pesquisa ou tente novamente." />}{records.length > 0 && <div className="react-record-list">{records.map((record) => <Button className="react-record-row" key={record.id} onClick={() => void openDetail(record.id)}><span className="react-record-avatar">{record.photo_url ? <img src={record.photo_url} alt="" loading="lazy" decoding="async" /> : <DashboardIcon name={page === 'people' ? 'people' : 'vehicle'} />}</span><span className="react-record-copy"><strong>{page === 'people' ? record.full_name : record.plate}</strong><small>{page === 'people' ? ['CPF: ' + (record.cpf_digits || '—'), 'RG: ' + (record.rg || '—')].join(' · ') : [record.make, record.model, record.color].filter(Boolean).join(' · ') || 'Dados complementares não informados'}</small></span><span className="react-record-arrow"><DashboardIcon name="arrow" /></span></Button>)}</div>}</section>}
 
-          {selected && <section className="react-panel react-detail"><Button className="react-back" onClick={() => setSelected(null)}><DashboardIcon name="arrow" /> Voltar à lista</Button><span className="react-eyebrow">CONSULTA INDIVIDUAL</span><h2>{selected.kind === 'people' ? selected.data.full_name : selected.data.plate}</h2><div className="react-detail-grid">{Object.entries(selected.data).filter(([key, value]) => !['id', 'created_at'].includes(key) && value !== null && value !== '').map(([key, value]) => <div className="react-detail-field" key={key}><small>{({ full_name: 'Nome completo', cpf_digits: 'CPF', rg: 'RG', registration: 'Matrícula', alias: 'Apelido / vulgo', birthday: 'Nascimento', address_primary: 'Endereço principal', address_secondary: 'Endereço secundário', occurrence_notes: 'Crimes / anotações de ocorrência', occurrence_reference: 'Referência da ocorrência', notes: 'Anotações', plate: 'Placa', make: 'Marca', model: 'Modelo', color: 'Cor' })[key] || key}</small><strong>{key === 'birthday' ? date(value) : String(value)}</strong></div>)}</div><small className="react-detail-date">Cadastro criado em {selected.data.created_at ? new Date(selected.data.created_at).toLocaleString('pt-BR') : '—'}</small></section>}
+          {selected && <section className="react-panel react-detail"><Button className="react-back" onClick={() => setSelected(null)}><DashboardIcon name="arrow" /> Voltar à lista</Button><span className="react-eyebrow">CONSULTA INDIVIDUAL</span><h2>{selected.kind === 'people' ? selected.data.full_name : selected.data.plate}</h2>{selected.photos?.length > 0 && <div className="react-detail-gallery">{selected.photos.map((photo, index) => <a key={photo.id || photo.photo_path || index} href={photo.url} target="_blank" rel="noopener noreferrer"><img src={photo.url} alt={"Fotografia " + (index + 1)} loading={index === 0 ? "eager" : "lazy"} /><small>{photo.is_cover ? "Foto principal" : "Fotografia " + (index + 1)}</small></a>)}</div>}<div className="react-detail-grid">{Object.entries(selected.data).filter(([key, value]) => !['id', 'created_at'].includes(key) && value !== null && value !== '').map(([key, value]) => <div className="react-detail-field" key={key}><small>{({ full_name: 'Nome completo', cpf_digits: 'CPF', rg: 'RG', registration: 'Matrícula', alias: 'Apelido / vulgo', birthday: 'Nascimento', address_primary: 'Endereço principal', address_secondary: 'Endereço secundário', occurrence_notes: 'Crimes / anotações de ocorrência', occurrence_reference: 'Referência da ocorrência', notes: 'Anotações', plate: 'Placa', make: 'Marca', model: 'Modelo', color: 'Cor' })[key] || key}</small><strong>{key === 'birthday' ? date(value) : String(value)}</strong></div>)}</div><small className="react-detail-date">Cadastro criado em {selected.data.created_at ? new Date(selected.data.created_at).toLocaleString('pt-BR') : '—'}</small></section>}
           {!['vehicleInterest', 'fiscalization'].includes(page) && <p className="react-readonly-note">Etapa de consulta: esta interface não cria, edita, arquiva nem exclui registros.</p>}
         </section>
       </main>

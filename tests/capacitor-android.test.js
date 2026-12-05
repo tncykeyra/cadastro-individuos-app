@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [pkg, config, main, workflow, readme, reactApp, pdfViewer] = await Promise.all([
+  readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
+  readFile(new URL('../README.md', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8'),
+]);
+
+test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
+  const parsed = JSON.parse(pkg);
+  assert.equal(parsed.dependencies['@capacitor/core'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/geolocation'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/local-notifications'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/camera'], '^8.0.0');
+  assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
+  assert.equal(JSON.parse(config).webDir, 'dist');
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
+  assert.equal(parsed.version, '2.53.04');
+  assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
+});
+
+test('APK Android não registra nem executa o Service Worker do PWA', () => {
+  assert.match(main, /if\(!Capacitor\.isNativePlatform\(\)&&'serviceWorker' in navigator/);
+  assert.doesNotMatch(main, /if\('serviceWorker' in navigator&&location\.protocol/);
+  assert.match(main, /location\.replace\('https:\/\/tncykeyra\.github\.io\/cadastro-individuos-app\/'\)/);
+  assert.equal(JSON.parse(config).server.androidScheme, 'http');
+});
+
+test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
+  assert.match(main, /flowType:native\?'pkce':'implicit'/);
+  assert.match(main, /detectSessionInUrl:!native/);
+  assert.match(main, /br\.com\.cadastrocriminal\.app:\/\/auth\/callback/);
+  assert.match(main, /skipBrowserRedirect:true/);
+  assert.match(main, /exchangeCodeForSession\(code\)/);
+  assert.match(main, /setSession\(\{access_token,refresh_token\}\)/);
+});
+
+test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA', () => {
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /npx cap add android/);
+  assert.match(workflow, /npx cap sync android/);
+  assert.match(workflow, /ACCESS_FINE_LOCATION/);
+  assert.match(workflow, /POST_NOTIFICATIONS/);
+  assert.match(workflow, /PatrolLocationService/);
+  assert.match(workflow, /PatrolBackgroundPlugin/);
+  assert.match(workflow, /assembleRelease/);
+  assert.doesNotMatch(workflow, /assembleDebug/);
+  assert.match(workflow, /cadastro-criminal-android-2\.53\.04/);
+  assert.match(workflow, /app-release\.apk/);
+  assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
+  assert.match(workflow, /upload-artifact@v4/);
+  assert.match(readme, /PWA continua sendo publicada/);
+  assert.match(readme, /Redirect URLs/);
+});
+
+
+test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
+  assert.match(reactApp, /CapacitorHttp\.get/);
+  assert.match(reactApp, /responseType: 'blob'/);
+  assert.match(reactApp, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(reactApp, /atob\(result\.data/);
+  assert.match(reactApp, /URL\.createObjectURL\(blob\)/);
+  assert.match(reactApp, /DRIVE_FUNCTION_URL \+ '\/photo\?id='/);
+});
+
+
+test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em branco', () => {
+  assert.match(main, /import\('\.\/pdf-viewer\.js'\)/);
+  assert.match(main, /openPdfViewer\(bytes/);
+  assert.doesNotMatch(main, /window\.open\('about:blank'/);
+  assert.match(pdfViewer, /pdfjs\.getDocument/);
+  assert.match(pdfViewer, /showModal\(\)/);
+});
+
+test('fotos privadas no APK são convertidas em Blob URL e nunca entregues como link externo ao WebView', () => {
+  assert.match(main, /Capacitor\.isNativePlatform\(\)/);
+  assert.match(main, /URL\.createObjectURL\(blob\)/);
+  assert.match(main, /Falha ao baixar foto do Supabase no Android/);
+  assert.match(main, /Falha ao carregar imagem externa no Android/);
+  assert.match(main, /return ''\}\}/);
+});
+
+test('PDF de mandado é validado como PDF antes de ser enviado ao leitor interno', () => {
+  assert.match(main, /new TextDecoder\(\)\.decode\(bytes\.slice\(0,5\)\)!=='%PDF-'/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Drive/);
+  assert.match(main, /Não foi possível baixar o PDF privado do Supabase/);
+});
+
+test('Capacitor ativa HTTP nativo para fotos e documentos privados no Android', () => {
+  const parsed = JSON.parse(config);
+  assert.equal(parsed.plugins.CapacitorHttp.enabled, true);
+  assert.match(main, /galleryPhotoUrls/);
+  assert.match(main, /loadWarrantPdfBytes/);
+});
