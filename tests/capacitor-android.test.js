@@ -156,3 +156,14 @@ test('APK e PWA usam package.json como fonte única de versão', () => {
   assert.match(workflow, /steps\.app_version\.outputs\.version/);
   assert.match(version, /^\d+\.\d+\.\d+$/);
 });
+
+test('APK compartilha PDF de indivíduos e veículos pelo seletor nativo do Android', () => {
+  const parsed = JSON.parse(pkg);
+  assert.ok(parsed.dependencies['@capacitor/share']);
+  assert.ok(parsed.dependencies['@capacitor/filesystem']);
+  assert.match(main, /async function sharePdfNative\(/);
+  assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
+  assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative\(blob,filename,title\);return\}/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{console\.error\('Falha no compartilhamento nativo do PDF:'/);
+});
