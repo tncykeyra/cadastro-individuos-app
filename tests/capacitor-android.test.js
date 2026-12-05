@@ -59,9 +59,9 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /PatrolBackgroundPlugin/);
   assert.match(workflow, /assembleRelease/);
   assert.doesNotMatch(workflow, /assembleDebug/);
-  assert.match(workflow, /cadastro-criminal-android-2\.53\.05/);
+  assert.match(workflow, /version = JSON\.parse\(fs\.readFileSync\('package\.json'/);
   assert.match(workflow, /app-release\.apk/);
-  assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
+  assert.match(workflow, /versionName \\\"' \+ version \\+ '\\\"/);\n  assert.match(workflow, /steps\.app_version\.outputs\.version/);\n  assert.equal((workflow.match(/upload-artifact@v4/g) || []).length, 1);
   assert.match(workflow, /upload-artifact@v4/);
   assert.match(workflow, /rsvg-convert/);
   assert.match(workflow, /mipmap-anydpi-v26/);
@@ -142,4 +142,15 @@ test('fichas de indivíduos e veículos carregam dados associados e fotos em par
 test('pré-carregamento de capas reutiliza a foto original e evita transferência duplicada', () => {
   assert.match(main, /const originalKey=String\(state\.session\?\.user\?\.id\|\|'\'\)\+':'\+String\(path\),original=originalKey!==':'\?await readCachedPhoto\(originalKey\):null/);
   assert.match(main, /if\(original\)\{await writeCachedPhoto\(key,original,'card_thumbnails'\)/);
+});
+
+test('APK e PWA usam package.json como fonte única de versão', () => {
+  const version = JSON.parse(pkg).version;
+  assert.match(main, /import packageJson from '\.\.\/package\.json'/);
+  assert.match(main, /const APP_VERSION=String\(packageJson\.version/);
+  assert.match(workflow, /Definir versão única a partir do package\.json/);
+  assert.match(workflow, /versionName.*version/);
+  assert.match(workflow, /versionCode.*versionCode/);
+  assert.match(workflow, /steps\.app_version\.outputs\.version/);
+  assert.match(version, /^\\d+\\.\\d+\\.\\d+$/);
 });
