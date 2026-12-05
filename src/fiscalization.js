@@ -323,9 +323,14 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
       // limpeza não invalida a ficha já salva e pode ser corrigida depois.
       let cleanupWarning = false;
       if (removed.length) {
-        const { error } = await client.storage.from(BUCKET).remove(removed);
-        cleanupWarning = Boolean(error);
-        if (error) console.warn('Material salvo, mas algumas imagens antigas não foram removidas.', error);
+        try {
+          const { error } = await client.storage.from(BUCKET).remove(removed);
+          cleanupWarning = Boolean(error);
+          if (error) console.warn('Material salvo, mas algumas imagens antigas não foram removidas.', error);
+        } catch (error) {
+          cleanupWarning = true;
+          console.warn('Material salvo, mas a limpeza de imagens antigas falhou.', error);
+        }
       }
       document.querySelector('#fiscalizationDialog')?.close();
       notify(cleanupWarning ? 'Material salvo. Algumas imagens antigas não puderam ser removidas.' : 'Material salvo.');
@@ -336,8 +341,12 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
       }
     } catch (error) {
       if (uploaded.length) {
-        const { error: cleanupError } = await client.storage.from(BUCKET).remove(uploaded);
-        if (cleanupError) console.warn('Não foi possível remover todos os arquivos enviados após a falha.', cleanupError);
+        try {
+          const { error: cleanupError } = await client.storage.from(BUCKET).remove(uploaded);
+          if (cleanupError) console.warn('Não foi possível remover todos os arquivos enviados após a falha.', cleanupError);
+        } catch (cleanupError) {
+          console.warn('A limpeza dos arquivos enviados após a falha também não foi concluída.', cleanupError);
+        }
       }
       const message = error?.code === '23505'
         ? 'Já existe um material com este título nesta categoria.'
