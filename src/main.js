@@ -138,7 +138,7 @@ if(themeToggleButton)themeToggleButton.onclick=event=>{
   setAppearance(document.documentElement.dataset.theme==='dark'?'light':'dark');
 };
 function isMasterAdmin(){return state.profile?.role==='master'||(Array.isArray(state.cities)&&state.cities.some(city=>city?.role==='master'))}
-function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId)startPatrolLocation();else stopPatrolLocation()}
+function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId&&(isMasterAdmin()||Capacitor.isNativePlatform()))startPatrolLocation();else stopPatrolLocation()}
 function isAdmin(){return state.cityContextReady?['admin','master'].includes(state.cityRole):state.profile?.role==='admin'}
 function isReadOnlyViewer(){return state.profile?.role==='viewer'||state.cityRole==='viewer'}
 async function loadCityContext(){
