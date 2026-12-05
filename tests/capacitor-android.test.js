@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [pkg, config, main, workflow, readme, reactApp] = await Promise.all([
+const [pkg, config, main, workflow, readme, reactApp, pdfViewer] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8'),
   readFile(new URL('../README.md', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8'),
 ]);
 
 test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
@@ -21,6 +22,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.dependencies['@capacitor/camera'], '^8.0.0');
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
+  assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
 });
 
 test('login Google nativo usa PKCE e retorna pelo deep link sem alterar o fluxo PWA', () => {
@@ -59,4 +61,20 @@ test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
   assert.match(reactApp, /atob\(result\.data/);
   assert.match(reactApp, /URL\.createObjectURL\(blob\)/);
   assert.match(reactApp, /DRIVE_FUNCTION_URL \+ '\/photo\?id='/);
+});
+
+
+test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em branco', () => {
+  assert.match(main, /import\('\.\/pdf-viewer\.js'\)/);
+  assert.match(main, /openPdfViewer\(bytes/);
+  assert.doesNotMatch(main, /window\.open\('about:blank'/);
+  assert.match(pdfViewer, /pdfjs\.getDocument/);
+  assert.match(pdfViewer, /showModal\(\)/);
+});
+
+test('Capacitor ativa HTTP nativo para fotos e documentos privados no Android', () => {
+  const parsed = JSON.parse(config);
+  assert.equal(parsed.plugins.CapacitorHttp.enabled, true);
+  assert.match(main, /galleryPhotoUrls/);
+  assert.match(main, /loadWarrantPdfBytes/);
 });
