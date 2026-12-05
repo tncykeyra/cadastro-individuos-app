@@ -463,7 +463,7 @@ export default function App() {
               </section>
             </div>
           )}
-          {!isViewer && (page === 'vehicleInterest' || page === 'fiscalization' || page === 'patrolMap') && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
+          {(page === 'patrolMap' || (!isViewer && (page === 'vehicleInterest' || page === 'fiscalization'))) && <LegacyFeature page={page} activeCity={activeCity} session={session} isAdmin={isAdmin} />}
           {page === 'dashboard' && (
             <div className="react-dashboard">
               <section className="react-welcome">
