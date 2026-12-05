@@ -572,7 +572,11 @@ async function galleryPhotoUrls(paths){
       if(thumbnail){const objectUrl=URL.createObjectURL(thumbnail);photoUrls.set(cardKey,objectUrl);photoCachedKeys.add(cardKey);urls.set(path,objectUrl)}
       return;
     }
-    const external=externalPhotoUrl(path);if(external){urls.set(path,external);return}
+    const external=externalPhotoUrl(path);if(external){
+      if(!Capacitor.isNativePlatform()){urls.set(path,external);return}
+      try{const response=await fetch(external,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao carregar imagem externa no Android:',error)}
+      return
+    }
     const driveId=drivePhotoId(path);if(driveId)drivePending.push({path,id:driveId});else pending.push(path)
   }));
   for(let offset=0;offset<drivePending.length;offset+=6){
@@ -587,11 +591,11 @@ async function galleryPhotoUrls(paths){
       const {data,error}=await state.client.storage.from('people-photos').createSignedUrls(batch,3600);
       if(error){
         const fallback=await Promise.all(batch.map(path=>state.client.storage.from('people-photos').createSignedUrl(path,3600)));
-        fallback.forEach((result,index)=>{const path=batch[index],url=result.error?'':result.data?.signedUrl||'';if(url){const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000)}});
+        await Promise.all(fallback.map(async(result,index)=>{const path=batch[index],url=result.error?'':result.data?.signedUrl||'';if(!url)return;const key=userId+':'+path;if(!Capacitor.isNativePlatform()){urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);return}try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao baixar foto do Supabase no Android:',error)}}));
         return
       }
       const signedByPath=new Map((data||[]).map((item,index)=>[String(item.path||batch[index]),item.error?'':item.signedUrl||'']));
-      batch.forEach(path=>{const url=signedByPath.get(path)||'';if(url){const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000)}})
+      await Promise.all(batch.map(async path=>{const url=signedByPath.get(path)||'';if(!url)return;const key=userId+':'+path;if(!Capacitor.isNativePlatform()){urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);return}try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao baixar foto do Supabase no Android:',error)}}))
     }))
   }
   return urls
@@ -964,7 +968,7 @@ async function retryCardPhotoImage(image){
 document.addEventListener('load',event=>{const image=event.target;if(!(image instanceof HTMLImageElement))return;image.closest('.card-photo-cover,.card-photo-thumbnail')?.classList.remove('is-photo-loading','is-photo-error');delete image.dataset.photoRetry;if(image.dataset.cachePhotoPath)void cacheDisplayedPhoto(image.dataset.cachePhotoPath,image.currentSrc||image.src)},true);
 document.addEventListener('error',event=>{const image=event.target;if(!(image instanceof HTMLImageElement))return;const frame=image.closest('.card-photo-cover,.card-photo-thumbnail');if(frame){frame.classList.add('is-photo-loading');void retryCardPhotoImage(image)}},true)
 
-async function signedPhoto(path){if(!path)return '';const external=externalPhotoUrl(path);if(external)return external;const urls=await galleryPhotoUrls([path]);const url=urls.get(String(path))||'';if(!url||url.startsWith('blob:'))return url;try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(response.ok){const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/')){await writeCachedPhoto(state.session.user.id+':'+path,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(state.session.user.id+':'+path,objectUrl);return objectUrl}}}catch{}return url}
+async function signedPhoto(path){if(!path)return '';const urls=await galleryPhotoUrls([path]);const url=urls.get(String(path))||'';if(!url)return '';if(url.startsWith('blob:')||!Capacitor.isNativePlatform())return url;try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)return '';const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return '';const key=state.session.user.id+':'+path;await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);return objectUrl}catch(error){console.warn('Falha ao preparar foto privada para o Android:',error);return ''}}
 function prefetchAlphabetPage(letter){
  if(!/^[A-Z]$/.test(String(letter||''))||state.query.trim()||!state.client||!state.session?.user?.id||!state.activeCityId)return;
  const userId=state.session.user.id,cityId=state.activeCityId,pageSize=state.listPageSize||30;
@@ -2224,16 +2228,20 @@ async function migrateNewWarrantPdf({documentId='',submissionId=''}={}){
   return{ok:true};
 }
 async function loadWarrantPdfBytes(path){
+  let response;
   if(String(path||'').startsWith('drive:')){
-    const id=String(path).slice(6),response=await fetch(DRIVE_FUNCTION_URL+'/pdf?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
-    if(!response.ok)throw new Error('Não foi possível abrir o PDF privado no Drive.');
-    return await response.arrayBuffer();
+    const id=String(path).slice(6);
+    response=await fetch(DRIVE_FUNCTION_URL+'/pdf?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
+    if(!response.ok)throw new Error('Não foi possível baixar o PDF privado do Drive (HTTP '+response.status+').');
+  }else{
+    const {data,error}=await state.client.storage.from('warrant-documents').createSignedUrl(path,120);
+    if(error)throw error;
+    response=await fetch(data.signedUrl,{cache:'no-store'});
+    if(!response.ok)throw new Error('Não foi possível baixar o PDF privado do Supabase (HTTP '+response.status+').');
   }
-  const {data,error}=await state.client.storage.from('warrant-documents').createSignedUrl(path,60);
-  if(error)throw error;
-  const response=await fetch(data.signedUrl);
-  if(!response.ok)throw new Error('PDF histórico indisponível para comparação.');
-  return await response.arrayBuffer();
+  const bytes=await response.arrayBuffer();
+  if(bytes.byteLength<5||new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw new Error('O servidor não retornou um arquivo PDF válido. Verifique se o documento ainda está disponível.');
+  return bytes;
 }
 async function driveStorageReady(force=false){if(driveStorageAvailability!==null&&!force)return driveStorageAvailability;try{const result=await driveRequest('status');driveStorageAvailability=Boolean(result.ok&&result.data.connected)}catch{driveStorageAvailability=false}return driveStorageAvailability}
 async function uploadPhotoToDrive(entity,id,file,forceCover=false,neverCover=false){try{const form=new FormData();form.set('entity',entity);form.set('entity_id',id);form.set('force_cover',String(Boolean(forceCover)));form.set('never_cover',String(Boolean(neverCover)));form.set('file',file,file.name||'foto');const response=await fetch(DRIVE_FUNCTION_URL+'/upload',{method:'POST',headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},body:form});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'O envio seguro ao Google Drive falhou.');dashboardPhotoStatsAt=0;return true}catch(error){toast('Foto não enviada ao Drive e não foi salva no Supabase. Confira a conexão do Drive e tente novamente. '+msg(error));return false}}
