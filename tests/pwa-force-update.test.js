@@ -19,7 +19,7 @@ test('PWA usa um novo cache de shell para descartar os arquivos da versão anter
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=179/);
+  assert.match(main, /sw\.js\?v=180/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -27,7 +27,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.00');
+  assert.equal(JSON.parse(pkg).version, '2.53.01');
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {
