@@ -15,6 +15,9 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.dependencies['@capacitor/core'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/app'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/browser'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/geolocation'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/local-notifications'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/camera'], '^8.0.0');
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
 });
@@ -33,6 +36,10 @@ test('pipeline Android testa, compila e disponibiliza APK separado do deploy PWA
   assert.match(workflow, /npm run build/);
   assert.match(workflow, /npx cap add android/);
   assert.match(workflow, /npx cap sync android/);
+  assert.match(workflow, /ACCESS_FINE_LOCATION/);
+  assert.match(workflow, /POST_NOTIFICATIONS/);
+  assert.match(workflow, /PatrolLocationService/);
+  assert.match(workflow, /PatrolBackgroundPlugin/);
   assert.match(workflow, /assembleDebug/);
   assert.match(workflow, /upload-artifact@v4/);
   assert.match(readme, /PWA continua sendo publicada/);
