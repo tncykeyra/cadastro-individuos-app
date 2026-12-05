@@ -64,7 +64,7 @@ br.com.cadastrocriminal.app://auth/callback
 
 O login Android usa PKCE e abre a autenticação no navegador do sistema. O retorno é encaminhado ao aplicativo pelo esquema nativo. O login da PWA continua usando o endereço HTTPS publicado e não muda.
 
-O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica o APK de teste como artefato do GitHub Actions. A primeira compilação gera um APK de depuração instalável. Para distribuir atualizações de produção sem desinstalar a versão anterior, é necessário configurar uma chave de assinatura de lançamento permanente como secrets do GitHub Actions; não armazene a chave privada no repositório.
+O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica um único APK assinado de lançamento como artefato do GitHub Actions. Não é gerado nem publicado APK de depuração. A chave de assinatura permanente é obrigatória para garantir que as atualizações possam ser instaladas sobre a versão anterior; não armazene a chave privada no repositório.
 
 O pacote Android reutiliza as funcionalidades web disponíveis no WebView. O APK inclui solicitação de permissões de câmera, localização e notificações. Para patrulhamento, usa um serviço Android nativo em primeiro plano, com notificação persistente e localização no próprio aparelho; não transmite coordenadas para servidor. O serviço é gratuito e utiliza APIs nativas do Android. O rastreamento contínuo depende de o usuário conceder localização e de o Android não restringir o aplicativo por economia de bateria. A PWA mantém o comportamento de localização do navegador.
 
