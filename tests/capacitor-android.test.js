@@ -23,7 +23,10 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.07');
+  assert.equal(parsed.version, '2.53.10');
+  assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
+  assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
 });
 
@@ -155,4 +158,11 @@ test('APK e PWA usam package.json como fonte única de versão', () => {
   assert.match(workflow, /versionCode.*versionCode/);
   assert.match(workflow, /steps\.app_version\.outputs\.version/);
   assert.match(version, /^\d+\.\d+\.\d+$/);
+});
+
+test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seletor nativo', () => {
+  assert.match(main, /async function sharePdfNative/);
+  assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
+  assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative/);
 });
