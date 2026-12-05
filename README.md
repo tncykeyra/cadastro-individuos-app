@@ -67,3 +67,6 @@ O login Android usa PKCE e abre a autenticação no navegador do sistema. O reto
 O workflow Android executa os testes, compila os arquivos web, cria o projeto Android, sincroniza os recursos e publica o APK de teste como artefato do GitHub Actions. A primeira compilação gera um APK de depuração instalável. Para distribuir atualizações de produção sem desinstalar a versão anterior, é necessário configurar uma chave de assinatura de lançamento permanente como secrets do GitHub Actions; não armazene a chave privada no repositório.
 
 O pacote Android reutiliza as funcionalidades web disponíveis no WebView. A continuidade do GPS com o aplicativo em segundo plano ou com a tela bloqueada exige um serviço Android nativo em primeiro plano e permissões próprias; o rastreamento por Geolocation da PWA não garante esse comportamento. Essa extensão deve ser validada separadamente antes de ser anunciada como rastreamento contínuo em segundo plano.
+
+
+Para gerar APK assinado de produção, configure os secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEY_PASSWORD` em **Settings → Secrets and variables → Actions**. O arquivo e as credenciais da chave inicial são fornecidos separadamente ao responsável pelo projeto; mantenha cópias seguras e nunca os publique. Sem esses secrets, o fluxo gera somente o APK de depuração.
