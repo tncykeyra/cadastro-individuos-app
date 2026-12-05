@@ -149,7 +149,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     try{
       const L=await loadLeaflet();if(disposed)return;
       // A rotação é opcional: falha no plugin nunca pode impedir a inicialização do GPS.
-      await loadMapRotation();if(disposed)return;
+      void loadMapRotation().then(available=>{if(available&&!disposed&&firstPerson)applyHeading()});if(disposed)return;
       map=L.map('patrolLiveMap',{rotate:true,zoomControl:true,preferCanvas:true,touchRotate:false,dragRotate:false,shiftKeyRotate:false,rotateControl:false}).setView([-22.32,-49.07],15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
       const markerIcon=L.divIcon({className:'patrol-device-marker-wrap',html:'<span class="patrol-device-marker"><span></span></span>',iconSize:[34,42],iconAnchor:[17,21]});
