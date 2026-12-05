@@ -892,3 +892,61 @@ main :where(pre,code,.info-value,.card-meta,.form-help,.error-message,.success-m
     font-size: .8rem;
   }
 }
+
+
+/* Fiscalização: consulta técnica, leitura rápida e operação responsiva. */
+.fiscalization-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.fiscalization-tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+.fiscalization-tab.active{border-color:var(--brand);background:var(--brand);color:#fff}
+.fiscalization-tab:focus-visible,.fiscalization-filter:focus-visible,.fiscalization-guide-open:focus-visible,.fiscalization-image-button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 38%,transparent);outline-offset:3px}
+.fiscalization-notice{margin:12px 0 18px;line-height:1.55}
+.fiscalization-toolbar{display:grid;gap:7px;margin:18px 0 12px}
+.fiscalization-toolbar>label{font-weight:700}
+.fiscalization-toolbar .search-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.fiscalization-toolbar .search{width:100%;min-width:0;min-height:48px}
+.fiscalization-search-count{color:var(--muted);font-size:.82rem;white-space:nowrap}
+.fiscalization-filters{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}
+.fiscalization-filter{flex:none;min-height:38px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:.84rem;cursor:pointer}
+.fiscalization-filter.active{border-color:var(--brand);background:var(--brand);color:#fff}
+.fiscalization-group{margin:18px 0 24px}
+.fiscalization-group>h2{margin:0 0 10px;font-size:1.05rem;letter-spacing:.01em}
+.fiscalization-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px}
+.fiscalization-card,.fiscalization-video-card{min-width:0;padding:15px 17px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.fiscalization-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fiscalization-card-heading>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
+.fiscalization-category{display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:5px 9px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:.72rem;font-weight:750;letter-spacing:.035em}
+.fiscalization-review-badge{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #d7b66a;border-radius:999px;background:#fff8e8;color:#765315;font-size:.7rem;font-weight:750}
+.fiscalization-guide-open{min-height:64px}
+.fiscalization-summary{display:block;color:var(--muted);font-size:.9rem;line-height:1.5}
+.fiscalization-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:16px 0}
+.fiscalization-video-card h2{margin:4px 0;font-size:1rem}
+.fiscalization-video-heading{display:flex;align-items:center;gap:10px}
+.fiscalization-video-player{position:relative;overflow:hidden;aspect-ratio:16/9;margin:14px 0;border-radius:12px;background:var(--soft)}
+.fiscalization-video-player iframe{display:block;width:100%;height:100%;border:0}
+.fiscalization-video-placeholder{display:grid;place-items:center;gap:8px;height:100%;padding:14px;text-align:center}
+.fiscalization-video-placeholder p{margin:0;color:var(--muted);font-size:.84rem}
+.fiscalization-video-note,.fiscalization-source{color:var(--muted);font-size:.86rem;line-height:1.55}
+.fiscalization-source-warning{margin:16px 0;padding:12px 14px;border:1px solid #d7b66a;border-left:4px solid #bd8c2e;border-radius:10px;background:#fff8e8;color:#624a1e;font-size:.9rem;line-height:1.55}
+.fiscalization-source-warning strong{display:block;margin-bottom:3px}
+.fiscalization-detail-card .fiscalization-category{margin-bottom:4px}
+.fiscalization-detail-section{overflow-wrap:anywhere}
+.fiscalization-reference{display:inline-flex;align-items:center;min-height:40px;margin:8px 0;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.fiscalization-dialog{width:min(760px,calc(100vw - 24px));max-width:760px;max-height:min(90dvh,900px);overflow:auto}
+.fiscalization-existing-images{display:grid;gap:8px}
+.fiscalization-edit-images{display:flex;flex-wrap:wrap;gap:8px}
+.fiscalization-edit-images label{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:9px}
+.fiscalization-image-button img{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px}
+:root[data-theme="dark"] .fiscalization-review-badge{border-color:#806c42;background:#3b3323;color:#f0d99f}
+:root[data-theme="dark"] .fiscalization-source-warning{border-color:#806c42;background:#3b3323;color:#f0d99f}
+@media(max-width:620px){
+ .fiscalization-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fiscalization-tab{min-width:0;padding:9px 8px;font-size:.86rem}
+ .fiscalization-toolbar .search-control{grid-template-columns:minmax(0,1fr)}
+ .fiscalization-search-count{white-space:normal}
+ .fiscalization-list,.fiscalization-video-grid{grid-template-columns:minmax(0,1fr)}
+ .fiscalization-card,.fiscalization-video-card{padding:13px}
+ .fiscalization-guide-copy>strong{font-size:1rem}
+ .fiscalization-review-badge{font-size:.66rem}
+ .fiscalization-detail-actions .button{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){.fiscalization-tabs *{scroll-behavior:auto}}

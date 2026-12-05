@@ -3,11 +3,38 @@ const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+export function normalizeFiscalizationSearch(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').trim();
+}
+
+export function safeFiscalizationUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch { return ''; }
+}
+
+export function guideNeedsSourceReview(guide) {
+  const source = normalizeFiscalizationSearch(guide?.source_note || '');
+  return /transcricao|imagem|anotacao|nao valid|confirmar|conferir|baixa confianca|nao constitui|validar|resumo editorial/.test(source);
+}
+
+function guideSearchText(guide) {
+  return normalizeFiscalizationSearch([guide?.category, guide?.title, guide?.summary, guide?.content, guide?.source_note, guide?.reference_url].filter(Boolean).join(' '));
+}
+
 async function signedImages(client, paths) {
   if (!paths?.length) return new Map();
-  const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, 3600);
-  if (error) throw error;
-  return new Map((data || []).map(item => [item.path, item.error ? '' : item.signedUrl || '']));
+  try {
+    const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (error) throw error;
+    return new Map((data || []).map(item => [item.path, item.error ? '' : item.signedUrl || '']));
+  } catch (error) {
+    console.warn('Não foi possível gerar os links das imagens de fiscalização. Os textos continuarão disponíveis.', error);
+    return new Map();
+  }
 }
 
 function imageMarkup(paths, urls, title) {
@@ -19,7 +46,8 @@ function imageMarkup(paths, urls, title) {
 }
 
 function guideCard(guide, admin) {
-  return '<article class="fiscalization-card" data-guide-category="' + esc(guide.category || 'Geral') + '"><div class="fiscalization-card-heading"><div><span class="fiscalization-category">' + esc(guide.category || 'Geral') + '</span></div>' +
+  const review = guideNeedsSourceReview(guide);
+  return '<article class="fiscalization-card" data-guide-category="' + esc(guide.category || 'Geral') + '" data-guide-search="' + esc(guideSearchText(guide)) + '"><div class="fiscalization-card-heading"><div><span class="fiscalization-category">' + esc(guide.category || 'Geral') + '</span>' + (review ? '<span class="fiscalization-review-badge" title="A fonte exige conferência antes do uso operacional">Conferir fonte</span>' : '') + '</div>' +
     (admin ? '<button type="button" class="button secondary small" data-fiscalization-edit="' + esc(guide.id) + '">Editar</button>' : '') +
     '</div><button type="button" class="fiscalization-guide-open" data-guide-open="' + esc(guide.id) + '"><span class="fiscalization-guide-copy"><strong>' + esc(guide.title) + '</strong>' +
     (guide.summary ? '<span class="fiscalization-summary">' + esc(guide.summary) + '</span>' : '') +
@@ -115,9 +143,10 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
       '<article class="fiscalization-detail-card"><span class="fiscalization-category">' + esc(guide.category || 'Geral') + '</span><h2>' + esc(guide.title) + '</h2>' +
       (guide.summary ? '<p class="fiscalization-detail-summary">' + esc(guide.summary) + '</p>' : '') +
       imageMarkup(guide.image_paths || [], urls, guide.title) +
-      '<section class="fiscalization-detail-section"><h3>Orientação</h3><div class="fiscalization-content">' + esc(guide.content || '').replace(/\n/g, '<br>') + '</div></section>' +
+      (guideNeedsSourceReview(guide) ? '<aside class="fiscalization-source-warning" role="note"><strong>Conferência necessária:</strong> esta ficha contém transcrição, anotação ou referência ainda não validada integralmente. Confirme a redação e a vigência na fonte oficial antes de adotar qualquer providência.</aside>' : '') +
+      '<section class="fiscalization-detail-section"><h3>Orientação de consulta</h3><div class="fiscalization-content">' + esc(guide.content || '').replace(/\n/g, '<br>') + '</div></section>' +
       (guide.source_note ? '<section class="fiscalization-detail-section"><h3>Observações</h3><p class="fiscalization-source">' + esc(guide.source_note).replace(/\n/g, '<br>') + '</p></section>' : '') +
-      (guide.reference_url ? '<a class="fiscalization-reference" href="' + esc(guide.reference_url) + '" target="_blank" rel="noopener noreferrer">Consultar referência oficial ↗</a>' : '') +
+      (safeFiscalizationUrl(guide.reference_url) ? '<a class="fiscalization-reference" href="' + esc(safeFiscalizationUrl(guide.reference_url)) + '" target="_blank" rel="noopener noreferrer">Consultar referência ↗</a>' : (guide.reference_url ? '<p class="fiscalization-source-warning" role="note">O endereço de referência foi ocultado porque não utiliza um protocolo HTTP/HTTPS válido.</p>' : '')) +
       '<div class="fiscalization-detail-actions"><button type="button" class="button" data-guide-copy="' + esc(guide.id) + '">▤ Copiar texto</button>' +
       (canAdmin() ? '<button type="button" class="button secondary" data-fiscalization-edit="' + esc(guide.id) + '">Editar material</button>' : '') + '</div></article>';
     list.hidden = true;
@@ -125,11 +154,12 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
     detail.scrollIntoView({behavior:'smooth',block:'start'});
   };
   const applyGuideFilters = () => {
-    const query = (document.querySelector('#fiscalizationSearch')?.value || '').trim().toLocaleLowerCase('pt-BR');
+    const query = normalizeFiscalizationSearch(document.querySelector('#fiscalizationSearch')?.value || '');
     const activeFilter = document.querySelector('[data-category-filter].active')?.dataset.categoryFilter || 'all';
     let visible = 0;
     document.querySelectorAll('#fiscalizationGuides .fiscalization-card').forEach(card => {
-      const textMatch = !query || card.textContent.toLocaleLowerCase('pt-BR').includes(query);
+      const searchable = card.dataset.guideSearch || normalizeFiscalizationSearch(card.textContent);
+      const textMatch = !query || searchable.includes(query);
       const categoryMatch = activeFilter === 'all' || card.dataset.guideCategory === activeFilter;
       card.hidden = !(textMatch && categoryMatch);
       if (!card.hidden) visible++;
@@ -139,7 +169,7 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
     });
     const count = document.querySelector('[data-guides-count]');
     if (count) count.textContent = visible + (visible === 1 ? ' material' : ' materiais');
-    const empty = document.querySelector('[data-guides-empty]');
+    const empty = document.querySelector('#fiscalizationGuideList [data-guides-empty]');
     if (empty) empty.hidden = visible > 0;
   };
   root.addEventListener('input', event => {
@@ -238,54 +268,102 @@ export function wireFiscalizationActions(client, canAdmin, refresh, notify) {
     if (event.target?.id !== 'fiscalizationForm') return;
     event.preventDefault();
     if (!canAdmin()) { notify('Apenas administradores podem alterar estes materiais.'); return; }
-    const form = event.target, submit = form.querySelector('[type="submit"]'), id = form.dataset.guideId || crypto.randomUUID();
-    const files = [...(form.elements.images.files || [])];
-    const existing = [...form.querySelectorAll('[name="keep_image"]:checked')].map(input => input.value);
+    const form = event.target;
+    const submit = form.querySelector('[type="submit"]');
+    const id = form.dataset.guideId || crypto.randomUUID();
+    const files = [...(form.elements.images?.files || [])];
+    const keepInputs = [...form.querySelectorAll('[name="keep_image"]')];
+    const existing = keepInputs.filter(input => input.checked).map(input => input.value);
+    const removed = keepInputs.filter(input => !input.checked).map(input => input.value);
     if (existing.length + files.length > MAX_IMAGES) { notify('Cada material pode ter até ' + MAX_IMAGES + ' imagens.'); return; }
-    if (files.some(file => !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > MAX_IMAGE_BYTES)) { notify('Use JPEG, PNG ou WEBP de até 8 MB por imagem.'); return; }
+    if (files.some(file => !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > MAX_IMAGE_BYTES)) {
+      notify('Use JPEG, PNG ou WEBP de até 8 MB por imagem.'); return;
+    }
     if (form.dataset.submitting === 'true') return;
+    const referenceInput = form.elements.reference_url.value.trim();
+    const referenceUrl = safeFiscalizationUrl(referenceInput);
+    if (referenceInput && !referenceUrl) { notify('Informe um link válido iniciado por http:// ou https://.'); form.elements.reference_url.focus(); return; }
     form.dataset.submitting = 'true';
-    submit.disabled = true;
+    if (submit) submit.disabled = true;
+    const uploaded = [];
     try {
       const { data: authData, error: authError } = await client.auth.getUser();
       if (authError) throw authError;
       if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente para salvar o material.');
+      const userId = authData.user.id;
       const payload = {
-        category: form.elements.category.value.trim(), title: form.elements.title.value.trim(),
-        summary: form.elements.summary.value.trim(), content: form.elements.content.value.trim(),
-        source_note: form.elements.source_note.value.trim(), reference_url: form.elements.reference_url.value.trim() || null,
-        image_paths: existing, updated_by: authData.user.id
+        category: form.elements.category.value.trim(),
+        title: form.elements.title.value.trim(),
+        summary: form.elements.summary.value.trim(),
+        content: form.elements.content.value.trim(),
+        source_note: form.elements.source_note.value.trim(),
+        reference_url: referenceUrl || null,
+        updated_by: userId
       };
       if (!payload.category || !payload.title || !payload.content) throw new Error('Preencha categoria, título e informações antes de salvar.');
-      let result;
-      if (form.dataset.guideId) result = await client.from('fiscalization_guides').update(payload).eq('id', id).select('id').single();
-      else result = await client.from('fiscalization_guides').insert({...payload,id,created_by:payload.updated_by}).select('id').single();
-      if (result.error) throw result.error;
-      const uploaded = [];
-      try {
-        for (const file of files) {
-          const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-          const path = payload.updated_by + '/' + id + '/' + crypto.randomUUID() + '.' + ext;
-          const { error } = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-          if (error) throw error;
-          uploaded.push(path);
-        }
-        if (uploaded.length) {
-          const finalPaths = [...existing, ...uploaded];
-          const { error } = await client.from('fiscalization_guides').update({image_paths:finalPaths,updated_by:payload.updated_by}).eq('id', id);
-          if (error) throw error;
-        }
-      } catch (error) {
-        if (uploaded.length) await client.storage.from(BUCKET).remove(uploaded);
-        throw error;
+
+      // Envie os arquivos antes de gravar os caminhos. Assim, a ficha nunca aponta
+      // para imagens que ainda não foram armazenadas.
+      for (const file of files) {
+        const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+        const path = userId + '/' + id + '/' + crypto.randomUUID() + '.' + ext;
+        const { error } = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+        if (error) throw error;
+        uploaded.push(path);
       }
-      const removed = (form.dataset.guideId ? [...form.querySelectorAll('[name="keep_image"]')].map(input=>input.value).filter(path=>!existing.includes(path)) : []);
-      if (removed.length) await client.storage.from(BUCKET).remove(removed);
-      notify('Material salvo.');
+      const finalPaths = [...existing, ...uploaded];
+      const record = { ...payload, image_paths: finalPaths };
+      const result = form.dataset.guideId
+        ? await client.from('fiscalization_guides').update(record).eq('id', id).select('id').single()
+        : await client.from('fiscalization_guides').insert({ ...record, id, created_by: userId }).select('id').single();
+      if (result.error) throw result.error;
+      if (!result.data?.id) throw new Error('O banco não confirmou a gravação do material.');
+
+      // A remoção ocorre somente depois da confirmação do banco. Uma falha de
+      // limpeza não invalida a ficha já salva e pode ser corrigida depois.
+      let cleanupWarning = false;
+      if (removed.length) {
+        try {
+          const { error } = await client.storage.from(BUCKET).remove(removed);
+          cleanupWarning = Boolean(error);
+          if (error) console.warn('Material salvo, mas algumas imagens antigas não foram removidas.', error);
+        } catch (error) {
+          cleanupWarning = true;
+          console.warn('Material salvo, mas a limpeza de imagens antigas falhou.', error);
+        }
+      }
       document.querySelector('#fiscalizationDialog')?.close();
-      await refresh();
+      notify(cleanupWarning ? 'Material salvo. Algumas imagens antigas não puderam ser removidas.' : 'Material salvo.');
+      try { await refresh(); }
+      catch (refreshError) {
+        console.error('Material salvo, mas a lista não pôde ser atualizada.', refreshError);
+        notify('Material salvo. Atualize a página para visualizar a alteração.');
+      }
     } catch (error) {
-      notify(error.message || 'Não foi possível salvar o material.');
+      if (uploaded.length) {
+        try {
+          const { error: cleanupError } = await client.storage.from(BUCKET).remove(uploaded);
+          if (cleanupError) console.warn('Não foi possível remover todos os arquivos enviados após a falha.', cleanupError);
+        } catch (cleanupError) {
+          console.warn('A limpeza dos arquivos enviados após a falha também não foi concluída.', cleanupError);
+        }
+      }
+      const message = error?.code === '23505'
+        ? 'Já existe um material com este título nesta categoria.'
+        : (error.message || 'Não foi possível salvar o material.');
+      notify(message);
     } finally { form.dataset.submitting = 'false'; if (submit?.isConnected) submit.disabled = false; }
+  });
+  root.addEventListener('keydown', event => {
+    const tab = event.target.closest?.('[data-fiscalization-tab]');
+    if (!tab || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    const tabs = [...document.querySelectorAll('[data-fiscalization-tab]')];
+    const current = tabs.indexOf(tab);
+    if (current < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : (current + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+    tabs[next]?.focus();
+    tabs[next]?.click();
   });
 }
