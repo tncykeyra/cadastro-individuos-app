@@ -2508,10 +2508,16 @@ body.readonly-viewer .record-edit-actions {
 }
 
 /* Ação de atualização nativa: somente ícone, sem rótulo visível. */
-.topbar .app-update-button{position:absolute;right:62px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:42px;height:42px;padding:9px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff18;color:#fff;z-index:7;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.topbar .app-update-button{position:absolute;right:62px;top:calc(50% + 16px);transform:translateY(-50%);display:grid;place-items:center;width:42px;height:42px;padding:9px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff18;color:#fff;z-index:7;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .topbar .app-update-button[hidden]{display:none!important}
 .topbar .app-update-button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .topbar .app-update-button.is-checking svg{animation:app-update-spin .9s linear infinite}
 .topbar .app-update-button:disabled{opacity:.7;cursor:wait}
 @keyframes app-update-spin{to{transform:rotate(360deg)}}
 @media(max-width:620px){.topbar .app-update-button{right:58px;width:40px;height:40px}}
+
+/* Ajuste fino do cabeçalho Android: ações abaixo da barra de status e sem sobreposição. */
+@media(max-width:899px){
+ .topbar .help-header-button{position:absolute!important;right:116px!important;top:calc(50% + 16px)!important;transform:translateY(-50%)!important;z-index:7!important;}
+ .topbar .app-update-button{right:64px!important;top:calc(50% + 16px)!important;width:40px!important;height:40px!important;}
+}
