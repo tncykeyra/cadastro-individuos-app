@@ -18,7 +18,8 @@ function compareVersions(left, right) {
 }
 
 export async function checkNativeAppUpdate({ silent = true } = {}) {
-  if (!Capacitor.isNativePlatform() || checkInProgress || !navigator.onLine) return false;
+  if (!Capacitor.isNativePlatform() || checkInProgress) return false;
+  if (!navigator.onLine) { if (!silent) window.alert('Sem conexão com a internet. Não foi possível consultar atualizações.'); return false; }
   checkInProgress = true;
   try {
     const response = await fetch(RELEASE_API, {
@@ -28,7 +29,7 @@ export async function checkNativeAppUpdate({ silent = true } = {}) {
     if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.');
     const release = await response.json();
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
-    if (!match || compareVersions(match[1], APP_VERSION) <= 0) return false;
+    if (!match || compareVersions(match[1], APP_VERSION) <= 0) { if (!silent) window.alert('O aplicativo já está atualizado.'); return false; }
     const asset = (release.assets || []).find(item =>
       item.name === `cadastro-criminal-android-${match[1]}.apk` &&
       typeof item.browser_download_url === 'string' &&
@@ -54,11 +55,33 @@ export async function checkNativeAppUpdate({ silent = true } = {}) {
 }
 
 export function startNativeAppUpdateChecks() {
-  if (!Capacitor.isNativePlatform()) return;
-  const run = () => { if (document.visibilityState === 'visible') void checkNativeAppUpdate(); };
+  const button = document.getElementById('appUpdateButton');
+  if (!Capacitor.isNativePlatform()) {
+    if (button) button.hidden = true;
+    return;
+  }
+  if (button) {
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      if (button.dataset.checking === 'true') return;
+      button.dataset.checking = 'true';
+      button.classList.add('is-checking');
+      button.disabled = true;
+      try { await checkNativeAppUpdate({ silent: false }); }
+      finally {
+        button.dataset.checking = 'false';
+        button.classList.remove('is-checking');
+        button.disabled = false;
+      }
+    });
+  }
+  const run = () => {
+    if (document.visibilityState === 'visible') void checkNativeAppUpdate();
+  };
   window.addEventListener('online', run);
   window.addEventListener('focus', run);
   window.addEventListener('pageshow', run);
-  window.setTimeout(run, 5000);
+  document.addEventListener('visibilitychange', run);
+  run();
   window.setInterval(run, 12 * 60 * 60 * 1000);
 }
