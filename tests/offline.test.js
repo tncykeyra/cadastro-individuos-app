@@ -51,3 +51,11 @@ test('o cache offline permite armazenar vínculos declarativos de pessoas', () =
     payload: { id: 'relationship-1', city_id: 'city-1', person_a_id: 'person-1', person_b_id: 'person-2' }
   }));
 });
+
+
+test('a sincronização offline filtra a fila pelo usuário autenticado antes de enviar', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/offline.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(row\.user_id !== userId\) continue/);
+  assert.match(source, /mutation\.userId !== userId/);
+});
