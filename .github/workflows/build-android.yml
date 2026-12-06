@@ -111,6 +111,9 @@ jobs:
           service = '<service android:name="br.com.cadastrocriminal.app.PatrolLocationService" android:enabled="true" android:exported="false" android:foregroundServiceType="location" />'
           if 'PatrolLocationService' not in xml:
               xml = xml.replace('</application>', '    ' + service + chr(10) + '</application>', 1)
+          receiver = '<receiver android:name="br.com.cadastrocriminal.app.AppUpdaterPlugin$DownloadReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.DOWNLOAD_COMPLETE" /></intent-filter></receiver>'
+          if 'AppUpdaterPlugin$DownloadReceiver' not in xml:
+              xml = xml.replace('</application>', '    ' + receiver + chr(10) + '</application>', 1)
           manifest.write_text(xml)
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
