@@ -174,25 +174,24 @@ test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seleto
 });
 
 
-test('APK exibe ícone manual para verificar atualização e mantém atualização de dados independente', async () => {
+test('APK exibe ícone manual para verificar atualização e informa o progresso desde o primeiro toque', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /id="appUpdateButton"/);
-  assert.match(mainSource, /checkNativeAppUpdate\(\{silent:false,force:true\}\)/);
+  assert.ok(mainSource.includes('checkNativeAppUpdate({silent:false,force:true,onStatus:message=>'));
   assert.match(mainSource, /appUpdateButton\.hidden=false/);
+  assert.match(mainSource, /appUpdateButton\.setAttribute\('aria-busy','true'\)/);
   assert.match(updater, /force = false/);
   assert.match(updater, /!force && declinedAt/);
   assert.match(updater, /fetchWithTimeout/);
   assert.match(updater, /timeoutMs = 4500/);
   assert.match(updater, /Verificando atualização/);
   assert.match(updater, /Preparando download/);
-  assert.match(updater, /Download iniciado\\. Acompanhe o progresso na notificação do Android/);
-  assert.match(mainSource, /onStatus:message=>/);
-  assert.match(mainSource, /appUpdateButton\\.setAttribute\\('aria-busy','true'\\)/);
-  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
-  assert.match(css, /app-update-button\\[aria-busy="true"\\]::after/);
-  assert.match(css, /app-update-spin/);
+  assert.ok(updater.includes('Download iniciado. Acompanhe o progresso na notificação do Android.'));
+  assert.ok(css.includes('.app-update-button[aria-busy="true"]::after'));
+  assert.ok(css.includes('app-update-spin'));
 });
 test('APK possui atualizador nativo e publicação permanente de versões assinadas', async () => {
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
