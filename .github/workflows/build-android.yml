@@ -151,7 +151,7 @@ jobs:
               raise SystemExit('onCreate padrão não encontrado para registrar AppUpdater')
           # O Bridge do Capacitor cria a lista de plugins durante super.onCreate().
           # Portanto, o plugin personalizado deve ser registrado antes dessa chamada.
-          code = re.sub(r'^[ \\t]*registerPlugin\\(AppUpdaterPlugin\\.class\\);[ \\t]*\\n?', '', code, flags=re.MULTILINE)
+          code = re.sub(r'^[ \t]*registerPlugin\(AppUpdaterPlugin\.class\);[ \t]*\n?', '', code, flags=re.MULTILINE)
           code = code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)
           if code.index(register_line) > code.index(anchor):
               raise SystemExit('AppUpdaterPlugin precisa ser registrado antes de super.onCreate()')
