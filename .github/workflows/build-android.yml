@@ -133,6 +133,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
               raise SystemExit('MainActivity.java não encontrado para registrar AppUpdater')
@@ -145,13 +146,17 @@ jobs:
                   raise SystemExit('Import de BridgeActivity não encontrado')
               code = code.replace(bridge_import, bridge_import + chr(10) + import_line, 1)
           register_line = 'registerPlugin(AppUpdaterPlugin.class);'
-          if register_line not in code:
-              anchor = 'super.onCreate(savedInstanceState);'
-              if anchor not in code:
-                  raise SystemExit('onCreate padrão não encontrado para registrar AppUpdater')
-              code = code.replace(anchor, anchor + chr(10) + '        ' + register_line, 1)
+          anchor = 'super.onCreate(savedInstanceState);'
+          if anchor not in code:
+              raise SystemExit('onCreate padrão não encontrado para registrar AppUpdater')
+          # O Bridge do Capacitor cria a lista de plugins durante super.onCreate().
+          # Portanto, o plugin personalizado deve ser registrado antes dessa chamada.
+          code = re.sub(r'^[ \t]*registerPlugin\(AppUpdaterPlugin\.class\);[ \t]*\n?', '', code, flags=re.MULTILINE)
+          code = code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)
+          if code.index(register_line) > code.index(anchor):
+              raise SystemExit('AppUpdaterPlugin precisa ser registrado antes de super.onCreate()')
           main.write_text(code)
-          print('AppUpdater registrado em MainActivity:', main)
+          print('AppUpdater registrado antes de super.onCreate():', main)
           PY
       - name: Configurar retorno seguro do login Google
         run: |
