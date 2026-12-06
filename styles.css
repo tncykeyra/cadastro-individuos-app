@@ -2595,3 +2595,49 @@ body.readonly-viewer .record-edit-actions {
 }
 
 /* Fim do ajuste de cabeçalho APK. */
+
+
+/* Cabeçalho adaptativo: ações alinhadas à direita e dimensões fluidas por largura. */
+@media (max-width: 899px) {
+  .topbar {
+    height: clamp(72px, 11vw, 84px) !important;
+    min-height: clamp(72px, 11vw, 84px) !important;
+    padding-top: max(12px, env(safe-area-inset-top)) !important;
+  }
+  .topbar .help-header-button {
+    right: clamp(100px, 15vw, 126px) !important;
+    width: clamp(38px, 6vw, 44px) !important;
+    height: clamp(38px, 6vw, 44px) !important;
+    min-width: clamp(38px, 6vw, 44px) !important;
+  }
+  .topbar .app-update-button {
+    right: clamp(52px, 7.5vw, 64px) !important;
+    width: clamp(38px, 6vw, 44px) !important;
+    height: clamp(38px, 6vw, 44px) !important;
+  }
+  .app-shell > #themeToggle {
+    right: clamp(8px, 1.5vw, 14px) !important;
+    width: clamp(36px, 5.7vw, 42px) !important;
+    height: clamp(36px, 5.7vw, 42px) !important;
+  }
+  .topbar .top-title {
+    font-size: clamp(.9rem, 3.4vw, 1.08rem) !important;
+    max-width: calc(100% - 190px) !important;
+  }
+}
+@media (max-width: 420px) {
+  .topbar .help-header-button { right: 94px !important; }
+  .topbar .app-update-button { right: 48px !important; }
+  .topbar .top-title { max-width: calc(100% - 174px) !important; }
+}
+@media (max-width: 360px) {
+  .topbar .help-header-button { right: 88px !important; }
+  .topbar .app-update-button { right: 44px !important; }
+  .topbar .top-title { max-width: calc(100% - 164px) !important; }
+}
+@media (min-width: 621px) and (max-width: 899px) {
+  .topbar { padding-left: clamp(16px, 3vw, 28px) !important; padding-right: clamp(16px, 3vw, 28px) !important; }
+  .topbar .help-header-button { right: clamp(112px, 13vw, 148px) !important; }
+  .topbar .app-update-button { right: clamp(58px, 7vw, 78px) !important; }
+}
+/* Fim do cabeçalho adaptativo. */
