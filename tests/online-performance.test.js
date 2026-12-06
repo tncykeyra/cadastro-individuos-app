@@ -58,7 +58,7 @@ test('MutationObserver dos botões fica restrito aos módulos e ao diálogo', ()
 });
 
 test('nova versão atualiza o shell do service worker', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.25');
+  assert.equal(JSON.parse(pkg).version, '2.53.26');
   assert.match(worker, /cadastro-app-shell-v229/);
   assert.match(worker, /isImmutableAsset/);
   assert.match(worker, /isNavigation \? 1800 : isImmutableAsset \? 3000 : 2500/);
