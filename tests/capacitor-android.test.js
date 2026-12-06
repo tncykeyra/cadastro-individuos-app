@@ -26,7 +26,10 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(parsed.version, '2.53.23');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
-  assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), true);'), 'a reserva da barra de status deve ser aplicada depois da inicialização do Capacitor');
+  assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
+  assert.match(workflow, /WindowInsetsCompat\.Type\.systemBars\(\)/);
+  assert.match(workflow, /view\.setPadding\(view\.getPaddingLeft\(\), barsInsets\.top, view\.getPaddingRight\(\), barsInsets\.bottom\)/);
+  assert.match(workflow, /ViewCompat\.requestApplyInsets\(content\)/);
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
