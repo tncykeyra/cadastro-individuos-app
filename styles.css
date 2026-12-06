@@ -2738,3 +2738,24 @@ body.readonly-viewer .record-edit-actions {
 @media (max-width: 360px) {
   .topbar > #themeToggle.theme-toggle { right: 7px !important; width: 38px !important; height: 38px !important; }
 }
+
+
+/* Correção definitiva: os SVGs da alternância ocupam a mesma caixa e somente o ícone do tema oposto fica oculto. */
+.topbar > #themeToggle.theme-toggle { isolation: isolate !important; overflow: hidden !important; }
+.topbar > #themeToggle.theme-toggle .theme-icon {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 23px !important;
+  height: 23px !important;
+  max-width: 23px !important;
+  max-height: 23px !important;
+  margin: auto !important;
+  flex: none !important;
+  pointer-events: none !important;
+}
+:root:not([data-theme="dark"]) .topbar > #themeToggle.theme-toggle .theme-icon-sun,
+:root[data-theme="dark"] .topbar > #themeToggle.theme-toggle .theme-icon-moon {
+  display: none !important;
+  visibility: hidden !important;
+}

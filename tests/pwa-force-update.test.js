@@ -11,7 +11,7 @@ const [worker, main, pkg, index, styles] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v232/);
+  assert.match(worker, /cadastro-app-shell-v233/);
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
@@ -19,7 +19,7 @@ test('PWA usa um novo cache de shell para descartar os arquivos da versão anter
 });
 
 test('clientes instalados solicitam a nova versão do service worker sem cache HTTP', () => {
-  assert.match(main, /sw\.js\?v=184/);
+  assert.match(main, /sw\.js\?v=185/);
   assert.match(main, /updateViaCache:'none'/);
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)/);
@@ -27,7 +27,7 @@ test('clientes instalados solicitam a nova versão do service worker sem cache H
 });
 
 test('nova versão pública do aplicativo é identificada na interface', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.29');
+  assert.equal(JSON.parse(pkg).version, '2.53.30');
 });
 
 test('status de conexão aparece somente no cabeçalho, sem faixa secundária', () => {
@@ -103,4 +103,12 @@ test('botão Instalar do PWA reserva espaço e não sobrepõe o título no cabe�
   assert.match(styles, /\.topbar \.help-header-button\s*\{\s*right: 164px !important/);
   assert.match(styles, /\.topbar \.top-title\s*\{[\s\S]*?width: calc\(100vw - 280px\) !important/);
   assert.match(styles, /text-overflow: ellipsis !important/);
+});
+
+
+test('alternância de tema mantém somente um ícone centralizado dentro do botão no APK e no PWA', () => {
+  assert.match(styles, /\.topbar > #themeToggle\.theme-toggle \.theme-icon\s*\{[\s\S]*?position: absolute !important/);
+  assert.match(styles, /:root:not\(\[data-theme="dark"\]\) \.topbar > #themeToggle\.theme-toggle \.theme-icon-sun,[\s\S]*?display: none !important/);
+  assert.match(styles, /:root\[data-theme="dark"\] \.topbar > #themeToggle\.theme-toggle \.theme-icon-moon/);
+  assert.match(styles, /overflow: hidden !important/);
 });
