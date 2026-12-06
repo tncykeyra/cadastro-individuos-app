@@ -2641,3 +2641,25 @@ body.readonly-viewer .record-edit-actions {
   .topbar .app-update-button { right: clamp(58px, 7vw, 78px) !important; }
 }
 /* Fim do cabeçalho adaptativo. */
+
+
+/* O Android reserva a barra de status nativamente; o cabeçalho começa abaixo dela. */
+@media (max-width: 899px) {
+  .topbar {
+    height: 72px !important;
+    min-height: 72px !important;
+    padding: 0 12px !important;
+    box-sizing: border-box !important;
+  }
+  .topbar .menu-toggle,
+  .topbar .help-header-button,
+  .topbar .app-update-button,
+  .app-shell > #themeToggle {
+    top: 50% !important;
+  }
+  .topbar .menu-toggle { transform: translateY(-50%) !important; }
+  .topbar .top-title { align-self: center !important; }
+}
+@media (display-mode: standalone) and (max-width: 899px) {
+  .topbar { padding-top: env(safe-area-inset-top, 0px) !important; }
+}
