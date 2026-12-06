@@ -23,7 +23,9 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.19');
+  assert.equal(parsed.version, '2.53.20');
+  assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
+  assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
