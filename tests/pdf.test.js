@@ -75,9 +75,12 @@ test('visualizador de PDF permite compartilhar o arquivo original no APK e no PW
   const { readFile } = await import('node:fs/promises');
   const viewer = await readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8');
   assert.match(viewer, /pdf-viewer-share/);
-  assert.match(viewer, /new Blob\(\[bytes\], \{ type: 'application\/pdf' \}\)/);
+  assert.match(viewer, /const shareBytes = bytes\.slice\(\)/);
+  assert.match(viewer, /new Blob\(\[shareBytes\], \{ type: 'application\/pdf' \}\)/);
   assert.match(viewer, /Capacitor\.isNativePlatform\(\)/);
   assert.match(viewer, /import\('@capacitor\/share'\)/);
+  assert.match(viewer, /data: btoa\(binary\),[\s\S]*directory: Directory\.Cache/);
+  assert.doesNotMatch(viewer, /Encoding\.BASE64/);
   assert.match(viewer, /navigator\.share\(\{ title, text: title, files: \[file\] \}\)/);
   assert.match(viewer, /anchor\.download = filename/);
 });
