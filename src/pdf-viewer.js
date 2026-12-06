@@ -38,6 +38,9 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
       : new Uint8Array(input?.buffer || input || []);
   if (!bytes.length) throw new Error('O arquivo PDF está vazio.');
 
+  // PDF.js pode transferir o buffer recebido ao worker. Preserve uma cópia independente
+  // para que o compartilhamento não gere um PDF vazio ou incompleto.
+  const shareBytes = bytes.slice();
   const loadingTask = pdfjs.getDocument({ data: bytes });
   let pdf;
   try {
@@ -116,12 +119,12 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
     shareButton.textContent = 'Preparando…';
     const safeName = String(title || 'documento').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'documento';
     const filename = safeName.toLowerCase().endsWith('.pdf') ? safeName : safeName + '.pdf';
-    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const blob = new Blob([shareBytes], { type: 'application/pdf' });
     const file = new File([blob], filename, { type: 'application/pdf' });
     try {
       const { Capacitor } = await import('@capacitor/core');
       if (Capacitor.isNativePlatform()) {
-        const [{ Share }, { Filesystem, Directory, Encoding }] = await Promise.all([
+        const [{ Share }, { Filesystem, Directory }] = await Promise.all([
           import('@capacitor/share'),
           import('@capacitor/filesystem')
         ]);
@@ -131,9 +134,10 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
         for (let offset = 0; offset < octets.length; offset += 0x8000) binary += String.fromCharCode(...octets.subarray(offset, offset + 0x8000));
         const saved = await Filesystem.writeFile({
           path: 'shared-pdfs/' + Date.now() + '-' + filename,
+          // Sem Encoding: o Filesystem do Capacitor interpreta a string base64
+          // como conteúdo binário e grava os bytes reais do PDF.
           data: btoa(binary),
           directory: Directory.Cache,
-          encoding: Encoding.BASE64,
           recursive: true
         });
         if (!saved?.uri) throw new Error('O Android não retornou o endereço do PDF.');
