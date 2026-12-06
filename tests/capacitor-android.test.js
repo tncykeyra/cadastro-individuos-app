@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.24');
+  assert.equal(parsed.version, '2.53.25');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -212,4 +212,16 @@ test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estrei
   assert.match(css, /max-width:360px/);
   assert.match(css, /height:80px!important/);
   assert.match(css, /width:44px!important/);
+});
+
+
+test('instalador de atualização continua funcional mesmo se o processo do app for encerrado', async () => {
+  const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
+  assert.match(plugin, /SharedPreferences/);
+  assert.match(plugin, /public static class DownloadReceiver extends BroadcastReceiver/);
+  assert.match(plugin, /ACTION_DOWNLOAD_COMPLETE/);
+  assert.match(plugin, /getUriForDownloadedFile/);
+  assert.match(workflow, /AppUpdaterPlugin\$DownloadReceiver/);
+  assert.match(workflow, /android.intent.action.DOWNLOAD_COMPLETE/);
+  assert.match(plugin, /FLAG_ACTIVITY_NEW_TASK/);
 });
