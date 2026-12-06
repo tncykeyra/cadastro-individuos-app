@@ -23,9 +23,13 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.21');
+  assert.equal(parsed.version, '2.53.23');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
+  assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
+  assert.match(workflow, /WindowInsetsCompat\.Type\.systemBars\(\)/);
+  assert.match(workflow, /view\.setPadding\(view\.getPaddingLeft\(\), barsInsets\.top, view\.getPaddingRight\(\), barsInsets\.bottom\)/);
+  assert.match(workflow, /ViewCompat\.requestApplyInsets\(content\)/);
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/share'], '^8.0.0');
   assert.equal(parsed.dependencies['@capacitor/status-bar'], '^8.0.0');
@@ -200,7 +204,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
 test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estreitas', async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /styles\.css\?v=182/);
+  assert.match(html, /styles\.css\?v=183/);
   assert.match(css, /Cabeçalho compacto e nativo para Android/);
   assert.match(css, /\.topbar \.top-title/);
   assert.match(css, /\.topbar \.app-update-button/);
