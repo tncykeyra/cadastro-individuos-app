@@ -16,7 +16,7 @@ function installStyles() {
     .pdf-viewer-heading{min-width:0;display:flex;flex-direction:column;gap:3px}
     .pdf-viewer-heading strong{font-size:15px;overflow-wrap:anywhere}
     .pdf-viewer-heading small{font-size:12px;color:#59646a}
-    .pdf-viewer-close{flex:0 0 auto;min-height:38px;padding:7px 13px;border:1px solid #cbd1d4;border-radius:9px;background:#fff;color:#20272b;font:inherit;font-weight:700}
+    .pdf-viewer-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}.pdf-viewer-share,.pdf-viewer-close{flex:0 0 auto;min-height:38px;padding:7px 13px;border:1px solid #cbd1d4;border-radius:9px;background:#fff;color:#20272b;font:inherit;font-weight:700}.pdf-viewer-share{background:#50595e;color:#fff;border-color:#50595e}.pdf-viewer-share:disabled{opacity:.65}.pdf-viewer-close{flex:0 0 auto;min-height:38px;padding:7px 13px;border:1px solid #cbd1d4;border-radius:9px;background:#fff;color:#20272b;font:inherit;font-weight:700}
     .pdf-viewer-pages{height:calc(100% - 64px);overflow:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;align-items:center;gap:14px}
     .pdf-viewer-page{width:100%;min-height:280px;display:flex;flex-direction:column;align-items:center;gap:7px}
     .pdf-viewer-page-label{align-self:flex-start;color:#566168;font-size:12px;font-weight:700}
@@ -50,7 +50,7 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'pdf-document-viewer';
   dialog.setAttribute('aria-label', title);
-  dialog.innerHTML = '<header class="pdf-viewer-header"><div class="pdf-viewer-heading"><strong></strong><small></small></div><button class="pdf-viewer-close" type="button">Fechar</button></header><div class="pdf-viewer-pages" role="region" aria-label="Páginas do documento"></div>';
+  dialog.innerHTML = '<header class="pdf-viewer-header"><div class="pdf-viewer-heading"><strong></strong><small></small></div><div class="pdf-viewer-actions"><button class="pdf-viewer-share" type="button">Compartilhar PDF</button><button class="pdf-viewer-close" type="button">Fechar</button></div></header><div class="pdf-viewer-pages" role="region" aria-label="Páginas do documento"></div>';
   dialog.querySelector('.pdf-viewer-heading strong').textContent = title;
   dialog.querySelector('.pdf-viewer-heading small').textContent = pdf.numPages + (pdf.numPages === 1 ? ' página' : ' páginas');
   const pagesContainer = dialog.querySelector('.pdf-viewer-pages');
@@ -108,6 +108,61 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
     pageElements.push(section);
   }
 
+  const shareButton = dialog.querySelector('.pdf-viewer-share');
+  shareButton.addEventListener('click', async () => {
+    if (shareButton.disabled) return;
+    shareButton.disabled = true;
+    const originalLabel = shareButton.textContent;
+    shareButton.textContent = 'Preparando…';
+    const safeName = String(title || 'documento').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'documento';
+    const filename = safeName.toLowerCase().endsWith('.pdf') ? safeName : safeName + '.pdf';
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const [{ Share }, { Filesystem, Directory, Encoding }] = await Promise.all([
+          import('@capacitor/share'),
+          import('@capacitor/filesystem')
+        ]);
+        const data = await blob.arrayBuffer();
+        const octets = new Uint8Array(data);
+        let binary = '';
+        for (let offset = 0; offset < octets.length; offset += 0x8000) binary += String.fromCharCode(...octets.subarray(offset, offset + 0x8000));
+        const saved = await Filesystem.writeFile({
+          path: 'shared-pdfs/' + Date.now() + '-' + filename,
+          data: btoa(binary),
+          directory: Directory.Cache,
+          encoding: Encoding.BASE64,
+          recursive: true
+        });
+        if (!saved?.uri) throw new Error('O Android não retornou o endereço do PDF.');
+        await Share.share({ title, text: title, files: [saved.uri], dialogTitle: 'Compartilhar PDF' });
+      } else if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title, text: title, files: [file] });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+      shareButton.textContent = 'PDF compartilhado';
+    } catch (error) {
+      if (error?.name === 'AbortError' || error?.message === 'Share canceled') {
+        shareButton.textContent = originalLabel;
+      } else {
+        console.error('Falha ao compartilhar PDF:', error);
+        shareButton.textContent = 'Falha ao compartilhar';
+      }
+    } finally {
+      shareButton.disabled = false;
+      if (shareButton.textContent === 'Preparando…') shareButton.textContent = originalLabel;
+    }
+  });
   dialog.querySelector('.pdf-viewer-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', () => {
