@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.28');
+  assert.equal(parsed.version, '2.53.29');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -204,11 +204,13 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
 test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estreitas', async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /styles\.css\?v=184/);
+  assert.match(html, /styles\.css\?v=185/);
   assert.match(css, /Cabeçalho compacto e nativo para Android/);
   assert.match(css, /\.topbar \.top-title/);
   assert.match(css, /\.topbar \.app-update-button/);
   assert.match(css, /\.app-shell>#themeToggle/);
+  assert.match(html, /<header class="topbar">[\s\S]*?id="themeToggle"/);
+  assert.match(css, /\.topbar > #themeToggle\.theme-toggle/);
   assert.match(css, /max-width:360px/);
   assert.match(css, /height:80px!important/);
   assert.match(css, /width:44px!important/);
