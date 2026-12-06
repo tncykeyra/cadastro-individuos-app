@@ -18,10 +18,25 @@ function compareVersions(left, right) {
   return 0;
 }
 
-async function fetchLatestRelease() {
+function reportUpdateStatus(callback, message) {
+  if (typeof callback !== 'function') return;
+  try { callback(message); } catch (error) { console.warn('Status da atualização:', error); }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function fetchLatestRelease(onStatus) {
   let apiFailure = null;
   try {
-    const response = await fetch(RELEASE_API, {
+    const response = await fetchWithTimeout(RELEASE_API, {
       cache: 'no-store',
       headers: { Accept: 'application/vnd.github+json' }
     });
@@ -63,7 +78,7 @@ async function fetchLatestRelease() {
   }
 }
 
-export async function checkNativeAppUpdate({ silent = true, force = false } = {}) {
+export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
   if (!Capacitor.isNativePlatform() || checkInProgress) return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
