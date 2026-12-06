@@ -53,7 +53,7 @@ async function fetchLatestRelease(onStatus) {
   // Alternativa ao limite de requisições da API: o endereço /releases/latest
   // redireciona para a página da versão marcada como mais recente.
   try {
-    const response = await fetch(REPOSITORY + '/releases/latest', {
+    reportUpdateStatus(onStatus, 'A consulta principal demorou. Tentando uma rota alternativa...');\n    const response = await fetchWithTimeout(REPOSITORY + '/releases/latest', {
       cache: 'no-store',
       redirect: 'follow',
       headers: { Accept: 'text/html' }
