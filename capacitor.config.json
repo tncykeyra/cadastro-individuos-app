@@ -12,6 +12,11 @@
   "plugins": {
     "CapacitorHttp": {
       "enabled": true
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "backgroundColor": "#50595e",
+      "style": "LIGHT"
     }
   }
 }
