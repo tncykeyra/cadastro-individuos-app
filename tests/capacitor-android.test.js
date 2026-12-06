@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.20');
+  assert.equal(parsed.version, '2.53.21');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.equal(parsed.dependencies['@capacitor/filesystem'], '^8.0.0');
@@ -192,6 +192,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(plugin, /ACTION_VIEW/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
+  assert.match(workflow, /code\\.index\\(register_line\\) > code\\.index\\(anchor\\)/);
   assert.match(workflow, /softprops\/action-gh-release/);
   assert.match(workflow, /contents: write/);
 });
