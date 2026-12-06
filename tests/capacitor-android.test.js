@@ -192,7 +192,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(plugin, /ACTION_VIEW/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
-  assert.match(workflow, /code\\.index\\(register_line\\) > code\\.index\\(anchor\\)/);
+  assert.ok(workflow.includes("code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)"));
   assert.match(workflow, /softprops\/action-gh-release/);
   assert.match(workflow, /contents: write/);
 });
