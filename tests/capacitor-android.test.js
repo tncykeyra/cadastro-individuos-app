@@ -213,3 +213,15 @@ test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estrei
   assert.match(css, /height:80px!important/);
   assert.match(css, /width:44px!important/);
 });
+
+
+test('instalador de atualização continua funcional mesmo se o processo do app for encerrado', async () => {
+  const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
+  assert.match(plugin, /SharedPreferences/);
+  assert.match(plugin, /public static class DownloadReceiver extends BroadcastReceiver/);
+  assert.match(plugin, /ACTION_DOWNLOAD_COMPLETE/);
+  assert.match(plugin, /getUriForDownloadedFile/);
+  assert.match(workflow, /AppUpdaterPlugin\$DownloadReceiver/);
+  assert.match(workflow, /android.intent.action.DOWNLOAD_COMPLETE/);
+  assert.match(plugin, /FLAG_ACTIVITY_NEW_TASK/);
+});
