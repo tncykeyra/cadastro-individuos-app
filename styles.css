@@ -2668,3 +2668,42 @@ body.readonly-viewer .record-edit-actions {
     box-sizing: border-box !important;
   }
 }
+
+
+/* PWA: reservar espaço real para o botão Instalar e impedir colisão com o título. */
+@media (max-width: 620px) {
+  .topbar .install-button {
+    position: absolute !important;
+    top: 50% !important;
+    right: 62px !important;
+    left: auto !important;
+    z-index: 6 !important;
+    transform: translateY(-50%) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 96px !important;
+    padding: 8px 10px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: .76rem !important;
+  }
+  .topbar .help-header-button {
+    right: 164px !important;
+  }
+  .topbar .top-title {
+    flex: 0 1 auto !important;
+    width: calc(100vw - 280px) !important;
+    max-width: calc(100vw - 280px) !important;
+    min-width: 0 !important;
+    margin-right: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+}
+@media (max-width: 360px) {
+  .topbar .install-button { right: 58px !important; max-width: 88px !important; }
+  .topbar .help-header-button { right: 150px !important; }
+  .topbar .top-title { width: calc(100vw - 264px) !important; max-width: calc(100vw - 264px) !important; }
+}
