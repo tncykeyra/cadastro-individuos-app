@@ -2707,3 +2707,34 @@ body.readonly-viewer .record-edit-actions {
   .topbar .help-header-button { right: 150px !important; }
   .topbar .top-title { width: calc(100vw - 264px) !important; max-width: calc(100vw - 264px) !important; }
 }
+
+
+/* APK/PWA: alternância de tema integrada ao cabeçalho principal. */
+.topbar > #themeToggle.theme-toggle {
+  position: absolute !important;
+  top: 50% !important;
+  right: 10px !important;
+  left: auto !important;
+  transform: translateY(-50%) !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 42px !important;
+  height: 42px !important;
+  padding: 8px !important;
+  border: 1px solid #ffffff55 !important;
+  border-radius: 50% !important;
+  background: #ffffff18 !important;
+  color: #fff !important;
+  z-index: 12 !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+.topbar > #themeToggle.theme-toggle .theme-icon {
+  display: block !important;
+  width: 24px !important;
+  height: 24px !important;
+}
+@media (max-width: 360px) {
+  .topbar > #themeToggle.theme-toggle { right: 7px !important; width: 38px !important; height: 38px !important; }
+}
