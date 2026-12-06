@@ -85,8 +85,9 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     return false;
   }
   checkInProgress = true;
+  reportUpdateStatus(onStatus, 'Verificando atualização...');
   try {
-    const release = await fetchLatestRelease();
+    const release = await fetchLatestRelease(onStatus);
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
     if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
     if (compareVersions(match[1], APP_VERSION) <= 0) {
@@ -114,7 +115,9 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       return false;
     }
     localStorage.removeItem(LAST_DECLINED_KEY);
+    reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
+    reportUpdateStatus(onStatus, 'Download iniciado. Acompanhe o progresso na notificação do Android.');
     return true;
   } catch (error) {
     if (!silent) window.alert(error?.message || 'Não foi possível verificar atualizações.');
