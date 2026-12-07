@@ -202,7 +202,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(updater, /Página de versões respondeu HTTP/);
   assert.match(updater, /downloadAndInstall/);
   assert.match(plugin, /DownloadManager/);
-  assert.match(plugin, /ACTION_VIEW/);
+  assert.match(plugin, /ACTION_INSTALL_PACKAGE/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
   assert.ok(workflow.includes("code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)"));
