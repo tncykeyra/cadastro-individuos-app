@@ -42,12 +42,19 @@ test('referências de todas as fotos são armazenadas e as imagens são baixadas
   assert.match(main, /if\(!navigator\.onLine\)\{\s*const refs=await readCardPhotoRefs/);
 });
 
-test('estado da sincronização fica visível e pode ser retomado pelo operador', () => {
+test('download integral é opt-in, isolado por usuário/cidade e só inicia em Wi-Fi confirmado', () => {
   assert.match(main, /const cityOfflineSyncRuns=new Map\(\),cityOfflineSyncProgress=new Map\(\)/);
-  assert.match(main, /cityOfflineSyncProgress\.set\(runKey,progress\)/);
-  assert.match(main, /function updateOfflineDataReadiness\(\)\{return\}/);
+  assert.match(main, /function cityOfflinePreferenceKey\(userId=state\.session\?\.user\?\.id,cityId=state\.activeCityId\)/);
+  assert.match(main, /localStorage\.getItem\(key\)==='enabled'/);
+  assert.match(main, /function enableCityOfflineDownload\(\)/);
+  assert.match(main, /function disableCityOfflineDownload\(\)/);
+  assert.match(main, /function updateOfflineDataReadiness\(\)\{[\s\S]*?app:offline-download-progress/);
+  assert.match(main, /if\(!isCityOfflineDownloadEnabled\(\)\|\|!isWifiForPhotoPrefetch\(\)\|\|!userId\|\|!cityId\|\|!state\.client\)return/);
+  assert.match(main, /while\(isCityOfflineDownloadEnabled\(\)&&isWifiForPhotoPrefetch\(\)/);
   assert.match(main, /function scheduleCityOfflineSnapshotSync\(force=false\)/);
   assert.match(main, /window\.addEventListener\('online',[\s\S]*?scheduleCityOfflineSnapshotSync\(\)/);
+  assert.match(main, /Network\.getStatus\(\)/);
+  assert.match(main, /nativeNetworkType==='wifi'/);
 });
 
 test('cache e registro do service worker são renovados para a nova versão', () => {
