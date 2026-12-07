@@ -168,7 +168,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
       (isPreviewBuild ? 'Este é um APK de revisão. A atualização disponível pertence ao canal principal e substituirá esta revisão.\n\n' : '') +
-      'Há uma atualização do Cadastro Criminal disponível.\n\n'
+      'Há uma atualização do Cadastro Criminal disponível.\n\n' +
       'Versão instalada: ' + APP_VERSION + '\n' +
       'Nova versão: ' + match[1] + '\n\nDeseja baixar e instalar agora?'
     );
