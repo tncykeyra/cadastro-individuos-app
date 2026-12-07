@@ -327,7 +327,8 @@ test('GPS mantém o mapa ajustado à tela e amplia a leitura do logradouro no ve
   assert.match(patrolCss, /height:calc\(100dvh - 145px\);max-height:calc\(100dvh - 145px\);min-height:0/);
   assert.match(patrolCss, /\.patrol-map-canvas\{flex:1 1 0;min-height:0/);
   assert.match(patrolCss, /\.patrol-street-footer\{box-sizing:border-box;flex:0 0 auto;min-height:96px/);
-  assert.match(patrolCss, /font-size:clamp\(27px,7\.4vw,36px\)/);\n  assert.match(patrolCss, /\.patrol-street-footer\{min-height:92px/);
+  assert.match(patrolCss, /font-size:clamp\(27px,7\.4vw,36px\)/);
+  assert.match(patrolCss, /\.patrol-street-footer\{min-height:92px/);
   assert.match(patrolCss, /overflow:hidden;overscroll-behavior:none/);
   assert.match(patrolMap, /id="patrolStreetName"/);
   assert.match(patrolMap, /id="patrolStreetNumber"/);
