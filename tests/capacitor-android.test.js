@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.32');
+  assert.equal(parsed.version, '2.53.33');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -254,4 +254,15 @@ test('APK abre automaticamente o instalador quando o download termina e oferece 
   assert.match(updater, /AppUpdater\.openInstaller\(\)/);
   assert.match(updater, /Download concluído\. Abrindo o instalador do Android/);
   assert.match(updater, /Toque na notificação do Android para instalar/);
+});
+
+
+test('verificação automática de atualização ocorre uma vez por abertura e não repete a mesma oferta', async () => {
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  assert.match(updater, /startupChecksStarted/);
+  assert.match(updater, /if \(!Capacitor\.isNativePlatform\(\) \|\| startupChecksStarted\) return/);
+  assert.match(updater, /LAST_ACCEPTED_VERSION_KEY/);
+  assert.match(updater, /acceptedVersion === match\[1\]/);
+  assert.doesNotMatch(updater, /addEventListener\('focus', run\)/);
+  assert.doesNotMatch(updater, /addEventListener\('pageshow', run\)/);
 });
