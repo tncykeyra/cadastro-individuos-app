@@ -20,5 +20,5 @@ test('ações de fiscalização são registradas uma única vez após abrir o m�
 
 test('a geração de PDF continua usando o mesmo construtor após carregamento sob demanda', () => {
   assert.match(main, /const \{buildRecordPdf\}=await import\(['"]\.\/pdf\.js['"]\)/);
-  assert.match(main, /buildRecordPdf\(\{title,recordName,sections,photos:embeddedPhotos\}\)/);
+  assert.match(main, /buildRecordPdf\(\{title,recordName,sections,photos:embeddedPhotos(?:,includePreview:false)?\}\)/);
 });
