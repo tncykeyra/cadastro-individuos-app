@@ -120,7 +120,10 @@ async function fetchLatestRelease(onStatus) {
 }
 
 export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
-  if (!Capacitor.isNativePlatform() || checkInProgress || import.meta.env.VITE_PREVIEW_BUILD === 'true') return false;
+  const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
+  // A revisão não consulta atualizações silenciosamente. A verificação manual é permitida,
+  // mas exige confirmação explícita antes de substituir a revisão pelo canal principal.
+  if (!Capacitor.isNativePlatform() || checkInProgress || (isPreviewBuild && silent)) return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
     return false;
@@ -164,7 +167,8 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
-      'Há uma atualização do Cadastro Criminal disponível.\n\n' +
+      (isPreviewBuild ? 'Este é um APK de revisão. A atualização disponível pertence ao canal principal e substituirá esta revisão.\n\n' : '') +
+      'Há uma atualização do Cadastro Criminal disponível.\n\n'
       'Versão instalada: ' + APP_VERSION + '\n' +
       'Nova versão: ' + match[1] + '\n\nDeseja baixar e instalar agora?'
     );
