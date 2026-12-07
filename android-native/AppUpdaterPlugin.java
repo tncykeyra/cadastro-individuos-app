@@ -86,15 +86,40 @@ public class AppUpdaterPlugin extends Plugin {
             } else if (status == DownloadManager.STATUS_FAILED) {
                 result.put("status", "failed");
                 result.put("reason", cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)));
-            } else {
+            } else if (status == DownloadManager.STATUS_PAUSED) {
+                result.put("status", "paused");
+                result.put("reason", cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)));
+                result.put("bytesDownloaded", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)));
+                result.put("bytesTotal", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)));
+            } else if (status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING) {
                 result.put("status", "downloading");
                 result.put("bytesDownloaded", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)));
                 result.put("bytesTotal", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)));
+            } else {
+                result.put("status", "failed");
+                result.put("reason", -1);
             }
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Não foi possível consultar o download da atualização.", error);
         }
+    }
+
+    @PluginMethod public void cancelDownload(PluginCall call) {
+        long downloadId = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(DOWNLOAD_ID, -1L);
+        if (downloadId >= 0) {
+            try {
+                DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                manager.remove(downloadId);
+            } catch (Exception error) {
+                Log.w("CadastroCriminal", "Não foi possível remover a solicitação pausada.", error);
+            }
+        }
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(DOWNLOAD_ID).apply();
+        JSObject result = new JSObject();
+        result.put("cancelled", true);
+        call.resolve(result);
     }
 
     @PluginMethod public void openInstaller(PluginCall call) {
