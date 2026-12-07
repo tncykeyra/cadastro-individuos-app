@@ -850,7 +850,10 @@ function scheduleCityOfflineSnapshotSync(force=false){
 }
 async function syncCityOfflineSnapshot({force=false}={}){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||!userId||!cityId||!state.client)return;
+ if(!isCityOfflineDownloadEnabled())return;
+ if(!userId||!cityId)throw new Error('Entre no aplicativo e selecione uma cidade antes de preparar os dados offline.');
+ if(!state.client)throw new Error('A conexão com o banco de dados ainda não está pronta. Aguarde alguns segundos e tente novamente.');
+ if(!isWifiForPhotoPrefetch())throw new Error('O download foi pausado porque o aparelho não está em uma rede Wi-Fi confirmada.');
  const runKey=userId+':'+cityId;
  if(cityOfflineSyncRuns.has(runKey))return cityOfflineSyncRuns.get(runKey);
  const progress=cityOfflineSyncProgress.get(runKey)||{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'verificando armazenamento',photosReady:false,updatedAt:Date.now()};
