@@ -155,7 +155,7 @@ async function loadCityContext(){
       const changed=await state.client.rpc('set_active_city',{p_city_id:active.id});
       if(changed.error)throw changed.error;
     }
-    state.activeCityId=active.id;state.cityRole=active.role;syncPatrolLocation();updatePhotoOfflineReadiness();updateOfflineDataReadiness();scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();
+    state.activeCityId=active.id;state.cityRole=active.role;syncPatrolLocation();updatePhotoOfflineReadiness();updateOfflineDataReadiness();void refreshOfflineNetworkStatus();scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();
   }catch(error){
     // Fail closed: a failed city lookup must never grant fallback/global access.
     state.cityContextReady=true;state.cityRole=null;state.activeCityId=null;state.cities=[];
@@ -736,11 +736,33 @@ async function resolveCachedCardPreview(path,url){
  })();
  photoBlobInflight.set(key,pending);try{return await pending||''}finally{photoBlobInflight.delete(key)}
 }
+let nativeNetworkType='unknown',nativeNetworkListenerRegistered=false;
+async function refreshOfflineNetworkStatus(){
+ if(Capacitor.isNativePlatform()){
+  try{
+   const {Network}=await import('@capacitor/network');
+   const status=await Network.getStatus();
+   nativeNetworkType=String(status.connectionType||'unknown').toLowerCase();
+   if(!nativeNetworkListenerRegistered){
+    await Network.addListener('networkStatusChange',next=>{
+     nativeNetworkType=String(next.connectionType||'unknown').toLowerCase();
+     updatePhotoOfflineReadiness();updateOfflineDataReadiness();
+     if(isWifiForPhotoPrefetch()){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}
+    });
+    nativeNetworkListenerRegistered=true;
+   }
+  }catch(error){nativeNetworkType='unknown';console.warn('Não foi possível confirmar o tipo de rede no Android.',error)}
+ }else nativeNetworkType='unknown';
+ updatePhotoOfflineReadiness();updateOfflineDataReadiness();
+ if(isWifiForPhotoPrefetch()){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}
+ return isWifiForPhotoPrefetch();
+}
 function isWifiForPhotoPrefetch(){
  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
  // Política fail-closed: só iniciar transferências volumosas quando o dispositivo confirmar Wi-Fi.
- // Se o WebView não expuser o tipo de rede, não presumir Wi-Fi nem consumir dados móveis.
- return navigator.onLine&&!connection?.saveData&&String(connection?.type||'').toLowerCase()==='wifi';
+ // No APK, a confirmação vem do plugin nativo de rede; no PWA, da Network Information API.
+ const wifi=Capacitor.isNativePlatform()?nativeNetworkType==='wifi':String(connection?.type||'').toLowerCase()==='wifi';
+ return navigator.onLine&&wifi&&!connection?.saveData;
 }
 async function cacheCityCardThumbnail(path,url=''){
  const key=cardPhotoCacheKey(path,'thumb');
@@ -908,13 +930,13 @@ async function syncCityOfflineSnapshot({force=false}={}){
 const cityPhotoPrefetchRuns=new Map(),cityPhotoPrefetchReruns=new Set();
 let cityPhotoPrefetchTimer=null;
 function scheduleCityPhotoPrefetch(){
- if(!isWifiForPhotoPrefetch()||!state.session?.user?.id||!state.activeCityId||!state.client)return;
+ if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||!state.session?.user?.id||!state.activeCityId||!state.client)return;
  if(cityPhotoPrefetchTimer!==null)clearTimeout(cityPhotoPrefetchTimer);
  cityPhotoPrefetchTimer=setTimeout(()=>{cityPhotoPrefetchTimer=null;void prefetchCityCardThumbnails()},700);
 }
 async function prefetchCityCardThumbnails(){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!userId||!cityId||!state.client||!isWifiForPhotoPrefetch())return;
+ if(!isCityOfflineDownloadEnabled()||!userId||!cityId||!state.client||!isWifiForPhotoPrefetch())return;
  const runKey=userId+':'+cityId;
  if(cityPhotoPrefetchRuns.has(runKey)){cityPhotoPrefetchReruns.add(runKey);return cityPhotoPrefetchRuns.get(runKey)}
  const progress={status:'loading',phase:'listing',total:0,cached:0,failed:0,records:0,withPhoto:0,errors:[]};
@@ -3079,7 +3101,7 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=records
  else queue.set(key,{record,loadBatch,priority,token,sequence:++recordPhotoLoadSequence});
  scheduleRecordPhotoDrain()
 }
-window.addEventListener('online',()=>{scheduleRecordPhotoDrain();scheduleCityPhotoPrefetch();scheduleCityOfflineSnapshotSync();updateOfflineDataReadiness()});
+window.addEventListener('online',()=>{scheduleRecordPhotoDrain();void refreshOfflineNetworkStatus();scheduleCityPhotoPrefetch();scheduleCityOfflineSnapshotSync();updateOfflineDataReadiness()});
  const photoNetworkConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
  photoNetworkConnection?.addEventListener?.('change',()=>{updatePhotoOfflineReadiness();updateOfflineDataReadiness();if(navigator.onLine)scheduleCityOfflineSnapshotSync();if(isWifiForPhotoPrefetch())scheduleCityPhotoPrefetch();else if(cityPhotoPrefetchTimer!==null){clearTimeout(cityPhotoPrefetchTimer);cityPhotoPrefetchTimer=null}});
  window.addEventListener('focus',()=>{if(navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();updateOfflineDataReadiness()}});
