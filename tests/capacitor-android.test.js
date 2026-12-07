@@ -136,8 +136,10 @@ test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes 
   assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
 });
 
-test('APK permite pré-carregar capas em segundo plano sem exigir detecção Wi-Fi do WebView', () => {
-  assert.match(main, /return navigator\.onLine&&!connection\?\.saveData&&\(Capacitor\.isNativePlatform\(\)\|\|String\(connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'\)/);
+test('APK confirma Wi-Fi pelo plugin nativo antes de pré-carregar dados em segundo plano', () => {
+  assert.match(main, /Network\.getStatus\(\)/);
+  assert.match(main, /nativeNetworkType==='wifi'/);
+  assert.match(main, /return navigator\.onLine&&wifi&&!connection\?\.saveData/);
   assert.match(main, /async function prefetchCityCardThumbnails\(\)/);
   assert.match(main, /galleryPhotosForRecords\(entity,records,\{coverOnly:true\}\)/);
   assert.match(main, /cacheCityCardThumbnail\(item\.path,item\.url\)/);
