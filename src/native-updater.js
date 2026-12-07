@@ -4,6 +4,7 @@ import packageJson from '../package.json';
 const APP_VERSION = String(packageJson.version || '0.0.0');
 const REPOSITORY = 'https://github.com/tncykeyra/cadastro-individuos-app';
 const RELEASE_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases/latest';
+const RELEASES_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases?per_page=100';
 const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
 let downloadMonitorActive = false;
@@ -76,7 +77,36 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
 }
 
 async function fetchLatestRelease(onStatus) {
+  const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
   let apiFailure = null;
+
+  // O APK de revisão usa somente releases prévias identificadas por preview-vX.Y.Z.
+  // Isso impede comparar uma instalação de revisão com a versão do canal principal.
+  if (isPreviewBuild) {
+    try {
+      const response = await fetchWithTimeout(RELEASES_API, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json' }
+      }, 7000);
+      if (!response.ok) throw new Error('GitHub API respondeu HTTP ' + response.status + '.');
+      const releases = await response.json();
+      const candidates = (Array.isArray(releases) ? releases : [])
+        .map(release => {
+          const match = /^preview-v(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+          return match && !release.draft ? { release, version: match[1] } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => compareVersions(b.version, a.version));
+      if (!candidates.length) {
+        throw new Error('Ainda não existe uma atualização publicada para o canal de revisão.');
+      }
+      return candidates[0].release;
+    } catch (error) {
+      throw new Error('Não foi possível consultar as atualizações do canal de revisão. ' +
+        (error?.message || 'Verifique sua conexão e tente novamente.'));
+    }
+  }
+
   try {
     const response = await fetchWithTimeout(RELEASE_API, {
       cache: 'no-store',
@@ -121,8 +151,7 @@ async function fetchLatestRelease(onStatus) {
 
 export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
   const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
-  // A revisão não consulta atualizações silenciosamente. A verificação manual é permitida,
-  // mas exige confirmação explícita antes de substituir a revisão pelo canal principal.
+  // A revisão consulta exclusivamente releases preview-vX.Y.Z.
   if (!Capacitor.isNativePlatform() || checkInProgress || (isPreviewBuild && silent)) return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
