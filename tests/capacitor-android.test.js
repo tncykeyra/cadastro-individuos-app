@@ -183,7 +183,7 @@ test('APK e PWA usam package.json como fonte única de versão', () => {
   assert.match(version, /^\d+\.\d+\.\d+$/);
 });
 
-test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seletor nativo', () => {
+test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seletor nativo com um toque', () => {
   assert.match(main, /async function sharePdfNative/);
   assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
   assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
