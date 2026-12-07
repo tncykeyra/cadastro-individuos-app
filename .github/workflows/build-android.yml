@@ -54,9 +54,9 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import subprocess
-          icon = Path('icon.svg')
+          icon = Path('icon-maskable.svg')
           if not icon.exists():
-              raise SystemExit('icon.svg oficial não encontrado')
+              raise SystemExit('icon-maskable.svg oficial não encontrado')
           # Launcher legado: mesmo símbolo usado no cabeçalho e no PWA.
           sizes = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
           res = Path('android/app/src/main/res')
