@@ -92,6 +92,18 @@ test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
 });
 
 
+test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () => {
+  assert.match(main, /shareDetails=entity==='people'\?\[formatPersonName\(record\.full_name\),record\.cpf_digits\?'CPF: '\+formatCpf\(record\.cpf_digits\)/);
+  assert.match(main, /\[record\.plate,record\.make,record\.model\]/);
+  assert.match(main, /async function openWarrantDocument\(path,documentId\)/);
+  assert.match(main, /from\('arrest_warrant_documents'\)\.select\('file_name,warrant_id'\)/);
+  assert.match(main, /from\('arrest_warrants'\)\.select\('full_name,warrant_number'\)/);
+  assert.match(main, /filename:'Mandado-'\+safeName\+'\.pdf'/);
+  assert.match(main, /Share\.share\(\{title,text,files:\[saved\.uri\]/);
+  assert.match(pdfViewer, /filename = ''/);
+  assert.match(pdfViewer, /sharedFilename/);
+});
+
 test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em branco', () => {
   assert.match(main, /import\('\.\/pdf-viewer\.js'\)/);
   assert.match(main, /openPdfViewer\(bytes/);
