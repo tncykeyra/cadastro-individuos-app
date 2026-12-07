@@ -305,3 +305,17 @@ test('verificação automática de atualização ocorre uma vez por abertura e n
   assert.doesNotMatch(updater, /addEventListener\('focus', run\)/);
   assert.doesNotMatch(updater, /addEventListener\('pageshow', run\)/);
 });
+
+test('atualizador Android distingue download pausado e permite reiniciar sem falso status de progresso', async () => {
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
+  assert.match(plugin, /status == DownloadManager\.STATUS_PAUSED/);
+  assert.match(plugin, /result\.put\("status", "paused"\)/);
+  assert.match(plugin, /@PluginMethod public void cancelDownload/);
+  assert.match(plugin, /manager\.remove\(downloadId\)/);
+  assert.match(updater, /pendingDownload\?\.status === 'paused'/);
+  assert.match(updater, /AppUpdater\.cancelDownload\(\)/);
+  assert.match(updater, /state\?\.status === 'paused'/);
+  assert.match(updater, /O Android pausou o download/);
+  assert.match(plugin, /status == DownloadManager\.STATUS_PENDING \|\| status == DownloadManager\.STATUS_RUNNING/);
+});

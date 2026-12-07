@@ -50,7 +50,13 @@ async function monitorNativeDownload(onStatus) {
         }
         return;
       }
-      if (state?.status === 'failed' || state?.status === 'missing') {
+      if (state?.status === 'paused') {
+        localStorage.removeItem(PENDING_VERSION_KEY);
+        await AppUpdater.cancelDownload().catch(() => {});
+        reportUpdateStatus(onStatus, 'O Android pausou o download. Toque em atualizar novamente para reiniciar.');
+        return;
+      }
+      if (state?.status === 'failed' || state?.status === 'missing' || state?.status === 'idle') {
         localStorage.removeItem(PENDING_VERSION_KEY);
         reportUpdateStatus(onStatus, 'Não foi possível concluir o download. Tente atualizar novamente.');
         return;
@@ -168,6 +174,10 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       if (pendingDownload?.status === 'downloading') {
         reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
         return false;
+      }
+      if (pendingDownload?.status === 'paused') {
+        await AppUpdater.cancelDownload().catch(() => {});
+        localStorage.removeItem(PENDING_VERSION_KEY);
       }
       if (pendingDownload?.status === 'completed') {
         try { await AppUpdater.openInstaller(); } catch (error) {
