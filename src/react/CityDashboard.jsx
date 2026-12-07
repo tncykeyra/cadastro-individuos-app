@@ -65,7 +65,27 @@ export default function CityDashboard({
     return () => window.removeEventListener('app:offline-download-progress', update);
   }, []);
   const offlineProgress = offlineState.progress;
+  const formatOfflineDuration = seconds => {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(value / 3600);
+    const minutes = Math.floor((value % 3600) / 60);
+    const remainingSeconds = value % 60;
+    return hours
+      ? hours + 'h ' + String(minutes).padStart(2, '0') + 'min'
+      : minutes
+        ? minutes + 'min ' + String(remainingSeconds).padStart(2, '0') + 's'
+        : remainingSeconds + 's';
+  };
   const offlineBusy = offlineProgress?.status === 'syncing';
+  const offlineElapsed = offlineBusy
+    ? Math.max(0, (Date.now() - Number(offlineProgress.phaseStartedAt || offlineProgress.startedAt || Date.now())) / 1000)
+    : 0;
+  const offlineRate = offlineElapsed >= 2 && Number(offlineProgress?.current) > 0
+    ? Number(offlineProgress.current) / offlineElapsed
+    : 0;
+  const offlineRemaining = offlineRate > 0 && Number(offlineProgress?.total) >= Number(offlineProgress?.current)
+    ? (Number(offlineProgress.total) - Number(offlineProgress.current)) / offlineRate
+    : null;
   const offlinePercent = offlineProgress?.total > 0
     ? Math.min(100, Math.round((Number(offlineProgress.current || 0) / Number(offlineProgress.total)) * 100))
     : 0;
@@ -112,7 +132,11 @@ export default function CityDashboard({
       <p className="city-react-muted">Baixe indivíduos, veículos, vínculos e fotos da cidade ativa. A transferência integral só ocorre em Wi-Fi. Quando houver internet, as consultas continuam usando o banco de dados.</p>
       <div className="city-react-offline-status" role="status" aria-live="polite">
         <strong>{offlineStatus}</strong>
-        {offlineBusy && <span>{Number(offlineProgress.current || 0).toLocaleString('pt-BR')} de {Number(offlineProgress.total || 0).toLocaleString('pt-BR')} {offlineProgress.entityLabel || 'registros'}</span>}
+        {offlineBusy && <>
+          <span>{Number(offlineProgress.current || 0).toLocaleString('pt-BR')} de {Number(offlineProgress.total || 0).toLocaleString('pt-BR')} {offlineProgress.entityLabel || 'registros'} · {offlinePercent}%</span>
+          <span>Tempo decorrido: {formatOfflineDuration(offlineElapsed)} · Velocidade: {offlineRate > 0 ? offlineRate.toFixed(1).replace('.', ',') + ' registros/s' : 'calculando velocidade'}</span>
+          <span>Tempo estimado restante: {offlineRemaining !== null ? formatOfflineDuration(offlineRemaining) : 'calculando estimativa…'}</span>
+        </>}
         {offlineProgress?.status === 'ready' && <span>{Number(offlineProgress.people || 0).toLocaleString('pt-BR')} indivíduos · {Number(offlineProgress.vehicles || 0).toLocaleString('pt-BR')} veículos{offlineProgress.photosReady ? ' · fotos preparadas' : ' · algumas fotos podem exigir conexão'}</span>}
         {offlineProgress?.status === 'partial' && <span>{offlineProgress.error || 'Conecte-se ao Wi-Fi e tente novamente.'}</span>}
         {!offlineState.wifi && <span>O aparelho precisa informar que está em Wi-Fi. Se o Android não disponibilizar essa informação ao aplicativo, o download será bloqueado por segurança.</span>}
