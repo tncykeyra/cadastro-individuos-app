@@ -88,3 +88,5 @@ test('tipografia ampliada somente no desktop e preserva o layout mobile', () => 
   assert.match(desktopTypography, /#mainContent td/);
   assert.match(desktopTypography, /#mainContent :is\(input, select, textarea\)/);
 });
+
+// Os testes de versão acompanham a versão declarada no package.json (2.53.39).
