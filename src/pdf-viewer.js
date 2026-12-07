@@ -27,7 +27,7 @@ function installStyles() {
   document.head.append(style);
 }
 
-export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
+export async function openPdfViewer(input, { title = 'Documento PDF', filename = '' } = {}) {
   installStyles();
   if (activeDialog?.open) activeDialog.close();
 
@@ -117,10 +117,10 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
     shareButton.disabled = true;
     const originalLabel = shareButton.textContent;
     shareButton.textContent = 'Preparando…';
-    const safeName = String(title || 'documento').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'documento';
-    const filename = safeName.toLowerCase().endsWith('.pdf') ? safeName : safeName + '.pdf';
+    const safeName = String(filename || title || 'documento').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9_.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 110) || 'documento.pdf';
+    const sharedFilename = safeName.toLowerCase().endsWith('.pdf') ? safeName : safeName + '.pdf';
     const blob = new Blob([shareBytes], { type: 'application/pdf' });
-    const file = new File([blob], filename, { type: 'application/pdf' });
+    const file = new File([blob], sharedFilename, { type: 'application/pdf' });
     try {
       const { Capacitor } = await import('@capacitor/core');
       if (Capacitor.isNativePlatform()) {
@@ -133,7 +133,7 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
         let binary = '';
         for (let offset = 0; offset < octets.length; offset += 0x8000) binary += String.fromCharCode(...octets.subarray(offset, offset + 0x8000));
         const saved = await Filesystem.writeFile({
-          path: 'shared-pdfs/' + Date.now() + '-' + filename,
+          path: 'shared-pdfs/' + Date.now() + '-' + sharedFilename,
           // Sem Encoding: o Filesystem do Capacitor interpreta a string base64
           // como conteúdo binário e grava os bytes reais do PDF.
           data: btoa(binary),
@@ -148,7 +148,7 @@ export async function openPdfViewer(input, { title = 'Documento PDF' } = {}) {
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
-        anchor.download = filename;
+        anchor.download = sharedFilename;
         document.body.append(anchor);
         anchor.click();
         anchor.remove();
