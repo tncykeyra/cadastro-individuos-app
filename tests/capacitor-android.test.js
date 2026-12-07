@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.42');
+  assert.equal(parsed.version, '2.53.43');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -99,7 +99,7 @@ test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () 
   assert.match(main, /async function openWarrantDocument\(path,documentId\)/);
   assert.match(main, /from\('arrest_warrant_documents'\)\.select\('file_name,warrant_id'\)/);
   assert.match(main, /from\('arrest_warrants'\)\.select\('full_name,warrant_number'\)/);
-  assert.match(main, /filename:'Mandado '+safeName+'.pdf'/);
+  assert.ok(main.includes("filename:'Mandado '+safeName+'.pdf'"));
   assert.match(main, /const personName=formatPersonName\(warrant\?\.full_name\|\|''\)/);
   assert.match(main, /if\(!personName\)throw new Error/);
   assert.match(main, /const safeName=personName.replace/);
