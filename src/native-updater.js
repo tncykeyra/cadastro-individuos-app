@@ -131,7 +131,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     const pendingVersion = String(localStorage.getItem(PENDING_VERSION_KEY) || '');
     if (pendingVersion && compareVersions(APP_VERSION, pendingVersion) >= 0) {
       localStorage.removeItem(PENDING_VERSION_KEY);
-    } else if (pendingVersion && !force) {
+    } else if (pendingVersion) {
       const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
       if (pendingDownload?.status === 'downloading') {
         reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
@@ -141,13 +141,6 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
         try { await AppUpdater.openInstaller(); } catch (error) {
           reportUpdateStatus(onStatus, 'O APK está baixado. Use a notificação do Android para instalar.');
         }
-        return false;
-      }
-      localStorage.removeItem(PENDING_VERSION_KEY);
-    } else if (force) {
-      const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
-      if (pendingDownload?.status === 'downloading') {
-        reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
         return false;
       }
       localStorage.removeItem(PENDING_VERSION_KEY);
