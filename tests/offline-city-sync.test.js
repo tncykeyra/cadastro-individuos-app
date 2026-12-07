@@ -16,6 +16,10 @@ test('sincronização offline percorre todos os registros ativos da cidade em lo
   assert.match(main, /downloadedCount!==expected\|\|downloadedCount!==totalCount/);
   assert.match(main, /\.eq\('city_id',cityId\)\.is\('archived_at',null\)/);
   assert.match(main, /pageSize=100/);
+  assert.match(main, /let lastId=null,pageIndex=0,entityComplete=true,totalCount=0,downloadedCount=0/);
+  assert.match(main, /scope:'page:offline-snapshot:'\+generation\+'\:'\+pageIndex/);
+  assert.match(main, /downloadedCount\+=records\.length;pageIndex\+\+/);
+  assert.doesNotMatch(main, /scope:'page:offline-snapshot:'\+generation\+'\:'\+offset/);
   assert.match(main, /query=query\.gt\('id',lastId\)/);
   assert.match(main, /page:offline-snapshot:/);
   assert.match(main, /pruneCachedRecordSnapshots/);
@@ -75,7 +79,7 @@ test('painel apresenta controle e progresso para baixar os dados offline', async
 });
 
 test('cache e registro do service worker são renovados para a nova versão', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.36');
+  assert.equal(JSON.parse(pkg).version, '2.53.37');
   assert.match(worker, /cadastro-app-shell-v238/);
   assert.match(main, /sw\.js\?v=186/);
 });
