@@ -43,13 +43,12 @@ test('plugins Android personalizados são registrados antes da inicialização d
   assert.ok(section.indexOf('registerPlugin(AppUpdaterPlugin.class)') < section.indexOf('super.onCreate(savedInstanceState)'));
 });
 
-test('PWA de revisão usa base e manifesto próprios, preservando a raiz de produção', () => {
+test('PWA de revisão gera artefato isolado e solicita publicação sem substituir a raiz', () => {
   assert.match(vite, /VITE_BASE_PATH/);
   assert.match(previewWorkflow, /VITE_BASE_PATH: '\/cadastro-individuos-app\/review\/'/);
   assert.match(previewWorkflow, /public\/manifest\.webmanifest/);
-  assert.match(previewWorkflow, /site\/review/);
-  assert.match(previewWorkflow, /ref: main/);
-  assert.match(previewWorkflow, /cp -R production\/dist\/\. site\//);
-  assert.match(previewWorkflow, /test -s site\/index\.html/);
-  assert.match(previewWorkflow, /test -s site\/review\/index\.html/);
+  assert.match(previewWorkflow, /cadastro-criminal-pwa-preview/);
+  assert.match(previewWorkflow, /upload-artifact@v4/);
+  assert.match(previewWorkflow, /GH_TOKEN: \\?\$\{\{ github\.token \\?\}\}/);
+  assert.match(previewWorkflow, /gh workflow run deploy-review-preview\.yml --ref main/);
 });
