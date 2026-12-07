@@ -6,7 +6,6 @@ on:
       - main
       - feat/android-capacitor-apk-20261205
       - fix/android-native-media-gps-permissions-20261205
-      - review/stability-pwa-apk
   pull_request:
     branches:
       - main
@@ -20,7 +19,6 @@ jobs:
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      VITE_PREVIEW_BUILD: ${{ github.ref == 'refs/heads/review/stability-pwa-apk' }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -49,25 +47,6 @@ jobs:
         run: npx cap add android
       - name: Sincronizar aplicação com Android
         run: npx cap sync android
-      - name: Isolar APK de revisão sem substituir o aplicativo principal
-        if: github.ref == 'refs/heads/review/stability-pwa-apk'
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          gradle = Path('android/app/build.gradle')
-          code = gradle.read_text()
-          code, count = re.subn(r"applicationId\s+['\"]br\.com\.cadastrocriminal\.app['\"]", 'applicationId "br.com.cadastrocriminal.app.preview"', code, count=1)
-          if count != 1:
-              raise SystemExit('Não foi possível isolar o applicationId do APK de revisão.')
-          gradle.write_text(code)
-          strings = Path('android/app/src/main/res/values/strings.xml')
-          if strings.exists():
-              xml = strings.read_text()
-              xml = re.sub(r'(<string name="app_name">).*?(</string>)', r'\1Cadastro Criminal - Revisão\2', xml, count=1)
-              strings.write_text(xml)
-          print('APK de revisão configurado com applicationId separado.')
-          PY
       - name: Aplicar ícone oficial do aplicativo no Android
         run: |
           sudo apt-get update
@@ -303,15 +282,3 @@ jobs:
           files: ${{ steps.apk_file.outputs.file }}
           generate_release_notes: true
           make_latest: true
-      - name: Publicar versão de revisão para atualização automática
-        if: github.event_name == 'push' && github.ref == 'refs/heads/review/stability-pwa-apk'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: preview-v${{ steps.app_version.outputs.version }}
-          name: Cadastro Criminal Revisão v${{ steps.app_version.outputs.version }}
-          target_commitish: ${{ github.sha }}
-          files: ${{ steps.apk_file.outputs.file }}
-          generate_release_notes: true
-          prerelease: true
-          make_latest: false
-
