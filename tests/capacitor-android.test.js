@@ -203,7 +203,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(updater, /releases\?per_page=100/);
   assert.match(updater, /preview-v/);
   assert.match(updater, /canal de revisão/);
-  assert.match(updater, /isPreviewBuild\\s*\\?\\s*\\/\\^preview-v/);
+  assert.match(updater, /isPreviewBuild\s*\?\s*\/\^preview-v/);
   assert.match(updater, /releaseTag/);
   assert.ok(updater.includes("REPOSITORY + '/releases/download/' + encodeURIComponent(releaseTag)"));
   assert.match(updater, /O APK principal não será alterado/);
