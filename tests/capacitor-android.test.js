@@ -200,6 +200,11 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
   assert.match(updater, /releases\/latest/);
+  assert.match(updater, /releases\?per_page=100/);
+  assert.match(updater, /preview-v/);
+  assert.match(updater, /canal de revisão/);
+  assert.match(workflow, /preview-v/);
+  assert.match(workflow, /prerelease: true/);
   assert.match(updater, /fetchLatestRelease/);
   assert.match(updater, /redirect: 'follow'/);
   assert.match(updater, /Página de versões respondeu HTTP/);
