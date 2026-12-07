@@ -2166,13 +2166,17 @@ async function reviewWarrantMatch(button){
 async function openWarrantDocument(path,documentId){
   if(!['admin','operator'].includes(state.profile?.role))throw new Error('Apenas usuários autorizados podem abrir documentos.');
   const bytes=await loadWarrantPdfBytes(path);
-  let warrant=null,originalName='';
-  if(documentId){const {data:doc,error:docError}=await state.client.from('arrest_warrant_documents').select('file_name,warrant_id').eq('id',documentId).maybeSingle();if(docError)throw docError;originalName=doc?.file_name||'';if(doc?.warrant_id){const {data,error}=await state.client.from('arrest_warrants').select('full_name,warrant_number').eq('id',doc.warrant_id).maybeSingle();if(error)throw error;warrant=data||null}}
+  if(!documentId)throw new Error('Não foi possível identificar o registro do mandado.');
+  const {data:doc,error:docError}=await state.client.from('arrest_warrant_documents').select('file_name,warrant_id').eq('id',documentId).maybeSingle();
+  if(docError)throw docError;
+  if(!doc?.warrant_id)throw new Error('O documento não possui vínculo com um mandado cadastrado.');
+  const {data:warrant,error}=await state.client.from('arrest_warrants').select('full_name,warrant_number').eq('id',doc.warrant_id).maybeSingle();
+  if(error)throw error;
   const personName=formatPersonName(warrant?.full_name||'');
-  const label=personName||originalName.replace(/\\.pdf$/i,'')||'Mandado';
-  const safeName=label.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90)||'Mandado';
+  if(!personName)throw new Error('O nome completo do indivíduo não está cadastrado neste mandado. Atualize o cadastro antes de compartilhar.');
+  const safeName=personName.normalize('NFD').replace(/\\p{M}/gu,'').replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)||'Mandado';
   const number=warrant?.warrant_number?' · Nº '+warrant.warrant_number:'';
-  const title='Mandado de prisão — '+label+number;
+  const title='Mandado de prisão — '+personName+number;
   const {openPdfViewer}=await import('./pdf-viewer.js');
   await openPdfViewer(bytes,{title,filename:'Mandado-'+safeName+'.pdf'});
 }
