@@ -178,8 +178,11 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       localStorage.removeItem(PENDING_VERSION_KEY);
     }
     const release = await fetchLatestRelease(onStatus);
-    const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
-    if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
+    const releaseTag = String(release.tag_name || '');
+    const match = (isPreviewBuild
+      ? /^preview-v(\d+\.\d+\.\d+)$/
+      : /^v?(\d+\.\d+\.\d+)$/).exec(releaseTag);
+    if (!match) throw new Error('A versão publicada possui uma identificação inválida para este canal.');
     if (compareVersions(match[1], APP_VERSION) <= 0) {
       if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.');
       return false;
@@ -191,12 +194,12 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       item.browser_download_url.startsWith('https://')
     );
     const assetUrl = listedAsset?.browser_download_url ||
-      (release.tag_name && REPOSITORY + '/releases/download/v' + match[1] + '/' + expectedName);
+      (releaseTag && REPOSITORY + '/releases/download/' + encodeURIComponent(releaseTag) + '/' + expectedName);
     if (!assetUrl) throw new Error('A versão mais recente ainda não possui APK publicado.');
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
-      (isPreviewBuild ? 'Este é um APK de revisão. A atualização disponível pertence ao canal principal e substituirá esta revisão.\n\n' : '') +
+      (isPreviewBuild ? 'Esta atualização pertence exclusivamente ao canal de revisão. O APK principal não será alterado.\n\n' : '') +
       'Há uma atualização do Cadastro Criminal disponível.\n\n' +
       'Versão instalada: ' + APP_VERSION + '\n' +
       'Nova versão: ' + match[1] + '\n\nDeseja baixar e instalar agora?'
