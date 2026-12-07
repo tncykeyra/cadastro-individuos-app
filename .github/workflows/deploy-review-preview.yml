@@ -1,13 +1,8 @@
 name: Publicar prévia do PWA de revisão
-run-name: Publicar prévia após build de revisão
+run-name: Publicar prévia após solicitação da branch de revisão
 on:
-  workflow_run:
-    workflows:
-      - Pré-compilar PWA de revisão
-    types:
-      - completed
+  workflow_dispatch:
 permissions:
-  actions: read
   contents: read
   pages: write
   id-token: write
@@ -16,7 +11,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'review/stability-pwa-apk' }}
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -27,6 +21,11 @@ jobs:
         with:
           ref: main
           path: production
+      - name: Baixar versão de revisão
+        uses: actions/checkout@v4
+        with:
+          ref: review/stability-pwa-apk
+          path: preview-source
       - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
@@ -38,19 +37,39 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-      - name: Baixar artefato PWA da revisão
-        uses: actions/download-artifact@v4
-        with:
-          name: cadastro-criminal-pwa-preview
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
-          path: preview-dist
+      - name: Preparar manifesto da PWA de revisão
+        working-directory: preview-source
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'public/manifest.webmanifest';
+          const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const base = '/cadastro-individuos-app/review/';
+          manifest.id = base;
+          manifest.start_url = base;
+          manifest.scope = base;
+          manifest.icons = (manifest.icons || []).map(icon => ({
+            ...icon,
+            src: icon.src.startsWith('/cadastro-individuos-app/')
+              ? icon.src.replace('/cadastro-individuos-app/', base)
+              : icon.src
+          }));
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+      - name: Compilar PWA de revisão
+        working-directory: preview-source
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_BASE_PATH: '/cadastro-individuos-app/review/'
+          VITE_PREVIEW_BUILD: 'true'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
       - name: Montar site com produção na raiz e revisão em /review/
         run: |
           mkdir -p site/review
           cp -R production/dist/. site/
-          cp -R preview-dist/. site/review/
+          cp -R preview-source/dist/. site/review/
           test -s site/index.html
           test -s site/review/index.html
       - name: Preparar GitHub Pages
@@ -60,7 +79,6 @@ jobs:
         with:
           path: site
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'review/stability-pwa-apk' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
