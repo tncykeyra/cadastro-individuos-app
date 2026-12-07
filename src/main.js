@@ -3331,7 +3331,26 @@ function renderPdfPrintPreview(container,pages){
  })
 }
 async function sharePdfNative(blob,filename,title,text='Ficha do Cadastro Criminal: '+title){const [{Share},{Filesystem,Directory,Encoding}]=await Promise.all([import('@capacitor/share'),import('@capacitor/filesystem')]);const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));const saved=await Filesystem.writeFile({path:'shared-pdfs/'+Date.now()+'/'+filename,data:btoa(binary),directory:Directory.Cache,encoding:Encoding.BASE64,recursive:true});if(!saved?.uri)throw new Error('O Android não retornou o endereço do PDF salvo.');await Share.share({title,text,files:[saved.uri],dialogTitle:'Compartilhar PDF'})}
-function openPdfShareDialog(blob,filename,title,previewPages=[],skippedPhotoCount=0){const url=URL.createObjectURL(blob),dialog=document.createElement('dialog');dialog.className='pdf-share-dialog';dialog.innerHTML='<div class="pdf-share-content"><div class="dialog-head"><div><h2>PDF pronto para compartilhar</h2><p>Prévia da primeira folha A4. O PDF completo tem '+previewPages.length+' '+(previewPages.length===1?'página.':'páginas.')+'</p>'+ (skippedPhotoCount?'<p class="notice" role="status">'+skippedPhotoCount+' foto(s) não puderam ser carregadas. O PDF foi gerado com as demais informações e imagens disponíveis.</p>':'')+'</div><button type="button" class="close" data-pdf-close aria-label="Fechar">×</button></div><div class="pdf-preview-pages" data-pdf-preview aria-label="Prévia do documento"></div><div class="dialog-actions"><button type="button" class="button" data-pdf-share>'+shareIcon()+' Compartilhar PDF</button></div></div>';document.body.append(dialog);dialog.querySelector('[data-pdf-close]').addEventListener('click',()=>dialog.close());dialog.querySelector('[data-pdf-share]').addEventListener('click',async()=>{const file=new File([blob],filename,{type:'application/pdf'});try{if(Capacitor.isNativePlatform()){await sharePdfNative(blob,filename,title);return}if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title,text:'Ficha do Cadastro Criminal\n'+title});return}downloadPdf(blob,filename);toast('PDF baixado. Anexe-o à conversa do WhatsApp.')}catch(error){if(error?.name==='AbortError'||error?.message==='Share canceled')return;if(Capacitor.isNativePlatform()){console.error('Falha no compartilhamento nativo do PDF:',error);toast('Não foi possível compartilhar o PDF pelo Android: '+msg(error));return}downloadPdf(blob,filename);toast('PDF baixado para você enviar pelo WhatsApp.')}});dialog.addEventListener('close',()=>{URL.revokeObjectURL(url);dialog.remove()},{once:true});dialog.showModal();requestAnimationFrame(()=>{if(dialog.open)renderPdfPrintPreview(dialog.querySelector('[data-pdf-preview]'),previewPages.slice(0,1))})}
+async function openPdfShareDialog(blob,filename,title,previewPages=[],skippedPhotoCount=0){
+  const file=new File([blob],filename,{type:'application/pdf'});
+  try{
+    if(Capacitor.isNativePlatform()){
+      await sharePdfNative(blob,filename,title,'Ficha do Cadastro Criminal: '+title);
+      return;
+    }
+    if(navigator.share&&navigator.canShare?.({files:[file]})){
+      try{await navigator.share({files:[file],title,text:'Ficha do Cadastro Criminal\\n'+title});return}
+      catch(error){if(error?.name==='AbortError'||error?.message==='Share canceled')return;console.warn('Compartilhamento do navegador indisponível; baixando o PDF.',error)}
+    }
+    downloadPdf(blob,filename);
+    toast('PDF baixado. Você já pode anexá-lo à conversa.');
+  }catch(error){
+    if(error?.name==='AbortError'||error?.message==='Share canceled')return;
+    console.error('Falha no compartilhamento do PDF:',error);
+    if(Capacitor.isNativePlatform())toast('Não foi possível compartilhar o PDF pelo Android: '+msg(error));
+    else{downloadPdf(blob,filename);toast('PDF baixado para você enviar.')}
+  }
+}
 function pdfRelationLabel(value){return({driver:'Condutor',owner:'Proprietário',associated:'Associado'})[value]||'Associado'}
 function uniquePdfAssociationRecords(links,key){const unique=new Map();for(const link of links||[]){const related=Array.isArray(link[key])?link[key][0]:link[key];if(!related?.id)continue;let item=unique.get(related.id);if(!item){item={...related,pdf_relations:new Set(),pdf_active:false};unique.set(related.id,item)}item.pdf_relations.add(pdfRelationLabel(link.relation));item.pdf_active=item.pdf_active||Boolean(link.active)}return [...unique.values()]}
 function pdfAssociationText(records,kind){if(!records.length)return kind==='vehicles'?'Nenhum veículo associado.':'Nenhuma pessoa associada.';return records.map(item=>{const details=kind==='vehicles'?[item.plate,[item.make,item.model].filter(Boolean).join(' ')].filter(Boolean).join(' — '):[item.full_name,item.cpf_digits?formatCpf(item.cpf_digits):'',item.rg?'RG '+item.rg:''].filter(Boolean).join(' — ');const relation=[...item.pdf_relations].join(', '),status=item.pdf_active?'Ativo':'Inativo';return[details||'Cadastro sem identificação',relation,status].filter(Boolean).join(' | ')}).join('\n')}
