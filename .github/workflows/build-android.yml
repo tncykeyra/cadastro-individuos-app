@@ -212,7 +212,7 @@ jobs:
       - name: Definir nome do APK principal
         id: apk_file
         run: |
-          VERSION=''${{ steps.app_version.outputs.version }}'
+          VERSION='${{ steps.app_version.outputs.version }}'
           FILE="cadastro-criminal-android-${VERSION}.apk"
           ARTIFACT="cadastro-criminal-android-${VERSION}"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
