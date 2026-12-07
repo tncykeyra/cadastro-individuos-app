@@ -116,3 +116,5 @@ button.city-react-metric{font:inherit;cursor:pointer}
 :root[data-theme="dark"] .city-react-offline-status{background:#252c30}
 :root[data-theme="dark"] .city-react-offline-actions>.city-react-offline-secondary{color:var(--ink,#f4f6f7);background:var(--surface,#20272b)}
 @media(max-width:520px){.city-react-offline-actions{align-items:stretch;flex-direction:column}.city-react-offline-actions>button{width:100%;min-height:42px}}
+
+.city-react-offline-status .city-react-offline-timing{font-variant-numeric:tabular-nums}
