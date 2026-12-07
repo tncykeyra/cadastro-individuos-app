@@ -11,9 +11,12 @@ const [main, offline, worker, pkg] = await Promise.all([
 
 test('sincronização offline percorre todos os registros ativos da cidade em lotes', () => {
   assert.match(main, /async function syncCityOfflineSnapshot/);
-  assert.match(main, /select\('\*'\)\.eq\('city_id',cityId\)\.is\('archived_at',null\)\.order\('id'\)\.limit\(pageSize\)/);\n  assert.match(main, /select\('id',\{count:'exact',head:true\}\)/);\n  assert.match(main, /downloadedCount!==expected\|\|downloadedCount!==totalCount/);
+  assert.match(main, /select\('\*'\)\.eq\('city_id',cityId\)\.is\('archived_at',null\)\.order\('id'\)\.limit\(pageSize\)/);
+  assert.match(main, /select\('id',\{count:'exact',head:true\}\)/);
+  assert.match(main, /downloadedCount!==expected\|\|downloadedCount!==totalCount/);
   assert.match(main, /\.eq\('city_id',cityId\)\.is\('archived_at',null\)/);
-  assert.match(main, /pageSize=100/);\n  assert.match(main, /query=query\.gt\('id',lastId\)/);
+  assert.match(main, /pageSize=100/);
+  assert.match(main, /query=query\.gt\('id',lastId\)/);
   assert.match(main, /page:offline-snapshot:/);
   assert.match(main, /pruneCachedRecordSnapshots/);
 });
