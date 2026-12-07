@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [pkg, config, main, workflow, readme, reactApp, pdfViewer] = await Promise.all([
+const [pkg, config, main, workflow, readme, reactApp, pdfViewer, patrolCss, patrolMap] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
@@ -10,6 +10,8 @@ const [pkg, config, main, workflow, readme, reactApp, pdfViewer] = await Promise
   readFile(new URL('../README.md', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/master-live-patrol-map.css', import.meta.url), 'utf8'),
+  readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8'),
 ]);
 
 test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
@@ -23,7 +25,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.45');
+  assert.equal(parsed.version, '2.53.46');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -318,4 +320,15 @@ test('atualizador Android distingue download pausado e permite reiniciar sem fal
   assert.match(updater, /state\?\.status === 'paused'/);
   assert.match(updater, /O Android pausou o download/);
   assert.match(plugin, /status == DownloadManager\.STATUS_PENDING \|\| status == DownloadManager\.STATUS_RUNNING/);
+});
+
+
+test('GPS mantém o mapa ajustado à tela e amplia a leitura do logradouro no veículo', () => {
+  assert.match(patrolCss, /height:calc\(100dvh - 145px\);max-height:calc\(100dvh - 145px\);min-height:0/);
+  assert.match(patrolCss, /\.patrol-map-canvas\{flex:1 1 0;min-height:0/);
+  assert.match(patrolCss, /\.patrol-street-footer\{box-sizing:border-box;flex:0 0 auto;min-height:92px/);
+  assert.match(patrolCss, /font-size:clamp\(27px,7\.4vw,36px\)/);
+  assert.match(patrolCss, /overflow:hidden;overscroll-behavior:none/);
+  assert.match(patrolMap, /id="patrolStreetName"/);
+  assert.match(patrolMap, /id="patrolStreetNumber"/);
 });
