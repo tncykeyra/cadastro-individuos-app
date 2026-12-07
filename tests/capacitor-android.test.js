@@ -213,7 +213,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
 test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estreitas', async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /styles\.css\?v=189/);
+  assert.match(html, /styles\.css\?v=190/);
   assert.match(css, /Cabeçalho compacto e nativo para Android/);
   assert.match(css, /\.topbar \.top-title/);
   assert.match(css, /\.topbar \.app-update-button/);
