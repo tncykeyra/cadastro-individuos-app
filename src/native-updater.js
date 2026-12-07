@@ -92,7 +92,7 @@ async function fetchLatestRelease(onStatus) {
       const releases = await response.json();
       const candidates = (Array.isArray(releases) ? releases : [])
         .map(release => {
-          const match = /^preview-v(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+          const match = /^preview-v(\d+\\.\d+\\.\d+)$/.exec(String(release?.tag_name || ''));
           return match && !release.draft ? { release, version: match[1] } : null;
         })
         .filter(Boolean)
