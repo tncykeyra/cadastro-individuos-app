@@ -823,13 +823,19 @@ function updateOfflineDataReadiness(){
 function enableCityOfflineDownload(){
  if(!state.session?.user?.id||!state.activeCityId){toast('Entre no aplicativo e selecione uma cidade antes de preparar os dados offline.');return}
  if(!isWifiForPhotoPrefetch()){toast('O download completo só começa quando o aparelho estiver conectado a uma rede Wi-Fi confirmada.');updateOfflineDataReadiness();return}
- const key=cityOfflinePreferenceKey();
+ const key=cityOfflinePreferenceKey(),runKey=state.session.user.id+':'+state.activeCityId;
  try{localStorage.setItem(key,'enabled')}catch{toast('Não foi possível salvar a preferência neste dispositivo.');return}
+ cityOfflineSyncProgress.set(runKey,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'inicializando',photosReady:false,updatedAt:Date.now()});
  updateOfflineDataReadiness();
  void syncCityOfflineSnapshot({force:true}).then(progress=>{
   if(progress?.status==='ready')toast('Dados de indivíduos, veículos, vínculos e fotos preparados para uso offline.');
   else if(progress?.status==='partial')toast(progress.error||'A preparação foi interrompida. Conecte-se ao Wi-Fi e tente novamente.');
- }).catch(error=>toast(error?.message||'Não foi possível preparar os dados offline.'));
+ }).catch(error=>{
+  const progress=cityOfflineSyncProgress.get(runKey)||{};
+  cityOfflineSyncProgress.set(runKey,{...progress,status:'partial',error:error?.message||'Não foi possível preparar os dados offline.'});
+  updateOfflineDataReadiness();
+  toast(error?.message||'Não foi possível preparar os dados offline.');
+ });
 }
 function disableCityOfflineDownload(){
  const key=cityOfflinePreferenceKey();if(key){try{localStorage.removeItem(key)}catch{}}
@@ -847,6 +853,8 @@ async function syncCityOfflineSnapshot({force=false}={}){
  if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||!userId||!cityId||!state.client)return;
  const runKey=userId+':'+cityId;
  if(cityOfflineSyncRuns.has(runKey))return cityOfflineSyncRuns.get(runKey);
+ const progress=cityOfflineSyncProgress.get(runKey)||{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'verificando armazenamento',photosReady:false,updatedAt:Date.now()};
+ progress.status='syncing';progress.entityLabel='verificando armazenamento';cityOfflineSyncProgress.set(runKey,progress);updateOfflineDataReadiness();
  const last=cityOfflineSyncLastRun.get(runKey)||0;
  const [peopleMeta,vehicleMeta]=await Promise.all([
   getCachedRecords({userId,cityId,table:'people',scope:'offline-sync-meta'}),
@@ -861,7 +869,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
   cityOfflineSyncProgress.set(runKey,{status:'ready',people:Number(meta.people??peopleMeta[0].count??0),vehicles:Number(meta.vehicles??vehicleMeta[0].count??0),photosReady:Boolean(peopleMeta[0].photosReady&&vehicleMeta[0].photosReady),updatedAt:completedAt});
   updateOfflineDataReadiness();return;
  }
- const progress={status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,updatedAt:0};
+ Object.assign(progress,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,updatedAt:Date.now()});
  cityOfflineSyncProgress.set(runKey,progress);updateOfflineDataReadiness();
  const run=(async()=>{
   const generation=String(Date.now()),pageSize=100;let allPhotosReady=true;
