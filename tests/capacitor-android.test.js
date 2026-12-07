@@ -25,7 +25,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.47');
+  assert.equal(parsed.version, '2.53.48');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -341,4 +341,15 @@ test('atualizador recupera downloads Android presos e só mantém estado pendent
   assert.match(updater, /O download ficou sem progresso por 90 segundos/);
   assert.match(updater, /Download aguardando início no Android/);
   assert.match(updater, /Baixando atualização/);
+});
+
+
+test('ícone adaptativo mantém o brasão inteiro dentro da zona segura do Android e do PWA', async () => {
+  const icon = await readFile(new URL('../icon-maskable.svg', import.meta.url), 'utf8');
+  const manifest = await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8');
+  assert.match(icon, /translate\(14\.4 14\.4\) scale\(\.55\)/);
+  assert.match(icon, /viewBox="0 0 64 64"/);
+  assert.match(manifest, /icon-maskable\.svg/);
+  assert.match(manifest, /"purpose": "maskable"/);
+  assert.match(workflow, /translate\(14\.4 14\.4\) scale\(\.55\)/);
 });
