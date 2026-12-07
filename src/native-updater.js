@@ -187,7 +187,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.');
       return false;
     }
-    const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';
+    const expectedName = (isPreviewBuild ? 'cadastro-criminal-revisao-' : 'cadastro-criminal-android-') + match[1] + '.apk';
     const listedAsset = (release.assets || []).find(item =>
       item.name === expectedName &&
       typeof item.browser_download_url === 'string' &&
