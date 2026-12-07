@@ -8,6 +8,9 @@ const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
 let downloadMonitorActive = false;
 const LAST_DECLINED_KEY = 'cadastro-criminal-update-declined-at';
+const LAST_ACCEPTED_VERSION_KEY = 'cadastro-criminal-update-accepted-version';
+let startupChecksStarted = false;
+let lastAutomaticCheckAt = 0;
 
 function compareVersions(left, right) {
   const a = String(left).split('.').map(Number);
@@ -140,6 +143,8 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     const assetUrl = listedAsset?.browser_download_url ||
       (release.tag_name && REPOSITORY + '/releases/download/v' + match[1] + '/' + expectedName);
     if (!assetUrl) throw new Error('A versão mais recente ainda não possui APK publicado.');
+    const acceptedVersion = String(localStorage.getItem(LAST_ACCEPTED_VERSION_KEY) || '');
+    if (acceptedVersion === match[1]) return false;
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
@@ -152,6 +157,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       return false;
     }
     localStorage.removeItem(LAST_DECLINED_KEY);
+    localStorage.setItem(LAST_ACCEPTED_VERSION_KEY, match[1]);
     reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
     reportUpdateStatus(onStatus, 'Download iniciado. O instalador será aberto assim que o APK estiver pronto.');
@@ -167,13 +173,18 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
 }
 
 export function startNativeAppUpdateChecks() {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!Capacitor.isNativePlatform() || startupChecksStarted) return;
+  startupChecksStarted = true;
   const run = () => {
-    if (document.visibilityState === 'visible') void checkNativeAppUpdate();
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (Date.now() - lastAutomaticCheckAt < 60 * 1000) return;
+    lastAutomaticCheckAt = Date.now();
+    void checkNativeAppUpdate({ silent: true, force: false });
   };
+  // Uma única consulta ao iniciar evita diálogos duplicados causados por focus/pageshow.
+  window.setTimeout(run, 3500);
   window.addEventListener('online', run);
-  window.addEventListener('focus', run);
-  window.addEventListener('pageshow', run);
-  window.setTimeout(run, 5000);
-  window.setInterval(run, 12 * 60 * 60 * 1000);
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') run();
+  });
 }
