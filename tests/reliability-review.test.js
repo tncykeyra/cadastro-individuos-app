@@ -49,7 +49,7 @@ test('PWA de revisão usa base e manifesto próprios, preservando a raiz de prod
   assert.match(previewWorkflow, /public\/manifest\.webmanifest/);
   assert.match(previewWorkflow, /site\/review/);
   assert.match(previewWorkflow, /ref: main/);
-  assert.match(previewWorkflow, /cp -R production\\/dist\\/\\. site\\//);
+  assert.match(previewWorkflow, /cp -R production\/dist\/\. site\//);
   assert.match(previewWorkflow, /test -s site\/index\.html/);
   assert.match(previewWorkflow, /test -s site\/review\/index\.html/);
 });
