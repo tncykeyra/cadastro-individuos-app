@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.33');
+  assert.equal(parsed.version, '2.53.43');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -36,9 +36,9 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).plugins.CapacitorHttp.enabled, true);
 });
 
-test('APK Android oculta a instalação PWA no cabeçalho e mantém o botão no navegador', () => {
-  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{if\(installButton\)installButton\.hidden=true\}else\{/);
-  assert.match(main, /beforeinstallprompt/);
+test('PWA não injeta botão ou solicitação de instalação no cabeçalho do aplicativo', () => {
+  assert.doesNotMatch(main, /beforeinstallprompt|installButton/);
+  assert.doesNotMatch(readme, /beforeinstallprompt/);
 });
 
 test('APK Android não registra nem executa o Service Worker do PWA', () => {
@@ -92,6 +92,23 @@ test('fotos no APK usam HTTP nativo e não dependem do CORS do WebView', () => {
 });
 
 
+test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () => {
+  assert.match(main, /filenameParts=entity==='people'\?\[formatPersonName\(record\.full_name\),record\.cpf_digits\?'CPF-'\+formatCpf\(record\.cpf_digits\)/);
+  assert.match(main, /shareDetails=entity==='people'\?\[formatPersonName\(record\.full_name\),record\.cpf_digits\?'CPF: '\+formatCpf\(record\.cpf_digits\)/);
+  assert.match(main, /\[record\.plate,record\.make,record\.model\]/);
+  assert.match(main, /async function openWarrantDocument\(path,documentId\)/);
+  assert.match(main, /from\('arrest_warrant_documents'\)\.select\('file_name,warrant_id'\)/);
+  assert.match(main, /from\('arrest_warrants'\)\.select\('full_name,warrant_number'\)/);
+  assert.ok(main.includes("filename:'Mandado '+safeName+'.pdf'"));
+  assert.match(main, /const personName=formatPersonName\(warrant\?\.full_name\|\|''\)/);
+  assert.match(main, /if\(!personName\)throw new Error/);
+  assert.match(main, /const safeName=personName.replace/);
+  assert.ok(main.includes("path:'shared-pdfs/'+Date.now()+'/'+filename"));
+  assert.match(main, /Share\.share\(\{title,text,files:\[saved\.uri\]/);
+  assert.match(pdfViewer, /filename = ''/);
+  assert.match(pdfViewer, /sharedFilename/);
+});
+
 test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em branco', () => {
   assert.match(main, /import\('\.\/pdf-viewer\.js'\)/);
   assert.match(main, /openPdfViewer\(bytes/);
@@ -100,10 +117,11 @@ test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em br
   assert.match(pdfViewer, /showModal\(\)/);
 });
 
-test('fotos privadas no APK são convertidas em Blob URL e nunca entregues como link externo ao WebView', () => {
+test('fotos privadas no APK exibem URL assinada imediatamente e usam cache local em segundo plano', () => {
   assert.match(main, /Capacitor\.isNativePlatform\(\)/);
   assert.match(main, /URL\.createObjectURL\(blob\)/);
-  assert.match(main, /Falha ao baixar foto do Supabase no Android/);
+  assert.match(main, /urls\.set\(path,url\);photoUrls\.set\(key,url\);photoUrlExpiresAt\.set/);
+  assert.match(main, /cacheCityCardThumbnail\(path,url\)/);
   assert.match(main, /Falha ao carregar imagem externa no Android/);
   assert.match(main, /return ''\}\}/);
 });
@@ -135,8 +153,10 @@ test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes 
   assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
 });
 
-test('APK permite pré-carregar capas em segundo plano sem exigir detecção Wi-Fi do WebView', () => {
-  assert.match(main, /return navigator\.onLine&&!connection\?\.saveData&&\(Capacitor\.isNativePlatform\(\)\|\|String\(connection\?\.type\|\|''\)\.toLowerCase\(\)==='wifi'\)/);
+test('APK confirma Wi-Fi pelo plugin nativo antes de pré-carregar dados em segundo plano', () => {
+  assert.match(main, /Network\.getStatus\(\)/);
+  assert.match(main, /nativeNetworkType==='wifi'/);
+  assert.match(main, /return navigator\.onLine&&wifi&&!connection\?\.saveData/);
   assert.match(main, /async function prefetchCityCardThumbnails\(\)/);
   assert.match(main, /galleryPhotosForRecords\(entity,records,\{coverOnly:true\}\)/);
   assert.match(main, /cacheCityCardThumbnail\(item\.path,item\.url\)/);
@@ -166,11 +186,14 @@ test('APK e PWA usam package.json como fonte única de versão', () => {
   assert.match(version, /^\d+\.\d+\.\d+$/);
 });
 
-test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seletor nativo', () => {
+test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seletor nativo com um toque', () => {
   assert.match(main, /async function sharePdfNative/);
   assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
   assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
-  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\s*\{\s*await sharePdfNative/);
+  assert.match(main, /async function openPdfShareDialog/);
+  assert.match(main, /await sharePdfNative\(blob,filename,title/);
+  assert.doesNotMatch(main, /PDF pronto para compartilhar/);
 });
 
 
@@ -197,6 +220,18 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
   assert.match(updater, /releases\/latest/);
+  assert.match(updater, /releases\?per_page=100/);
+  assert.match(updater, /preview-v/);
+  assert.match(updater, /canal de revisão/);
+  assert.match(updater, /isPreviewBuild\s*\?\s*\/\^preview-v/);
+  assert.match(updater, /releaseTag/);
+  assert.ok(updater.includes("REPOSITORY + '/releases/download/' + encodeURIComponent(releaseTag)"));
+  assert.match(updater, /O APK principal não será alterado/);
+  assert.match(workflow, /preview-v/);
+  assert.ok(workflow.includes('applicationId "br.com.cadastrocriminal.app.preview"'));
+  assert.match(workflow, /cadastro-criminal-revisao-/);
+  assert.match(updater, /isPreviewBuild \? 'cadastro-criminal-revisao-'/);
+  assert.match(workflow, /prerelease: true/);
   assert.match(updater, /fetchLatestRelease/);
   assert.match(updater, /redirect: 'follow'/);
   assert.match(updater, /Página de versões respondeu HTTP/);
@@ -205,7 +240,9 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(plugin, /ACTION_INSTALL_PACKAGE/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
-  assert.ok(workflow.includes("code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)"));
+  const pluginRegistration = workflow.slice(workflow.indexOf('Garantir registro dos plugins nativos antes da Bridge'), workflow.indexOf('Configurar retorno seguro do login Google'));
+  assert.ok(pluginRegistration.indexOf('registerPlugin(PatrolBackgroundPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
+  assert.ok(pluginRegistration.indexOf('registerPlugin(AppUpdaterPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
   assert.match(workflow, /softprops\/action-gh-release/);
   assert.match(workflow, /contents: write/);
 });
@@ -261,8 +298,10 @@ test('verificação automática de atualização ocorre uma vez por abertura e n
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   assert.match(updater, /startupChecksStarted/);
   assert.match(updater, /if \(!Capacitor\.isNativePlatform\(\) \|\| startupChecksStarted\) return/);
-  assert.match(updater, /LAST_ACCEPTED_VERSION_KEY/);
-  assert.match(updater, /acceptedVersion === match\[1\]/);
+  assert.match(updater, /PENDING_VERSION_KEY/);
+  assert.match(updater, /pendingVersion/);
+  assert.match(updater, /compareVersions\(APP_VERSION, pendingVersion\) >= 0/);
+  assert.doesNotMatch(updater, /LAST_ACCEPTED_VERSION_KEY/);
   assert.doesNotMatch(updater, /addEventListener\('focus', run\)/);
   assert.doesNotMatch(updater, /addEventListener\('pageshow', run\)/);
 });

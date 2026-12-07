@@ -1,7 +1,11 @@
 const scope = new URL('.', self.registration.scope);
 const base = scope.pathname;
 const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
-const CACHE = 'cadastro-app-shell-v203';
+// Pré-cache de todas as capas dos cards para consulta offline.
+// O download automático de miniaturas exige conexão Wi-Fi.
+// A hidratação das capas também consulta o IndexedDB ao perder a conexão.
+const CACHE = 'cadastro-app-shell-v238';
+const CACHE_PREFIX = 'cadastro-app-shell-';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
 
 async function notifyMissingAsset(request) {
@@ -31,6 +35,28 @@ self.addEventListener('install', event => {
         if (response.ok) await cache.put(url, response.clone());
       }));
     }
+    // O manifesto do Vite lista também os módulos carregados por importação dinâmica.
+    // Pré-armazenar esses arquivos evita falhas ao abrir fichas e módulos pela primeira vez offline.
+    try {
+      const manifestUrl = new URL('build-manifest.json', self.registration.scope);
+      const manifestResponse = await fetch(manifestUrl, { cache: 'reload' });
+      if (manifestResponse.ok) {
+        const manifest = await manifestResponse.json();
+        const buildAssets = new Set();
+        for (const entry of Object.values(manifest)) {
+          if (entry.file) buildAssets.add(entry.file);
+          for (const file of [...(entry.css || []), ...(entry.assets || [])]) buildAssets.add(file);
+        }
+        await Promise.allSettled([...buildAssets].map(async file => {
+          const assetUrl = new URL(file, self.registration.scope);
+          if (assetUrl.origin !== self.location.origin || !assetUrl.pathname.startsWith(base)) return;
+          const response = await fetch(assetUrl, { cache: 'reload' });
+          if (response.ok) await cache.put(assetUrl.href, response.clone());
+        }));
+      }
+    } catch (error) {
+      console.warn('Não foi possível pré-carregar todos os módulos do aplicativo.', error);
+    }
     await self.skipWaiting();
   })());
 });
@@ -38,7 +64,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key=>key!==CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -51,8 +77,22 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
+    // Arquivos com hash no nome são imutáveis e podem ser servidos direto do cache.
+    const isImmutableAsset = url.pathname.startsWith(base + 'assets/') && /[.-][a-f0-9]{8,}\./i.test(url.pathname);
+    if (isImmutableAsset) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
     try {
-      const response = await fetch(request);
+      const controller = new AbortController();
+      const timeoutMs = isNavigation ? 1800 : isImmutableAsset ? 3000 : 2500;
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      let response;
+      try {
+        response = await fetch(request, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (response.ok) {
         await cache.put(request, response.clone());
         return response;
@@ -64,7 +104,7 @@ self.addEventListener('fetch', event => {
       }
       return response;
     } catch {
-      const cached = await caches.match(request);
+      const cached = await cache.match(request);
       if (cached) return cached;
       if (isNavigation) {
         const shell = await cache.match(base + 'index.html');

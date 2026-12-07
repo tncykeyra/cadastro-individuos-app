@@ -4,11 +4,12 @@ import packageJson from '../package.json';
 const APP_VERSION = String(packageJson.version || '0.0.0');
 const REPOSITORY = 'https://github.com/tncykeyra/cadastro-individuos-app';
 const RELEASE_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases/latest';
+const RELEASES_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases?per_page=100';
 const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
 let downloadMonitorActive = false;
 const LAST_DECLINED_KEY = 'cadastro-criminal-update-declined-at';
-const LAST_ACCEPTED_VERSION_KEY = 'cadastro-criminal-update-accepted-version';
+const PENDING_VERSION_KEY = 'cadastro-criminal-update-pending-version';
 let startupChecksStarted = false;
 let lastAutomaticCheckAt = 0;
 
@@ -50,6 +51,7 @@ async function monitorNativeDownload(onStatus) {
         return;
       }
       if (state?.status === 'failed' || state?.status === 'missing') {
+        localStorage.removeItem(PENDING_VERSION_KEY);
         reportUpdateStatus(onStatus, 'Não foi possível concluir o download. Tente atualizar novamente.');
         return;
       }
@@ -75,7 +77,36 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
 }
 
 async function fetchLatestRelease(onStatus) {
+  const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
   let apiFailure = null;
+
+  // O APK de revisão usa somente releases prévias identificadas por preview-vX.Y.Z.
+  // Isso impede comparar uma instalação de revisão com a versão do canal principal.
+  if (isPreviewBuild) {
+    try {
+      const response = await fetchWithTimeout(RELEASES_API, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json' }
+      }, 7000);
+      if (!response.ok) throw new Error('GitHub API respondeu HTTP ' + response.status + '.');
+      const releases = await response.json();
+      const candidates = (Array.isArray(releases) ? releases : [])
+        .map(release => {
+          const match = /^preview-v(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name || ''));
+          return match && !release.draft ? { release, version: match[1] } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => compareVersions(b.version, a.version));
+      if (!candidates.length) {
+        throw new Error('Ainda não existe uma atualização publicada para o canal de revisão.');
+      }
+      return candidates[0].release;
+    } catch (error) {
+      throw new Error('Não foi possível consultar as atualizações do canal de revisão. ' +
+        (error?.message || 'Verifique sua conexão e tente novamente.'));
+    }
+  }
+
   try {
     const response = await fetchWithTimeout(RELEASE_API, {
       cache: 'no-store',
@@ -119,7 +150,9 @@ async function fetchLatestRelease(onStatus) {
 }
 
 export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
-  if (!Capacitor.isNativePlatform() || checkInProgress) return false;
+  const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
+  // A revisão consulta exclusivamente releases preview-vX.Y.Z.
+  if (!Capacitor.isNativePlatform() || checkInProgress || (isPreviewBuild && silent)) return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
     return false;
@@ -127,27 +160,46 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
   checkInProgress = true;
   reportUpdateStatus(onStatus, 'Verificando atualização...');
   try {
+    const pendingVersion = String(localStorage.getItem(PENDING_VERSION_KEY) || '');
+    if (pendingVersion && compareVersions(APP_VERSION, pendingVersion) >= 0) {
+      localStorage.removeItem(PENDING_VERSION_KEY);
+    } else if (pendingVersion) {
+      const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
+      if (pendingDownload?.status === 'downloading') {
+        reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
+        return false;
+      }
+      if (pendingDownload?.status === 'completed') {
+        try { await AppUpdater.openInstaller(); } catch (error) {
+          reportUpdateStatus(onStatus, 'O APK está baixado. Use a notificação do Android para instalar.');
+        }
+        return false;
+      }
+      localStorage.removeItem(PENDING_VERSION_KEY);
+    }
     const release = await fetchLatestRelease(onStatus);
-    const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
-    if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
+    const releaseTag = String(release.tag_name || '');
+    const match = (isPreviewBuild
+      ? /^preview-v(\d+\.\d+\.\d+)$/
+      : /^v?(\d+\.\d+\.\d+)$/).exec(releaseTag);
+    if (!match) throw new Error('A versão publicada possui uma identificação inválida para este canal.');
     if (compareVersions(match[1], APP_VERSION) <= 0) {
       if (!silent) window.alert('Você já está usando a versão mais recente do Cadastro Criminal.');
       return false;
     }
-    const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';
+    const expectedName = (isPreviewBuild ? 'cadastro-criminal-revisao-' : 'cadastro-criminal-android-') + match[1] + '.apk';
     const listedAsset = (release.assets || []).find(item =>
       item.name === expectedName &&
       typeof item.browser_download_url === 'string' &&
       item.browser_download_url.startsWith('https://')
     );
     const assetUrl = listedAsset?.browser_download_url ||
-      (release.tag_name && REPOSITORY + '/releases/download/v' + match[1] + '/' + expectedName);
+      (releaseTag && REPOSITORY + '/releases/download/' + encodeURIComponent(releaseTag) + '/' + expectedName);
     if (!assetUrl) throw new Error('A versão mais recente ainda não possui APK publicado.');
-    const acceptedVersion = String(localStorage.getItem(LAST_ACCEPTED_VERSION_KEY) || '');
-    if (acceptedVersion === match[1]) return false;
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
+      (isPreviewBuild ? 'Esta atualização pertence exclusivamente ao canal de revisão. O APK principal não será alterado.\n\n' : '') +
       'Há uma atualização do Cadastro Criminal disponível.\n\n' +
       'Versão instalada: ' + APP_VERSION + '\n' +
       'Nova versão: ' + match[1] + '\n\nDeseja baixar e instalar agora?'
@@ -159,7 +211,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     localStorage.removeItem(LAST_DECLINED_KEY);
     reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
-    localStorage.setItem(LAST_ACCEPTED_VERSION_KEY, match[1]);
+    localStorage.setItem(PENDING_VERSION_KEY, match[1]);
     reportUpdateStatus(onStatus, 'Download iniciado. O instalador será aberto assim que o APK estiver pronto.');
     void monitorNativeDownload(onStatus);
     return true;

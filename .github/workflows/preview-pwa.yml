@@ -1,0 +1,69 @@
+name: Pré-compilar PWA de revisão
+run-name: Prévia PWA — revisão estabilidade
+on:
+  push:
+    branches:
+      - review/stability-pwa-apk
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: review-pwa-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Baixar versão de revisão
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências da revisão
+        run: npm install --no-audit --no-fund
+      - name: Preparar manifesto da PWA de revisão
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'public/manifest.webmanifest';
+          const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const base = '/cadastro-individuos-app/review/';
+          manifest.id = base;
+          manifest.start_url = base;
+          manifest.scope = base;
+          manifest.icons = (manifest.icons || []).map(icon => ({
+            ...icon,
+            src: icon.src.startsWith('/cadastro-individuos-app/')
+              ? icon.src.replace('/cadastro-individuos-app/', base)
+              : icon.src
+          }));
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+      - name: Compilar PWA de revisão
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_BASE_PATH: '/cadastro-individuos-app/review/'
+          VITE_PREVIEW_BUILD: 'true'
+        run: npm run build
+      - name: Validar arquivos essenciais da prévia
+        run: |
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/sw.js
+          test -s dist/build-manifest.json
+      - name: Disponibilizar artefato PWA para publicação isolada
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadastro-criminal-pwa-preview
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+      - name: Solicitar publicação isolada no GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-review-preview.yml --ref main

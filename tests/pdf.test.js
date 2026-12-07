@@ -79,8 +79,9 @@ test('visualizador de PDF permite compartilhar o arquivo original no APK e no PW
   assert.match(viewer, /new Blob\(\[shareBytes\], \{ type: 'application\/pdf' \}\)/);
   assert.match(viewer, /Capacitor\.isNativePlatform\(\)/);
   assert.match(viewer, /import\('@capacitor\/share'\)/);
+  assert.ok(viewer.includes("path: 'shared-pdfs/' + Date.now() + '/' + sharedFilename"));
   assert.match(viewer, /data: btoa\(binary\),[\s\S]*directory: Directory\.Cache/);
   assert.doesNotMatch(viewer, /Encoding\.BASE64/);
   assert.match(viewer, /navigator\.share\(\{ title, text: title, files: \[file\] \}\)/);
-  assert.match(viewer, /anchor\.download = filename/);
+  assert.match(viewer, /anchor\.download = sharedFilename/);
 });
