@@ -209,17 +209,12 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\nversion_code=' + versionCode + '\n');
           console.log('Versão web/APK: ' + version + ' | versionCode: ' + versionCode);
           NODE
-      - name: Definir nome do APK conforme o canal
+      - name: Definir nome do APK principal
         id: apk_file
         run: |
-          VERSION='${{ steps.app_version.outputs.version }}'
-          if [ "$VITE_PREVIEW_BUILD" = "true" ]; then
-            FILE="cadastro-criminal-revisao-${VERSION}.apk"
-            ARTIFACT="cadastro-criminal-revisao-${VERSION}"
-          else
-            FILE="cadastro-criminal-android-${VERSION}.apk"
-            ARTIFACT="cadastro-criminal-android-${VERSION}"
-          fi
+          VERSION=''${{ steps.app_version.outputs.version }}'
+          FILE="cadastro-criminal-android-${VERSION}.apk"
+          ARTIFACT="cadastro-criminal-android-${VERSION}"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
           echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
       - name: Validar assinatura de lançamento
