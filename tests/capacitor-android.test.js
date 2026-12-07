@@ -208,7 +208,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.ok(updater.includes("REPOSITORY + '/releases/download/' + encodeURIComponent(releaseTag)"));
   assert.match(updater, /O APK principal não será alterado/);
   assert.match(workflow, /preview-v/);
-  assert.match(workflow, /applicationId.*br\\.com\\.cadastrocriminal\\.app\\.preview/);
+  assert.ok(workflow.includes('applicationId "br.com.cadastrocriminal.app.preview"'));
   assert.match(workflow, /cadastro-criminal-revisao-/);
   assert.match(updater, /isPreviewBuild \? 'cadastro-criminal-revisao-'/);
   assert.match(workflow, /prerelease: true/);
