@@ -902,7 +902,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
      if(links.error)throw links.error;
      const grouped=new Map(ids.map(id=>[String(id),[]]));for(const link of links.data||[])grouped.get(String(link.person_id))?.push(link);
      await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_vehicle_links',scope:'detail-links:people:'+id,rows:grouped.get(String(id))||[],ttl:30*24*60*60*1000})));
-     const relations=await state.client.from('person_relationships').select('id,person_a_id,person_b_id,relationship_type,notes,active,created_by,created_at').eq('active',true).or('person_a_id.in.('+ids.join(',')+'),person_b_id.in.('+ids.join(',')+')');
+     const relations=await state.client.from('person_relationships').select('id,person_a_id,person_b_id,relationship_type,notes,active,created_by,created_at').eq('active',true).eq('city_id',cityId).or('person_a_id.in.('+ids.join(',')+'),person_b_id.in.('+ids.join(',')+')');
      if(relations.error)throw relations.error;
      const groups=new Map(ids.map(id=>[String(id),[]]));for(const relation of relations.data||[]){if(groups.has(String(relation.person_a_id)))groups.get(String(relation.person_a_id)).push(relation);if(groups.has(String(relation.person_b_id)))groups.get(String(relation.person_b_id)).push(relation)}
      await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_relationships',scope:'detail-relationships:people:'+id,rows:groups.get(String(id))||[],ttl:30*24*60*60*1000})));
