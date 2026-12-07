@@ -49,6 +49,6 @@ test('PWA de revisão gera artefato isolado e solicita publicação sem substitu
   assert.match(previewWorkflow, /public\/manifest\.webmanifest/);
   assert.match(previewWorkflow, /cadastro-criminal-pwa-preview/);
   assert.match(previewWorkflow, /upload-artifact@v4/);
-  assert.match(previewWorkflow, /GH_TOKEN: \\?\$\{\{ github\.token \\?\}\}/);
+  assert.ok(previewWorkflow.includes('GH_TOKEN: ${{ github.token }}'));
   assert.match(previewWorkflow, /gh workflow run deploy-review-preview\.yml --ref main/);
 });
