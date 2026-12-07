@@ -33,7 +33,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const path = 'manifest.webmanifest';
+          const path = 'public/manifest.webmanifest';
           const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
           const base = '/cadastro-individuos-app/review/';
           manifest.id = base;
