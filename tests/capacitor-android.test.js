@@ -25,7 +25,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.46');
+  assert.equal(parsed.version, '2.53.47');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -328,4 +328,17 @@ test('GPS mantém o mapa ajustado à tela e amplia a leitura do logradouro no ve
   assert.match(patrolCss, /overflow:hidden;overscroll-behavior:none/);
   assert.match(patrolMap, /id="patrolStreetName"/);
   assert.match(patrolMap, /id="patrolStreetNumber"/);
+});
+
+
+test('atualizador recupera downloads Android presos e só mantém estado pendente enquanto há progresso', async () => {
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  assert.match(updater, /Localizei um download anterior[\s\S]*?monitorNativeDownload\(onStatus\)/);
+  assert.match(updater, /state\?\.status === 'downloading'[\s\S]*?bytesDownloaded/);
+  assert.match(updater, /lastProgressAt/);
+  assert.match(updater, /Date\.now\(\) - lastProgressAt >= 90000/);
+  assert.match(updater, /cancelDownload\(\)\.catch\(\(\) => \{\}\)/);
+  assert.match(updater, /O download ficou sem progresso por 90 segundos/);
+  assert.match(updater, /Download aguardando início no Android/);
+  assert.match(updater, /Baixando atualização/);
 });
