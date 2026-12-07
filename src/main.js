@@ -2174,7 +2174,7 @@ async function openWarrantDocument(path,documentId){
   if(error)throw error;
   const personName=formatPersonName(warrant?.full_name||'');
   if(!personName)throw new Error('O nome completo do indivíduo não está cadastrado neste mandado. Atualize o cadastro antes de compartilhar.');
-  const safeName=personName.replace(/[\\u0000-\\u001f\\u007f/\\\\?%*:|"<>]/g,' ').replace(/\\s+/g,' ').trim().slice(0,100)||'Indivíduo';
+  const safeName=personName.replace(/[\u0000-\u001f\u007f/\\?%*:|"<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,100)||'Indivíduo';
   const number=warrant?.warrant_number?' · Nº '+warrant.warrant_number:'';
   const title='Mandado de prisão — '+personName+number;
   const {openPdfViewer}=await import('./pdf-viewer.js');
