@@ -27,12 +27,13 @@ test('atualizador do APK não marca uma versão como instalada apenas por inicia
   assert.match(updater, /localStorage\.removeItem\(PENDING_VERSION_KEY\)/);
 });
 
-test('APK de revisão possui identificador separado e não substitui o aplicativo principal', () => {
-  assert.match(androidWorkflow, /review\/stability-pwa-apk/);
-  assert.match(androidWorkflow, /br\.com\.cadastrocriminal\.app\.preview/);
-  assert.match(androidWorkflow, /cadastro-criminal-revisao-/);
-  assert.ok(androidWorkflow.includes('applicationId "br.com.cadastrocriminal.app.preview"'));
-  assert.match(androidWorkflow, /VITE_PREVIEW_BUILD/);
+test('canal de APK de revisão foi desativado e a publicação fica restrita ao APK principal', () => {
+  assert.doesNotMatch(androidWorkflow, /review\/stability-pwa-apk/);
+  assert.doesNotMatch(androidWorkflow, /br\.com\.cadastrocriminal\.app\.preview/);
+  assert.doesNotMatch(androidWorkflow, /cadastro-criminal-revisao-/);
+  assert.doesNotMatch(androidWorkflow, /VITE_PREVIEW_BUILD/);
+  assert.match(androidWorkflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(androidWorkflow, /tag_name: v\$\{\{ steps\.app_version\.outputs\.version \}\}/);
 });
 
 test('plugins Android personalizados são registrados antes da inicialização da Bridge', () => {
