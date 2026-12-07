@@ -4047,6 +4047,26 @@ async function openCrossCityPerson(sourceId,targetId,button){
 document.addEventListener('click',event=>{const retry=event.target.closest('[data-cross-city-retry]');if(retry){event.preventDefault();void loadCrossCityAlert(retry.dataset.crossCityRetry);return}const button=event.target.closest('[data-cross-city-view]');if(!button)return;event.preventDefault();void openCrossCityPerson(button.dataset.crossCitySource,button.dataset.crossCityView,button)});
 
 
+const appUpdateButton=$('#appUpdateButton');
+if(appUpdateButton&&Capacitor.isNativePlatform()){
+ appUpdateButton.hidden=false;
+ appUpdateButton.addEventListener('click',async()=>{
+  if(appUpdateButton.getAttribute('aria-busy')==='true')return;
+  appUpdateButton.disabled=true;
+  appUpdateButton.setAttribute('aria-busy','true');
+  try{
+   await checkNativeAppUpdate({silent:false,force:true,onStatus:message=>{
+    appUpdateButton.setAttribute('aria-label',message);
+    appUpdateButton.title=message;
+   }});
+  }finally{
+   appUpdateButton.disabled=false;
+   appUpdateButton.removeAttribute('aria-busy');
+   appUpdateButton.setAttribute('aria-label','Verificar atualização do aplicativo');
+   appUpdateButton.title='Verificar atualização do aplicativo';
+  }
+ });
+}
 startNativeAppUpdateChecks();
 
 initialize().catch(error=>{console.error(error);frame('<div class="error-box">Não foi possível iniciar o aplicativo.</div>')});
