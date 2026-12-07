@@ -53,7 +53,31 @@ export function CityDashboardLoading({ cityName }) {
 export default function CityDashboard({
   cityName, roleLabel, stats, photoStats, pendingIdentityCount, pendingVehiclePlateCount,
   busy = false, error = '', onRefresh, onNavigate,
+  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload,
 }) {
+  const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
+  React.useEffect(() => {
+    setOfflineState(offlineDownload || {});
+  }, [offlineDownload?.enabled, offlineDownload?.wifi, offlineDownload?.progress?.status]);
+  React.useEffect(() => {
+    const update = event => setOfflineState(event.detail || {});
+    window.addEventListener('app:offline-download-progress', update);
+    return () => window.removeEventListener('app:offline-download-progress', update);
+  }, []);
+  const offlineProgress = offlineState.progress;
+  const offlineBusy = offlineProgress?.status === 'syncing';
+  const offlinePercent = offlineProgress?.total > 0
+    ? Math.min(100, Math.round((Number(offlineProgress.current || 0) / Number(offlineProgress.total)) * 100))
+    : 0;
+  const offlineStatus = offlineBusy
+    ? 'Preparando ' + (offlineProgress.entityLabel || 'cadastros') + '…'
+    : offlineProgress?.status === 'ready'
+      ? 'Dados preparados neste dispositivo'
+      : offlineProgress?.status === 'partial'
+        ? 'Preparação incompleta'
+        : offlineState.enabled
+          ? (offlineState.wifi ? 'Pronto para atualizar pelo Wi-Fi' : 'Aguardando Wi-Fi')
+          : 'Download offline desativado';
   const coverage = percent(stats?.cpf, stats?.people);
   const shortcuts = [
     { key: 'people', icon: 'people', title: 'Indivíduos', description: 'Pesquisar cadastros' },
@@ -79,6 +103,28 @@ export default function CityDashboard({
       <Metric icon="vehicle" label="Veículos cadastrados" value={stats?.vehicles} detail="Registros ativos na cidade" onClick={() => onNavigate('vehicles')}/>
       <Metric icon="warrant" label="Mandados ativos" value={stats?.warrants} detail="Contagem pelo procedimento atual" onClick={() => onNavigate('warrants')}/>
     </div>
+
+    <section className="city-react-panel city-react-offline-panel" aria-label="Preparação de dados offline">
+      <div className="city-react-panel-heading">
+        <div><span className="city-react-eyebrow">MODO OFFLINE</span><h2>Dados no dispositivo</h2></div>
+        <span className="city-react-pill">{offlineState.wifi ? 'Wi-Fi conectado' : 'Wi-Fi não confirmado'}</span>
+      </div>
+      <p className="city-react-muted">Baixe indivíduos, veículos, vínculos e fotos da cidade ativa. A transferência integral só ocorre em Wi-Fi. Quando houver internet, as consultas continuam usando o banco de dados.</p>
+      <div className="city-react-offline-status" role="status" aria-live="polite">
+        <strong>{offlineStatus}</strong>
+        {offlineBusy && <span>{Number(offlineProgress.current || 0).toLocaleString('pt-BR')} de {Number(offlineProgress.total || 0).toLocaleString('pt-BR')} {offlineProgress.entityLabel || 'registros'}</span>}
+        {offlineProgress?.status === 'ready' && <span>{Number(offlineProgress.people || 0).toLocaleString('pt-BR')} indivíduos · {Number(offlineProgress.vehicles || 0).toLocaleString('pt-BR')} veículos{offlineProgress.photosReady ? ' · fotos preparadas' : ' · algumas fotos podem exigir conexão'}</span>}
+        {offlineProgress?.status === 'partial' && <span>{offlineProgress.error || 'Conecte-se ao Wi-Fi e tente novamente.'}</span>}
+        {!offlineState.wifi && <span>O aparelho precisa informar que está em Wi-Fi. Se o Android não disponibilizar essa informação ao aplicativo, o download será bloqueado por segurança.</span>}
+      </div>
+      {offlineBusy && <div className="city-react-offline-progress" role="progressbar" aria-label="Progresso do download offline" aria-valuemin="0" aria-valuemax="100" aria-valuenow={offlinePercent}><span style={{width: offlinePercent + '%'}}/></div>}
+      <div className="city-react-offline-actions">
+        <Button type="button" onClick={onDownloadOffline} disabled={offlineBusy || !offlineState.wifi}>
+          {offlineBusy ? 'Preparando…' : offlineState.enabled ? 'Atualizar dados offline' : 'Baixar para uso offline'}
+        </Button>
+        {offlineState.enabled && <Button className="city-react-offline-secondary" type="button" onClick={onDisableOfflineDownload} disabled={offlineBusy}>Desativar atualização automática</Button>}
+      </div>
+    </section>
 
     <div className="city-react-lower-grid">
       <section className="city-react-panel">
