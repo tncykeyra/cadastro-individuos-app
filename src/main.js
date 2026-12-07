@@ -825,7 +825,7 @@ function enableCityOfflineDownload(){
  if(!isWifiForPhotoPrefetch()){toast('O download completo só começa quando o aparelho estiver conectado a uma rede Wi-Fi confirmada.');updateOfflineDataReadiness();return}
  const key=cityOfflinePreferenceKey(),runKey=state.session.user.id+':'+state.activeCityId;
  try{localStorage.setItem(key,'enabled')}catch{toast('Não foi possível salvar a preferência neste dispositivo.');return}
- cityOfflineSyncProgress.set(runKey,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'inicializando',photosReady:false,updatedAt:Date.now()});
+ cityOfflineSyncProgress.set(runKey,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'inicializando',photosReady:false,startedAt:Date.now(),phaseStartedAt:Date.now(),updatedAt:Date.now()});
  updateOfflineDataReadiness();
  void syncCityOfflineSnapshot({force:true}).then(progress=>{
   if(progress?.status==='ready')toast('Dados de indivíduos, veículos, vínculos e fotos preparados para uso offline.');
@@ -872,13 +872,13 @@ async function syncCityOfflineSnapshot({force=false}={}){
   cityOfflineSyncProgress.set(runKey,{status:'ready',people:Number(meta.people??peopleMeta[0].count??0),vehicles:Number(meta.vehicles??vehicleMeta[0].count??0),photosReady:Boolean(peopleMeta[0].photosReady&&vehicleMeta[0].photosReady),updatedAt:completedAt});
   updateOfflineDataReadiness();return;
  }
- Object.assign(progress,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,updatedAt:Date.now()});
+ Object.assign(progress,{status:'syncing',people:0,vehicles:0,current:0,total:0,entityLabel:'indivíduos',photosReady:false,startedAt:progress.startedAt||Date.now(),phaseStartedAt:Date.now(),updatedAt:Date.now()});
  cityOfflineSyncProgress.set(runKey,progress);updateOfflineDataReadiness();
  const run=(async()=>{
   const generation=String(Date.now()),pageSize=100;let allPhotosReady=true;
   for(const entity of ['people','vehicles']){
    const isPeople=entity==='people',label=isPeople?'indivíduos':'veículos';
-   progress.entityLabel=label;progress.current=0;progress.total=0;updateOfflineDataReadiness();
+   progress.entityLabel=label;progress.current=0;progress.total=0;progress.phaseStartedAt=Date.now();updateOfflineDataReadiness();
    let lastId=null,pageIndex=0,entityComplete=true,totalCount=0,downloadedCount=0;
    const initialCount=await state.client.from(entity).select('id',{count:'exact',head:true}).eq('city_id',cityId).is('archived_at',null);
    if(initialCount.error)throw initialCount.error;
