@@ -3,7 +3,7 @@ run-name: Publicar prévia após build de revisão
 on:
   workflow_run:
     workflows:
-      - Prévia PWA — revisão estabilidade
+      - Pré-compilar PWA de revisão
     types:
       - completed
 permissions:
