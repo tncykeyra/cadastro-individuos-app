@@ -592,11 +592,11 @@ async function galleryPhotoUrls(paths){
       const {data,error}=await state.client.storage.from('people-photos').createSignedUrls(batch,3600);
       if(error){
         const fallback=await Promise.all(batch.map(path=>state.client.storage.from('people-photos').createSignedUrl(path,3600)));
-        await Promise.all(fallback.map(async(result,index)=>{const path=batch[index],url=result.error?'':result.data?.signedUrl||'';if(!url)return;const key=userId+':'+path;if(!Capacitor.isNativePlatform()){urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);return}try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao baixar foto do Supabase no Android:',error)}}));
+        await Promise.all(fallback.map(async(result,index)=>{const path=batch[index],url=result.error?'':result.data?.signedUrl||'';if(!url)return;const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);if(Capacitor.isNativePlatform()&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(path,url)}));
         return
       }
       const signedByPath=new Map((data||[]).map((item,index)=>[String(item.path||batch[index]),item.error?'':item.signedUrl||'']));
-      await Promise.all(batch.map(async path=>{const url=signedByPath.get(path)||'';if(!url)return;const key=userId+':'+path;if(!Capacitor.isNativePlatform()){urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);return}try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao baixar foto do Supabase no Android:',error)}}))
+      await Promise.all(batch.map(async path=>{const url=signedByPath.get(path)||'';if(!url)return;const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);if(Capacitor.isNativePlatform()&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(path,url)}))
     }))
   }
   return urls
