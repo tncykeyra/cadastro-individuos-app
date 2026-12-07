@@ -57,7 +57,7 @@ jobs:
           import re
           gradle = Path('android/app/build.gradle')
           code = gradle.read_text()
-          code, count = re.subn(r'applicationId\s+["\\']br\.com\.cadastrocriminal\.app["\\']', 'applicationId "br.com.cadastrocriminal.app.preview"', code, count=1)
+          code, count = re.subn(r"applicationId\s+['\"]br\.com\.cadastrocriminal\.app['\"]", 'applicationId "br.com.cadastrocriminal.app.preview"', code, count=1)
           if count != 1:
               raise SystemExit('Não foi possível isolar o applicationId do APK de revisão.')
           gradle.write_text(code)
