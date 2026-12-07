@@ -92,25 +92,6 @@ export default function CityDashboard({
 
     {error && <div className="city-react-error" role="alert">{error}</div>}
 
-    <section className="city-react-panel city-react-offline-panel" aria-labelledby="cityOfflineTitle">
-      <div className="city-react-panel-heading">
-        <div><span className="city-react-eyebrow">ACESSO SEM CONEXÃO</span><h2 id="cityOfflineTitle">Dados no dispositivo</h2></div>
-        <span className="city-react-pill">{offlineBusy ? 'Em andamento' : offlineProgress?.status === 'ready' ? 'Preparado' : offlineState?.enabled ? 'Habilitado' : 'Não preparado'}</span>
-      </div>
-      <p className="city-react-muted">Armazene os indivíduos, veículos, vínculos e fotos da cidade neste aparelho. Quando estiver online, o aplicativo continuará consultando o banco de dados normalmente.</p>
-      <div className="city-react-offline-status" role="status" aria-live="polite">
-        <strong>{offlineStatus}</strong>
-        <span>{offlineState?.wifi ? 'Rede Wi-Fi confirmada neste aparelho.' : 'O download integral não utiliza dados móveis.'}</span>
-      </div>
-      {offlineBusy && <div className="city-react-offline-progress" role="progressbar" aria-label="Progresso do download offline" aria-valuemin="0" aria-valuemax="100" aria-valuenow={offlinePercent}><span style={{width: offlinePercent + '%'}}/></div>}
-      <div className="city-react-offline-actions">
-        <Button type="button" onClick={onDownloadOffline} disabled={!offlineState?.wifi || offlineBusy}>
-          {offlineBusy ? 'Preparando dados…' : offlineProgress?.status === 'ready' ? 'Atualizar dados offline' : 'Baixar para uso offline'}
-        </Button>
-        {offlineState?.enabled && <Button className="city-react-offline-secondary" type="button" onClick={onDisableOfflineDownload} disabled={offlineBusy}>Desativar downloads automáticos</Button>}
-      </div>
-    </section>
-
     <div className="city-react-heading">
       <div><span className="city-react-eyebrow">VISÃO GERAL</span><h2>Resumo operacional</h2><p>Indicadores dos registros ativos da unidade.</p></div>
       <Button className="city-react-refresh" type="button" onClick={onRefresh} disabled={busy}><Icon type="refresh"/>{busy ? 'Atualizando…' : 'Atualizar dados'}</Button>
