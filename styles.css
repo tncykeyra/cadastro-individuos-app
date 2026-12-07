@@ -2771,3 +2771,84 @@ body.readonly-viewer .record-edit-actions {
 }
 @keyframes app-update-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .topbar .app-update-button[aria-busy="true"]::after { animation-duration: 1.8s; } }
+
+
+/* Cabeçalho 2.53.33: área segura, alinhamento consistente e título sem colisões. */
+@media (max-width: 899px) {
+  .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    height: calc(70px + env(safe-area-inset-top, 0px)) !important;
+    min-height: calc(70px + env(safe-area-inset-top, 0px)) !important;
+    padding: env(safe-area-inset-top, 0px) 12px 0 !important;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+    isolation: isolate !important;
+  }
+  .topbar .menu-toggle {
+    position: absolute !important;
+    left: 12px !important;
+    top: calc(50% + env(safe-area-inset-top, 0px) / 2) !important;
+    transform: translateY(-50%) !important;
+    width: 48px !important;
+    height: 48px !important;
+    display: grid !important;
+    place-items: center !important;
+  }
+  .topbar .header-brand-mark,
+  .topbar .header-brand-mark .menu-toggle-mark {
+    width: 42px !important;
+    height: 42px !important;
+    max-width: 42px !important;
+    max-height: 42px !important;
+  }
+  .topbar .top-title {
+    position: relative !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 154px 0 62px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: left !important;
+    line-height: 1.2 !important;
+    font-size: clamp(.92rem, 3.5vw, 1.08rem) !important;
+  }
+  .topbar .help-header-button,
+  .topbar .app-update-button,
+  .topbar > #themeToggle.theme-toggle {
+    position: absolute !important;
+    top: calc(50% + env(safe-area-inset-top, 0px) / 2) !important;
+    transform: translateY(-50%) !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    border-radius: 13px !important;
+  }
+  .topbar .help-header-button { right: 108px !important; }
+  .topbar .app-update-button { right: 60px !important; }
+  .topbar > #themeToggle.theme-toggle {
+    right: 12px !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+  }
+  .topbar .help-header-button .help-header-label { display: none !important; }
+}
+@media (max-width: 380px) {
+  .topbar .top-title { margin-right: 142px !important; margin-left: 58px !important; }
+  .topbar .help-header-button { right: 102px !important; width: 36px !important; height: 36px !important; }
+  .topbar .app-update-button { right: 56px !important; width: 36px !important; height: 36px !important; }
+  .topbar > #themeToggle.theme-toggle { right: 10px !important; width: 36px !important; height: 36px !important; }
+}
+@media (display-mode: standalone) and (max-width: 899px) {
+  .topbar { height: calc(70px + env(safe-area-inset-top, 0px)) !important; }
+}
