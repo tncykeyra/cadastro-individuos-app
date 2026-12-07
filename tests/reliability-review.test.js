@@ -52,3 +52,11 @@ test('PWA de revisão gera artefato isolado e solicita publicação sem substitu
   assert.ok(previewWorkflow.includes('GH_TOKEN: ${{ github.token }}'));
   assert.match(previewWorkflow, /gh workflow run deploy-review-preview\.yml --ref main/);
 });
+
+const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+
+test('paginação solicita explicitamente as fotos da página seguinte no Android', () => {
+  assert.match(mainSource, /if\(state\.listPage>0\)\s*\{\s*for\(const record of visible\)listProps\.onPhotoVisible\(record,entity,2\);\s*\}/);
+  assert.match(mainSource, /async function galleryPhotosForRecords/);
+  assert.match(mainSource, /record\.photosLoaded=true/);
+});
