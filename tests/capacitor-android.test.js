@@ -100,6 +100,9 @@ test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () 
   assert.match(main, /from\('arrest_warrant_documents'\)\.select\('file_name,warrant_id'\)/);
   assert.match(main, /from\('arrest_warrants'\)\.select\('full_name,warrant_number'\)/);
   assert.match(main, /filename:'Mandado-'\+safeName\+'\.pdf'/);
+  assert.match(main, /const personName=formatPersonName\(warrant\?\.full_name\|\|''\)/);
+  assert.match(main, /if\(!personName\)throw new Error/);
+  assert.match(main, /const label=personName\|\|'Mandado'/);
   assert.ok(main.includes("path:'shared-pdfs/'+Date.now()+'/'+filename"));
   assert.match(main, /Share\.share\(\{title,text,files:\[saved\.uri\]/);
   assert.match(pdfViewer, /filename = ''/);
@@ -188,6 +191,9 @@ test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seleto
   assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
   assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
   assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative/);
+  assert.match(main, /async function openPdfShareDialog/);
+  assert.match(main, /await sharePdfNative\(blob,filename,title/);
+  assert.doesNotMatch(main, /PDF pronto para compartilhar/);
 });
 
 
