@@ -8,7 +8,7 @@ const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
 let downloadMonitorActive = false;
 const LAST_DECLINED_KEY = 'cadastro-criminal-update-declined-at';
-const LAST_ACCEPTED_VERSION_KEY = 'cadastro-criminal-update-accepted-version';
+const PENDING_VERSION_KEY = 'cadastro-criminal-update-pending-version';
 let startupChecksStarted = false;
 let lastAutomaticCheckAt = 0;
 
@@ -50,6 +50,7 @@ async function monitorNativeDownload(onStatus) {
         return;
       }
       if (state?.status === 'failed' || state?.status === 'missing') {
+        localStorage.removeItem(PENDING_VERSION_KEY);
         reportUpdateStatus(onStatus, 'Não foi possível concluir o download. Tente atualizar novamente.');
         return;
       }
@@ -119,7 +120,7 @@ async function fetchLatestRelease(onStatus) {
 }
 
 export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
-  if (!Capacitor.isNativePlatform() || checkInProgress) return false;
+  if (!Capacitor.isNativePlatform() || checkInProgress || import.meta.env.VITE_PREVIEW_BUILD === 'true') return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
     return false;
@@ -127,6 +128,30 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
   checkInProgress = true;
   reportUpdateStatus(onStatus, 'Verificando atualização...');
   try {
+    const pendingVersion = String(localStorage.getItem(PENDING_VERSION_KEY) || '');
+    if (pendingVersion && compareVersions(APP_VERSION, pendingVersion) >= 0) {
+      localStorage.removeItem(PENDING_VERSION_KEY);
+    } else if (pendingVersion && !force) {
+      const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
+      if (pendingDownload?.status === 'downloading') {
+        reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
+        return false;
+      }
+      if (pendingDownload?.status === 'completed') {
+        try { await AppUpdater.openInstaller(); } catch (error) {
+          reportUpdateStatus(onStatus, 'O APK está baixado. Use a notificação do Android para instalar.');
+        }
+        return false;
+      }
+      localStorage.removeItem(PENDING_VERSION_KEY);
+    } else if (force) {
+      const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
+      if (pendingDownload?.status === 'downloading') {
+        reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
+        return false;
+      }
+      localStorage.removeItem(PENDING_VERSION_KEY);
+    }
     const release = await fetchLatestRelease(onStatus);
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
     if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
@@ -143,8 +168,6 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     const assetUrl = listedAsset?.browser_download_url ||
       (release.tag_name && REPOSITORY + '/releases/download/v' + match[1] + '/' + expectedName);
     if (!assetUrl) throw new Error('A versão mais recente ainda não possui APK publicado.');
-    const acceptedVersion = String(localStorage.getItem(LAST_ACCEPTED_VERSION_KEY) || '');
-    if (acceptedVersion === match[1]) return false;
     const declinedAt = Number(localStorage.getItem(LAST_DECLINED_KEY) || 0);
     if (!force && declinedAt && Date.now() - declinedAt < 24 * 60 * 60 * 1000) return false;
     const accepted = window.confirm(
@@ -159,7 +182,7 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     localStorage.removeItem(LAST_DECLINED_KEY);
     reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
-    localStorage.setItem(LAST_ACCEPTED_VERSION_KEY, match[1]);
+    localStorage.setItem(PENDING_VERSION_KEY, match[1]);
     reportUpdateStatus(onStatus, 'Download iniciado. O instalador será aberto assim que o APK estiver pronto.');
     void monitorNativeDownload(onStatus);
     return true;
