@@ -27,12 +27,16 @@ test('atualizador do APK não marca uma versão como instalada apenas por inicia
   assert.match(updater, /localStorage\.removeItem\(PENDING_VERSION_KEY\)/);
 });
 
-test('canal de APK de revisão foi desativado e a publicação fica restrita ao APK principal', () => {
-  assert.doesNotMatch(androidWorkflow, /review\/stability-pwa-apk/);
+test('canal de APK de revisão foi desativado e versões antigas são removidas na publicação principal', () => {
+  assert.doesNotMatch(androidWorkflow, /review\/stability-pwa-apk\n/);
   assert.doesNotMatch(androidWorkflow, /br\.com\.cadastrocriminal\.app\.preview/);
-  assert.doesNotMatch(androidWorkflow, /cadastro-criminal-revisao-/);
+  assert.doesNotMatch(androidWorkflow, /name: Isolar APK de revisão/);
+  assert.doesNotMatch(androidWorkflow, /name: Publicar versão de revisão/);
   assert.doesNotMatch(androidWorkflow, /VITE_PREVIEW_BUILD/);
-  assert.match(androidWorkflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(androidWorkflow, /name: Definir nome do APK principal/);
+  assert.match(androidWorkflow, /name: Remover versões antigas do canal de revisão/);
+  assert.match(androidWorkflow, /gh release delete/);
+  assert.match(androidWorkflow, /git\/refs\/heads\/review\/stability-pwa-apk/);
   assert.match(androidWorkflow, /tag_name: v\$\{\{ steps\.app_version\.outputs\.version \}\}/);
 });
 
