@@ -100,10 +100,11 @@ test('APK abre PDFs privados dentro do aplicativo, sem janela de navegador em br
   assert.match(pdfViewer, /showModal\(\)/);
 });
 
-test('fotos privadas no APK são convertidas em Blob URL e nunca entregues como link externo ao WebView', () => {
+test('fotos privadas no APK exibem URL assinada imediatamente e usam cache local em segundo plano', () => {
   assert.match(main, /Capacitor\.isNativePlatform\(\)/);
   assert.match(main, /URL\.createObjectURL\(blob\)/);
-  assert.match(main, /Falha ao baixar foto do Supabase no Android/);
+  assert.match(main, /urls\.set\(path,url\);photoUrls\.set\(key,url\);photoUrlExpiresAt\.set/);
+  assert.match(main, /cacheCityCardThumbnail\(path,url\)/);
   assert.match(main, /Falha ao carregar imagem externa no Android/);
   assert.match(main, /return ''\}\}/);
 });
