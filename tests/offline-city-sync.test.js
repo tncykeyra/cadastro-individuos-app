@@ -55,6 +55,18 @@ test('download integral é opt-in, isolado por usuário/cidade e só inicia em W
   assert.match(main, /window\.addEventListener\('online',[\s\S]*?scheduleCityOfflineSnapshotSync\(\)/);
   assert.match(main, /Network\.getStatus\(\)/);
   assert.match(main, /nativeNetworkType==='wifi'/);
+  assert.match(main, /function scheduleCityPhotoPrefetch\(\)\{\s*if\(!isCityOfflineDownloadEnabled\(\)/);
+  assert.match(main, /function prefetchCityCardThumbnails\(\)[\s\S]*?if\(!isCityOfflineDownloadEnabled\(\)/);
+  assert.match(pkg, /"@capacitor\/network": "\\^8\\.0\\.0"/);
+});
+
+test('painel apresenta controle e progresso para baixar os dados offline', async () => {
+  const dashboard = await readFile(new URL('../src/react/CityDashboard.jsx', import.meta.url), 'utf8');
+  assert.match(dashboard, /Dados no dispositivo/);
+  assert.match(dashboard, /Baixar para uso offline/);
+  assert.match(dashboard, /Atualizar dados offline/);
+  assert.match(dashboard, /app:offline-download-progress/);
+  assert.match(dashboard, /onDisableOfflineDownload/);
 });
 
 test('cache e registro do service worker são renovados para a nova versão', () => {
