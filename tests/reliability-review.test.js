@@ -66,8 +66,8 @@ test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo complet
   const end = mainSource.indexOf('async function galleryPhotoUrl(path)', start);
   const resolver = mainSource.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(resolver, /urls\\.set\\(path,url\\);photoUrls\\.set\\(key,url\\);photoUrlExpiresAt\\.set/);
-  assert.match(resolver, /cacheCityCardThumbnail\\(path,url\\)/);
-  assert.doesNotMatch(resolver, /const response=await fetch\\(url,\\{cache:'no-store'\\}\\)/);
+  assert.match(resolver, /urls\.set\(path,url\);photoUrls\.set\(key,url\);photoUrlExpiresAt\.set/);
+  assert.match(resolver, /cacheCityCardThumbnail\(path,url\)/);
+  assert.doesNotMatch(resolver, /const response=await fetch\(url,\{cache:'no-store'\}\)/);
 });
 
