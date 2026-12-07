@@ -918,7 +918,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
    if(entityComplete){await pruneCachedRecordSnapshots({userId,cityId,table:entity,generation});await cacheRecords({userId,cityId,table:entity,scope:'offline-sync-meta',rows:[{completed:true,photosReady:allPhotosReady,completedAt:Date.now(),count:progress[isPeople?'people':'vehicles']}],ttl:30*24*60*60*1000})}
    else throw new Error('A conexão foi interrompida antes de concluir a sincronização de '+label+'.');
   }
-  progress.photosReady=allPhotosReady;progress.updatedAt=Date.now();progress.status='ready';cityOfflineSyncLastRun.set(runKey,Date.now());
+  progress.photosReady=allPhotosReady;progress.updatedAt=Date.now();progress.status=allPhotosReady?'ready':'partial';if(!allPhotosReady)progress.error='Os cadastros foram baixados, mas algumas fotos não puderam ser armazenadas. Tente novamente pelo Wi-Fi.';cityOfflineSyncLastRun.set(runKey,Date.now());
   const meta={completed:true,photosReady:allPhotosReady,completedAt:Date.now(),people:progress.people,vehicles:progress.vehicles};
   await Promise.all(['people','vehicles'].map(table=>cacheRecords({userId,cityId,table,scope:'offline-sync-meta',rows:[meta],ttl:30*24*60*60*1000})));
   return progress;
