@@ -738,9 +738,9 @@ async function resolveCachedCardPreview(path,url){
 }
 function isWifiForPhotoPrefetch(){
  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
- // No APK, o WebView nem sempre informa o tipo de rede. Permite o pré-carregamento enquanto houver conexão e o usuário não ativar Economia de dados.
- // No PWA, mantém a política conservadora de usar somente Wi-Fi.
- return navigator.onLine&&!connection?.saveData&&(Capacitor.isNativePlatform()||String(connection?.type||'').toLowerCase()==='wifi');
+ // Política fail-closed: só iniciar transferências volumosas quando o dispositivo confirmar Wi-Fi.
+ // Se o WebView não expuser o tipo de rede, não presumir Wi-Fi nem consumir dados móveis.
+ return navigator.onLine&&!connection?.saveData&&String(connection?.type||'').toLowerCase()==='wifi';
 }
 async function cacheCityCardThumbnail(path,url=''){
  const key=cardPhotoCacheKey(path,'thumb');
@@ -783,16 +783,46 @@ async function cacheCityCardThumbnail(path,url=''){
 }
 const cityOfflineSyncRuns=new Map(),cityOfflineSyncProgress=new Map(),cityOfflineSyncLastRun=new Map(),cityOfflineMetaLoads=new Set(),cityOfflineMetaChecked=new Set();
 let cityOfflineSyncTimer=null;
-function updateOfflineDataReadiness(){return}
+function cityOfflinePreferenceKey(userId=state.session?.user?.id,cityId=state.activeCityId){
+ return userId&&cityId?'cadastro-offline-download-v1:'+userId+':'+cityId:'';
+}
+function isCityOfflineDownloadEnabled(){
+ const key=cityOfflinePreferenceKey();if(!key)return false;
+ try{return localStorage.getItem(key)==='enabled'}catch{return false}
+}
+function getCityOfflineDownloadState(){
+ const key=(state.session?.user?.id||'')+':'+(state.activeCityId||'');
+ return {enabled:isCityOfflineDownloadEnabled(),wifi:isWifiForPhotoPrefetch(),progress:cityOfflineSyncProgress.get(key)||null};
+}
+function updateOfflineDataReadiness(){
+ const detail=getCityOfflineDownloadState();
+ window.dispatchEvent(new CustomEvent('app:offline-download-progress',{detail}));
+}
+function enableCityOfflineDownload(){
+ if(!state.session?.user?.id||!state.activeCityId){toast('Entre no aplicativo e selecione uma cidade antes de preparar os dados offline.');return}
+ if(!isWifiForPhotoPrefetch()){toast('O download completo só começa quando o aparelho estiver conectado a uma rede Wi-Fi confirmada.');updateOfflineDataReadiness();return}
+ const key=cityOfflinePreferenceKey();
+ try{localStorage.setItem(key,'enabled')}catch{toast('Não foi possível salvar a preferência neste dispositivo.');return}
+ updateOfflineDataReadiness();
+ void syncCityOfflineSnapshot({force:true}).then(progress=>{
+  if(progress?.status==='ready')toast('Dados de indivíduos, veículos, vínculos e fotos preparados para uso offline.');
+  else if(progress?.status==='partial')toast(progress.error||'A preparação foi interrompida. Conecte-se ao Wi-Fi e tente novamente.');
+ }).catch(error=>toast(error?.message||'Não foi possível preparar os dados offline.'));
+}
+function disableCityOfflineDownload(){
+ const key=cityOfflinePreferenceKey();if(key){try{localStorage.removeItem(key)}catch{}}
+ updateOfflineDataReadiness();
+ toast('Novos downloads automáticos foram desativados. Os dados já armazenados permanecem no aparelho.');
+}
 function scheduleCityOfflineSnapshotSync(force=false){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!navigator.onLine||!userId||!cityId||!state.client)return;
+ if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||!userId||!cityId||!state.client)return;
  if(cityOfflineSyncTimer!==null)clearTimeout(cityOfflineSyncTimer);
  cityOfflineSyncTimer=setTimeout(()=>{cityOfflineSyncTimer=null;void syncCityOfflineSnapshot({force}).catch(error=>console.warn('Falha ao preparar os dados offline da cidade.',error))},force?50:1200);
 }
 async function syncCityOfflineSnapshot({force=false}={}){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- if(!navigator.onLine||!userId||!cityId||!state.client)return;
+ if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||!userId||!cityId||!state.client)return;
  const runKey=userId+':'+cityId;
  if(cityOfflineSyncRuns.has(runKey))return cityOfflineSyncRuns.get(runKey);
  const last=cityOfflineSyncLastRun.get(runKey)||0;
@@ -817,7 +847,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
    const isPeople=entity==='people',label=isPeople?'indivíduos':'veículos';
    progress.entityLabel=label;progress.current=0;progress.total=0;updateOfflineDataReadiness();
    let offset=0,entityComplete=true,totalCount=0;
-   while(navigator.onLine&&state.session?.user?.id===userId&&state.activeCityId===cityId){
+   while(isCityOfflineDownloadEnabled()&&isWifiForPhotoPrefetch()&&state.session?.user?.id===userId&&state.activeCityId===cityId){
     const result=await state.client.from(entity).select('*',{count:'planned'}).eq('city_id',cityId).is('archived_at',null).order('id').range(offset,offset+pageSize-1);
     if(result.error)throw result.error;
     const records=result.data||[];
@@ -862,7 +892,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
     }
     offset+=records.length;updateOfflineDataReadiness();if(records.length<pageSize)break;
    }
-   if(!navigator.onLine||state.session?.user?.id!==userId||state.activeCityId!==cityId)entityComplete=false;
+   if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||state.session?.user?.id!==userId||state.activeCityId!==cityId)entityComplete=false;
    if(entityComplete){await pruneCachedRecordSnapshots({userId,cityId,table:entity,generation});await cacheRecords({userId,cityId,table:entity,scope:'offline-sync-meta',rows:[{completed:true,photosReady:allPhotosReady,completedAt:Date.now(),count:progress[isPeople?'people':'vehicles']}],ttl:30*24*60*60*1000})}
    else throw new Error('A conexão foi interrompida antes de concluir a sincronização de '+label+'.');
   }
@@ -2609,6 +2639,9 @@ async function renderDashboardReact(forceRefresh=false){
       const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':isReadOnlyViewer()?'Consulta (somente leitura)':'Acesso autorizado';
       cityDashboardRoot.render(React.createElement(CityDashboard,{
         cityName:dashboardCityName,roleLabel:role,stats,photoStats,
+        offlineDownload:getCityOfflineDownloadState(),
+        onDownloadOffline:enableCityOfflineDownload,
+        onDisableOfflineDownload:disableCityOfflineDownload,
         pendingIdentityCount:identityCount,
         pendingVehiclePlateCount:isAdmin()?state.pendingVehiclePlateCount:0,
         error,
@@ -3046,11 +3079,11 @@ function enqueueRecordPhotoLoad(entity,record,loadBatch,priority=1,token=records
  else queue.set(key,{record,loadBatch,priority,token,sequence:++recordPhotoLoadSequence});
  scheduleRecordPhotoDrain()
 }
-window.addEventListener('online',()=>{scheduleRecordPhotoDrain();scheduleCityPhotoPrefetch()});
+window.addEventListener('online',()=>{scheduleRecordPhotoDrain();scheduleCityPhotoPrefetch();scheduleCityOfflineSnapshotSync();updateOfflineDataReadiness()});
  const photoNetworkConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
- photoNetworkConnection?.addEventListener?.('change',()=>{updatePhotoOfflineReadiness();if(navigator.onLine)scheduleCityOfflineSnapshotSync();if(isWifiForPhotoPrefetch())scheduleCityPhotoPrefetch();else if(cityPhotoPrefetchTimer!==null){clearTimeout(cityPhotoPrefetchTimer);cityPhotoPrefetchTimer=null}});
- window.addEventListener('focus',()=>{if(navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch()}});
+ photoNetworkConnection?.addEventListener?.('change',()=>{updatePhotoOfflineReadiness();updateOfflineDataReadiness();if(navigator.onLine)scheduleCityOfflineSnapshotSync();if(isWifiForPhotoPrefetch())scheduleCityPhotoPrefetch();else if(cityPhotoPrefetchTimer!==null){clearTimeout(cityPhotoPrefetchTimer);cityPhotoPrefetchTimer=null}});
+ window.addEventListener('focus',()=>{if(navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();updateOfflineDataReadiness()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine){scheduleCityOfflineSnapshotSync();scheduleCityPhotoPrefetch();updateOfflineDataReadiness()}});
 async function renderRecordsNative(){
  const photoRenderToken=++recordsPhotoRenderToken;Object.values(pendingRecordPhotoLoads).forEach(queue=>queue.clear());
  const people=state.page==='people',entity=people?'people':'vehicles',root=$('#mainContent');
