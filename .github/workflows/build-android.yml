@@ -57,14 +57,14 @@ jobs:
           import re
           gradle = Path('android/app/build.gradle')
           code = gradle.read_text()
-          code, count = re.subn(r'applicationId\\s+["\\']br\\.com\\.cadastrocriminal\\.app["\\']', 'applicationId "br.com.cadastrocriminal.app.preview"', code, count=1)
+          code, count = re.subn(r'applicationId\s+["\\']br\.com\.cadastrocriminal\.app["\\']', 'applicationId "br.com.cadastrocriminal.app.preview"', code, count=1)
           if count != 1:
               raise SystemExit('Não foi possível isolar o applicationId do APK de revisão.')
           gradle.write_text(code)
           strings = Path('android/app/src/main/res/values/strings.xml')
           if strings.exists():
               xml = strings.read_text()
-              xml = re.sub(r'(<string name="app_name">).*?(</string>)', r'\\1Cadastro Criminal - Revisão\\2', xml, count=1)
+              xml = re.sub(r'(<string name="app_name">).*?(</string>)', r'\1Cadastro Criminal - Revisão\2', xml, count=1)
               strings.write_text(xml)
           print('APK de revisão configurado com applicationId separado.')
           PY
@@ -178,7 +178,7 @@ jobs:
               'registerPlugin(AppUpdaterPlugin.class);'
           ]
           for item in registrations:
-              code = re.sub(r'^[ \\t]*' + re.escape(item) + r'[ \\t]*\\n?', '', code, flags=re.MULTILINE)
+              code = re.sub(r'^[ \t]*' + re.escape(item) + r'[ \t]*\n?', '', code, flags=re.MULTILINE)
           anchor = 'super.onCreate(savedInstanceState);'
           if anchor not in code:
               raise SystemExit('Chamada super.onCreate não encontrada.')
