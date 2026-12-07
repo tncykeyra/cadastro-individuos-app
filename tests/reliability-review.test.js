@@ -30,7 +30,8 @@ test('atualizador do APK não marca uma versão como instalada apenas por inicia
 test('APK de revisão possui identificador separado e não substitui o aplicativo principal', () => {
   assert.match(androidWorkflow, /review\/stability-pwa-apk/);
   assert.match(androidWorkflow, /br\.com\.cadastrocriminal\.app\.preview/);
-  assert.match(androidWorkflow, /cadastro-criminal-preview-/);
+  assert.match(androidWorkflow, /cadastro-criminal-revisao-/);
+  assert.match(androidWorkflow, /applicationId.*br\\.com\\.cadastrocriminal\\.app\\.preview/);
   assert.match(androidWorkflow, /VITE_PREVIEW_BUILD/);
 });
 
