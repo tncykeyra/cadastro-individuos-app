@@ -64,6 +64,7 @@ test('download integral é opt-in, isolado por usuário/cidade e só inicia em W
 test('painel apresenta controle e progresso para baixar os dados offline', async () => {
   const dashboard = await readFile(new URL('../src/react/CityDashboard.jsx', import.meta.url), 'utf8');
   assert.match(dashboard, /Dados no dispositivo/);
+  assert.equal((dashboard.match(/city-react-offline-panel/g)||[]).length, 1, 'o painel de dados offline deve aparecer apenas uma vez');
   assert.match(dashboard, /Baixar para uso offline/);
   assert.match(dashboard, /Atualizar dados offline/);
   assert.match(dashboard, /app:offline-download-progress/);
@@ -71,7 +72,7 @@ test('painel apresenta controle e progresso para baixar os dados offline', async
 });
 
 test('cache e registro do service worker são renovados para a nova versão', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.34');
+  assert.equal(JSON.parse(pkg).version, '2.53.35');
   assert.match(worker, /cadastro-app-shell-v238/);
   assert.match(main, /sw\.js\?v=186/);
 });
