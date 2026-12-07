@@ -63,7 +63,7 @@ test('integração mantém ações e contratos de navegação e formulário exis
 });
 
 test('versão e cache foram atualizados e o plano de migração explicita as áreas restantes', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.39');
+  assert.equal(JSON.parse(pkg).version, '2.53.40');
   assert.match(index, /styles\.css\?v=190/);
   assert.match(serviceWorker, /cadastro-app-shell-v238/);
   for (const module of ['Autenticação','Cadastro Inteligente','Usuários','Histórico','Veículos de interesse','Fiscalização','ponte de compatibilidade']) {
@@ -89,4 +89,4 @@ test('tipografia ampliada somente no desktop e preserva o layout mobile', () => 
   assert.match(desktopTypography, /#mainContent :is\(input, select, textarea\)/);
 });
 
-// Os testes de versão acompanham a versão declarada no package.json (2.53.39).
+// Os testes de versão acompanham a versão declarada no package.json (2.53.40).
