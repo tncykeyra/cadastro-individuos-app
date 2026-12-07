@@ -56,6 +56,11 @@ export default function CityDashboard({
   offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload,
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
+  const [offlineClock, setOfflineClock] = React.useState(Date.now());
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setOfflineClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   React.useEffect(() => {
     setOfflineState(offlineDownload || {});
   }, [offlineDownload?.enabled, offlineDownload?.wifi, offlineDownload?.progress?.status]);
@@ -78,7 +83,7 @@ export default function CityDashboard({
   };
   const offlineBusy = offlineProgress?.status === 'syncing';
   const offlineElapsed = offlineBusy
-    ? Math.max(0, (Date.now() - Number(offlineProgress.phaseStartedAt || offlineProgress.startedAt || Date.now())) / 1000)
+    ? Math.max(0, (offlineClock - Number(offlineProgress.phaseStartedAt || offlineProgress.startedAt || offlineClock)) / 1000)
     : 0;
   const offlineRate = offlineElapsed >= 2 && Number(offlineProgress?.current) > 0
     ? Number(offlineProgress.current) / offlineElapsed
