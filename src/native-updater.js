@@ -36,6 +36,8 @@ async function monitorNativeDownload(onStatus) {
   if (downloadMonitorActive) return;
   downloadMonitorActive = true;
   const startedAt = Date.now();
+  let lastDownloadedBytes = -1;
+  let lastProgressAt = Date.now();
   try {
     while (Date.now() - startedAt < 2 * 60 * 60 * 1000) {
       const state = await AppUpdater.getDownloadStatus();
@@ -50,6 +52,26 @@ async function monitorNativeDownload(onStatus) {
         }
         return;
       }
+      if (state?.status === 'downloading') {
+        const downloadedBytes = Math.max(0, Number(state.bytesDownloaded) || 0);
+        const totalBytes = Math.max(0, Number(state.bytesTotal) || 0);
+        if (downloadedBytes > lastDownloadedBytes) {
+          lastDownloadedBytes = downloadedBytes;
+          lastProgressAt = Date.now();
+        }
+        const progress = totalBytes > 0
+          ? ' (' + Math.min(100, Math.round(downloadedBytes / totalBytes * 100)) + '%)'
+          : downloadedBytes > 0 ? ' (' + (downloadedBytes / 1048576).toFixed(1) + ' MB)' : '';
+        reportUpdateStatus(onStatus, downloadedBytes > 0
+          ? 'Baixando atualização' + progress + '...'
+          : 'Download aguardando início no Android...');
+        if (Date.now() - lastProgressAt >= 90000) {
+          await AppUpdater.cancelDownload().catch(() => {});
+          localStorage.removeItem(PENDING_VERSION_KEY);
+          reportUpdateStatus(onStatus, 'O download ficou sem progresso por 90 segundos. A solicitação travada foi cancelada. Toque em atualizar novamente para iniciar uma nova transferência.');
+          return;
+        }
+      }
       if (state?.status === 'paused') {
         localStorage.removeItem(PENDING_VERSION_KEY);
         await AppUpdater.cancelDownload().catch(() => {});
@@ -57,8 +79,9 @@ async function monitorNativeDownload(onStatus) {
         return;
       }
       if (state?.status === 'failed' || state?.status === 'missing' || state?.status === 'idle') {
+        await AppUpdater.cancelDownload().catch(() => {});
         localStorage.removeItem(PENDING_VERSION_KEY);
-        reportUpdateStatus(onStatus, 'Não foi possível concluir o download. Tente atualizar novamente.');
+        reportUpdateStatus(onStatus, 'A solicitação anterior não está ativa ou falhou. Ela foi limpa; toque em atualizar novamente para iniciar outro download.');
         return;
       }
       await wait(1200);
@@ -172,7 +195,8 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     } else if (pendingVersion) {
       const pendingDownload = await AppUpdater.getDownloadStatus().catch(() => ({ status: 'missing' }));
       if (pendingDownload?.status === 'downloading') {
-        reportUpdateStatus(onStatus, 'A atualização já está sendo baixada.');
+        reportUpdateStatus(onStatus, 'Localizei um download anterior. Vou verificar o progresso e recuperar a transferência se ela estiver parada...');
+        void monitorNativeDownload(onStatus);
         return false;
       }
       if (pendingDownload?.status === 'paused') {
