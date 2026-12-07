@@ -2759,3 +2759,15 @@ body.readonly-viewer .record-edit-actions {
   display: none !important;
   visibility: hidden !important;
 }
+
+
+/* Retorno visual imediato ao solicitar atualização do APK. */
+.topbar .app-update-button { position: absolute; }
+.topbar .app-update-button[aria-busy="true"] { opacity: 1; cursor: progress; }
+.topbar .app-update-button[aria-busy="true"] svg { visibility: hidden; }
+.topbar .app-update-button[aria-busy="true"]::after {
+  content: ""; position: absolute; width: 19px; height: 19px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: app-update-spin .7s linear infinite;
+}
+@keyframes app-update-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .topbar .app-update-button[aria-busy="true"]::after { animation-duration: 1.8s; } }

@@ -18,10 +18,25 @@ function compareVersions(left, right) {
   return 0;
 }
 
-async function fetchLatestRelease() {
+function reportUpdateStatus(callback, message) {
+  if (typeof callback !== 'function') return;
+  try { callback(message); } catch (error) { console.warn('Status da atualização:', error); }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function fetchLatestRelease(onStatus) {
   let apiFailure = null;
   try {
-    const response = await fetch(RELEASE_API, {
+    const response = await fetchWithTimeout(RELEASE_API, {
       cache: 'no-store',
       headers: { Accept: 'application/vnd.github+json' }
     });
@@ -38,7 +53,8 @@ async function fetchLatestRelease() {
   // Alternativa ao limite de requisições da API: o endereço /releases/latest
   // redireciona para a página da versão marcada como mais recente.
   try {
-    const response = await fetch(REPOSITORY + '/releases/latest', {
+    reportUpdateStatus(onStatus, 'A consulta principal demorou. Tentando uma rota alternativa...');
+    const response = await fetchWithTimeout(REPOSITORY + '/releases/latest', {
       cache: 'no-store',
       redirect: 'follow',
       headers: { Accept: 'text/html' }
@@ -63,15 +79,16 @@ async function fetchLatestRelease() {
   }
 }
 
-export async function checkNativeAppUpdate({ silent = true, force = false } = {}) {
+export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
   if (!Capacitor.isNativePlatform() || checkInProgress) return false;
   if (!navigator.onLine) {
     if (!silent) window.alert('Sem conexão com a internet. Conecte-se e tente novamente.');
     return false;
   }
   checkInProgress = true;
+  reportUpdateStatus(onStatus, 'Verificando atualização...');
   try {
-    const release = await fetchLatestRelease();
+    const release = await fetchLatestRelease(onStatus);
     const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release.tag_name || ''));
     if (!match) throw new Error('A versão publicada possui uma identificação inválida.');
     if (compareVersions(match[1], APP_VERSION) <= 0) {
@@ -99,7 +116,9 @@ export async function checkNativeAppUpdate({ silent = true, force = false } = {}
       return false;
     }
     localStorage.removeItem(LAST_DECLINED_KEY);
+    reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
+    reportUpdateStatus(onStatus, 'Download iniciado. Acompanhe o progresso na notificação do Android.');
     return true;
   } catch (error) {
     if (!silent) window.alert(error?.message || 'Não foi possível verificar atualizações.');
