@@ -28,6 +28,7 @@ test('fichas offline recuperam registros completos e associações de indivíduo
   assert.match(main, /detail-links:people:/);
   assert.match(main, /detail-links:vehicles:/);
   assert.match(main, /detail-relationships:people:/);
+  assert.match(main, /from\('person_relationships'\)[\s\S]*?\.eq\('city_id',cityId\)/);
   assert.match(main, /getCachedRecordPages\(\{userId:state\.session\.user\.id,cityId:state\.activeCityId,table:'people'\}\)/);
   assert.match(main, /table:'vehicles'\}\)\)\.find\(record=>String\(record\.id\)===String\(id\)/);
 });
