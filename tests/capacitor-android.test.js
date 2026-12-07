@@ -189,7 +189,7 @@ test('APK exibe ícone manual para verificar atualização e informa o progresso
   assert.match(updater, /timeoutMs = 4500/);
   assert.match(updater, /Verificando atualização/);
   assert.match(updater, /Preparando download/);
-  assert.ok(updater.includes('Download iniciado. Acompanhe o progresso na notificação do Android.'));
+  assert.ok(updater.includes('Download iniciado. O instalador será aberto assim que o APK estiver pronto.'));
   assert.ok(css.includes('.app-update-button[aria-busy="true"]::after'));
   assert.ok(css.includes('app-update-spin'));
 });
