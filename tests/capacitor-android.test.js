@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [pkg, config, main, workflow, readme, reactApp, pdfViewer, nearbyCss, nearbyMap] = await Promise.all([
+const [pkg, config, main, workflow, readme, reactApp, pdfViewer, patrolCss, patrolMap] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'),
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
@@ -10,8 +10,8 @@ const [pkg, config, main, workflow, readme, reactApp, pdfViewer, nearbyCss, near
   readFile(new URL('../README.md', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/App.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pdf-viewer.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/nearby-map.css', import.meta.url), 'utf8'),
-  readFile(new URL('../src/nearby-map.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/master-live-patrol-map.css', import.meta.url), 'utf8'),
+  readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8'),
 ]);
 
 test('Capacitor usa identificador Android permanente e os arquivos web compilados', () => {
@@ -324,11 +324,11 @@ test('atualizador Android distingue download pausado e permite reiniciar sem fal
 
 
 test('GPS mantém o mapa ajustado à tela e amplia a leitura do logradouro no veículo', () => {
-  assert.match(nearbyCss, /height:calc\(100dvh - 108px\);max-height:calc\(100dvh - 108px\);min-height:0/);
-  assert.match(nearbyCss, /\.patrol-map\{min-height:0/);
-  assert.match(nearbyCss, /position:relative;inset:auto;z-index:500/);
-  assert.match(nearbyCss, /font-size:clamp\(26px,7\.4vw,36px\)/);
-  assert.match(nearbyCss, /overflow:hidden;overscroll-behavior:none/);
-  assert.match(nearbyMap, /id="nearbyStreet"/);
-  assert.match(nearbyMap, /id="nearbyDistance"/);
+  assert.match(patrolCss, /height:calc\(100dvh - 145px\);max-height:calc\(100dvh - 145px\);min-height:0/);
+  assert.match(patrolCss, /\.patrol-map-canvas\{flex:1 1 0;min-height:0/);
+  assert.match(patrolCss, /\.patrol-street-footer\{box-sizing:border-box;flex:0 0 auto;min-height:92px/);
+  assert.match(patrolCss, /font-size:clamp\(27px,7\.4vw,36px\)/);
+  assert.match(patrolCss, /overflow:hidden;overscroll-behavior:none/);
+  assert.match(patrolMap, /id="patrolStreetName"/);
+  assert.match(patrolMap, /id="patrolStreetNumber"/);
 });
