@@ -879,7 +879,7 @@ async function syncCityOfflineSnapshot({force=false}={}){
   for(const entity of ['people','vehicles']){
    const isPeople=entity==='people',label=isPeople?'indivíduos':'veículos';
    progress.entityLabel=label;progress.current=0;progress.total=0;updateOfflineDataReadiness();
-   let lastId=null,entityComplete=true,totalCount=0,downloadedCount=0;
+   let lastId=null,pageIndex=0,entityComplete=true,totalCount=0,downloadedCount=0;
    const initialCount=await state.client.from(entity).select('id',{count:'exact',head:true}).eq('city_id',cityId).is('archived_at',null);
    if(initialCount.error)throw initialCount.error;
    totalCount=Number(initialCount.count);
@@ -892,8 +892,8 @@ async function syncCityOfflineSnapshot({force=false}={}){
     if(result.error)throw result.error;
     const records=result.data||[];
     if(!records.length)break;
-    if(!await cacheRecords({userId,cityId,table:entity,scope:'page:offline-snapshot:'+generation+':'+offset,rows:records,count:totalCount||records.length,ttl:30*24*60*60*1000}))throw new Error('O armazenamento local recusou o lote de '+label+'. Libere espaço no aparelho e tente novamente.');
-    downloadedCount+=records.length;
+    if(!await cacheRecords({userId,cityId,table:entity,scope:'page:offline-snapshot:'+generation+':'+pageIndex,rows:records,count:totalCount||records.length,ttl:30*24*60*60*1000}))throw new Error('O armazenamento local recusou o lote de '+label+'. Libere espaço no aparelho e tente novamente.');
+    downloadedCount+=records.length;pageIndex++;
     if(isPeople)progress.people=downloadedCount;else progress.vehicles=downloadedCount;
     progress.current=downloadedCount;
     const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[String(id),[]]));
@@ -4137,11 +4137,16 @@ if(appUpdateButton&&Capacitor.isNativePlatform()){
   if(appUpdateButton.getAttribute('aria-busy')==='true')return;
   appUpdateButton.disabled=true;
   appUpdateButton.setAttribute('aria-busy','true');
+  appUpdateButton.setAttribute('aria-label','Verificando atualização...');
+  appUpdateButton.title='Verificando atualização...';
   try{
    await checkNativeAppUpdate({silent:false,force:true,onStatus:message=>{
     appUpdateButton.setAttribute('aria-label',message);
     appUpdateButton.title=message;
+    toast(message);
    }});
+  }catch(error){
+   toast(error?.message||'Não foi possível verificar atualizações.');
   }finally{
    appUpdateButton.disabled=false;
    appUpdateButton.removeAttribute('aria-busy');
