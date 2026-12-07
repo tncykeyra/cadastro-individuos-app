@@ -205,7 +205,9 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(plugin, /ACTION_INSTALL_PACKAGE/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
-  assert.ok(workflow.includes("code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)"));
+  const pluginRegistration = workflow.slice(workflow.indexOf('Garantir registro dos plugins nativos antes da Bridge'), workflow.indexOf('Configurar retorno seguro do login Google'));
+  assert.ok(pluginRegistration.indexOf('registerPlugin(PatrolBackgroundPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
+  assert.ok(pluginRegistration.indexOf('registerPlugin(AppUpdaterPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
   assert.match(workflow, /softprops\/action-gh-release/);
   assert.match(workflow, /contents: write/);
 });
@@ -261,8 +263,10 @@ test('verificação automática de atualização ocorre uma vez por abertura e n
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   assert.match(updater, /startupChecksStarted/);
   assert.match(updater, /if \(!Capacitor\.isNativePlatform\(\) \|\| startupChecksStarted\) return/);
-  assert.match(updater, /LAST_ACCEPTED_VERSION_KEY/);
-  assert.match(updater, /acceptedVersion === match\[1\]/);
+  assert.match(updater, /PENDING_VERSION_KEY/);
+  assert.match(updater, /pendingVersion/);
+  assert.match(updater, /compareVersions\\(APP_VERSION, pendingVersion\\) >= 0/);
+  assert.doesNotMatch(updater, /LAST_ACCEPTED_VERSION_KEY/);
   assert.doesNotMatch(updater, /addEventListener\('focus', run\)/);
   assert.doesNotMatch(updater, /addEventListener\('pageshow', run\)/);
 });
