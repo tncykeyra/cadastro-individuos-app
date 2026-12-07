@@ -133,7 +133,7 @@ export async function openPdfViewer(input, { title = 'Documento PDF', filename =
         let binary = '';
         for (let offset = 0; offset < octets.length; offset += 0x8000) binary += String.fromCharCode(...octets.subarray(offset, offset + 0x8000));
         const saved = await Filesystem.writeFile({
-          path: 'shared-pdfs/' + Date.now() + '-' + sharedFilename,
+          path: 'shared-pdfs/' + Date.now() + '/' + sharedFilename,
           // Sem Encoding: o Filesystem do Capacitor interpreta a string base64
           // como conteúdo binário e grava os bytes reais do PDF.
           data: btoa(binary),
