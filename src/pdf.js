@@ -8,7 +8,7 @@ function imageObject(data){const header=ascii('<< /Type /XObject /Subtype /Image
 function streamObject(stream){return ascii('<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream')}
 function samePhotoBytes(a,b){if(a.width!==b.width||a.height!==b.height||a.bytes?.length!==b.bytes?.length)return false;for(let index=0;index<(a.bytes?.length||0);index++)if(a.bytes[index]!==b.bytes[index])return false;return true}
 function photoByteHash(photo){let hash=2166136261;for(const byte of photo.bytes||[])hash=Math.imul(hash^byte,16777619);return String(photo.dedupe_group||'record')+':'+(photo.width||0)+'x'+(photo.height||0)+':'+(photo.bytes?.length||0)+':'+(hash>>>0)}
-export function buildRecordPdf({title,recordName='',sections=[],photos=[],generatedAt=new Date()}){
+export function buildRecordPdf({title,recordName='',sections=[],photos=[],generatedAt=new Date(),includePreview=true}){
  const sortedPhotos=[...photos].sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover))),photoBuckets=new Map(),uniquePhotos=[];for(const photo of sortedPhotos){const key=photoByteHash(photo),bucket=photoBuckets.get(key)||[];if(bucket.some(existing=>samePhotoBytes(existing,photo)))continue;bucket.push(photo);photoBuckets.set(key,bucket);uniquePhotos.push(photo)}photos=uniquePhotos;
  const pages=[],pageWidth=595,pageHeight=842,margin=34,contentWidth=pageWidth-margin*2,bottom=margin+18;
  const cover=photos.find(photo=>photo.is_cover||photo.label==='Foto de capa')||(photos.some(photo=>photo.association_photo)?null:photos[0])||null;
@@ -88,7 +88,10 @@ export function buildRecordPdf({title,recordName='',sections=[],photos=[],genera
  objects[2]=ascii('<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>');const parts=[ascii('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')],offsets=[0];let offset=parts[0].length;
  for(let id=1;id<objects.length;id++){const obj=joinBytes([ascii(id+' 0 obj\n'),objects[id],ascii('\nendobj\n')]);offsets[id]=offset;parts.push(obj);offset+=obj.length}
  const xrefOffset=offset;let xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,'0')+' 00000 n \n';parts.push(ascii(xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF'));
- const result=joinBytes(parts),decoder=new TextDecoder('windows-1252');
- result.previewPages=pages.map(page=>{const texts=[...page.commands.matchAll(/BT \/F1 ([\d.]+) Tf ([\d.]+ [\d.]+ [\d.]+) rg 1 0 0 1 ([\d.-]+) ([\d.-]+) Tm <([0-9A-F]*)> Tj ET/g)].map(match=>({size:Number(match[1]),color:match[2].split(' ').map(Number),x:Number(match[3]),y:Number(match[4]),text:decoder.decode(Uint8Array.from(match[5].match(/.{2}/g)||[],pair=>parseInt(pair,16)))}));const images=[...page.commands.matchAll(/q ([\d.]+) 0 0 ([\d.]+) ([\d.-]+) ([\d.-]+) cm \/(Im\d+) Do Q/g)].map(match=>({width:Number(match[1]),height:Number(match[2]),x:Number(match[3]),y:Number(match[4]),photo:page.images.find(image=>image.name===match[5])?.photo})).filter(image=>image.photo);return{texts,images}});
+ const result=joinBytes(parts);
+ if(includePreview){
+  const decoder=new TextDecoder('windows-1252');
+  result.previewPages=pages.map(page=>{const texts=[...page.commands.matchAll(/BT \/F1 ([\d.]+) Tf ([\d.]+ [\d.]+ [\d.]+) rg 1 0 0 1 ([\d.-]+) ([\d.-]+) Tm <([0-9A-F]*)> Tj ET/g)].map(match=>({size:Number(match[1]),color:match[2].split(' ').map(Number),x:Number(match[3]),y:Number(match[4]),text:decoder.decode(Uint8Array.from(match[5].match(/.{2}/g)||[],pair=>parseInt(pair,16)))}));const images=[...page.commands.matchAll(/q ([\d.]+) 0 0 ([\d.]+) ([\d.-]+) ([\d.-]+) cm \/(Im\d+) Do Q/g)].map(match=>({width:Number(match[1]),height:Number(match[2]),x:Number(match[3]),y:Number(match[4]),photo:page.images.find(image=>image.name===match[5])?.photo})).filter(image=>image.photo);return{texts,images}});
+ }
  return result
 }
