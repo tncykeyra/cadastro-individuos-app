@@ -11,7 +11,7 @@ const [worker, main, pkg, index, styles] = await Promise.all([
 ]);
 
 test('PWA usa um novo cache de shell para descartar os arquivos da versão anterior', () => {
-  assert.match(worker, /cadastro-app-shell-v236/);
+  assert.match(worker, /cadastro-app-shell-v237/);
   assert.ok(worker.includes('build-manifest.json'));
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
