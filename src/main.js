@@ -879,16 +879,23 @@ async function syncCityOfflineSnapshot({force=false}={}){
   for(const entity of ['people','vehicles']){
    const isPeople=entity==='people',label=isPeople?'indivíduos':'veículos';
    progress.entityLabel=label;progress.current=0;progress.total=0;updateOfflineDataReadiness();
-   let offset=0,entityComplete=true,totalCount=0;
+   let lastId=null,entityComplete=true,totalCount=0,downloadedCount=0;
+   const initialCount=await state.client.from(entity).select('id',{count:'exact',head:true}).eq('city_id',cityId).is('archived_at',null);
+   if(initialCount.error)throw initialCount.error;
+   totalCount=Number(initialCount.count);
+   if(!Number.isSafeInteger(totalCount)||totalCount<0)throw new Error('Não foi possível confirmar a quantidade total de '+label+' da cidade. A sincronização não será marcada como concluída.');
+   progress.total=totalCount;progress.current=0;updateOfflineDataReadiness();
    while(isCityOfflineDownloadEnabled()&&isWifiForPhotoPrefetch()&&state.session?.user?.id===userId&&state.activeCityId===cityId){
-    const result=await state.client.from(entity).select('*',{count:'planned'}).eq('city_id',cityId).is('archived_at',null).order('id').range(offset,offset+pageSize-1);
+    let query=state.client.from(entity).select('*').eq('city_id',cityId).is('archived_at',null).order('id').limit(pageSize);
+    if(lastId!==null)query=query.gt('id',lastId);
+    const result=await query;
     if(result.error)throw result.error;
     const records=result.data||[];
-    if(!offset)totalCount=Number(result.count||0);
-    progress.total=totalCount||progress.total;progress.current=Math.min(offset+records.length,progress.total||offset+records.length);
     if(!records.length)break;
     if(!await cacheRecords({userId,cityId,table:entity,scope:'page:offline-snapshot:'+generation+':'+offset,rows:records,count:totalCount||records.length,ttl:30*24*60*60*1000}))throw new Error('O armazenamento local recusou o lote de '+label+'. Libere espaço no aparelho e tente novamente.');
-    if(isPeople)progress.people+=records.length;else progress.vehicles+=records.length;
+    downloadedCount+=records.length;
+    if(isPeople)progress.people=downloadedCount;else progress.vehicles=downloadedCount;
+    progress.current=downloadedCount;
     const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[String(id),[]]));
     const unified=await state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',ids).order('created_at',{ascending:true});
     if(!unified.error)for(const photo of unified.data||[])byId.get(String(photo.entity_id))?.push(photo);
@@ -923,11 +930,21 @@ async function syncCityOfflineSnapshot({force=false}={}){
      const grouped=new Map(ids.map(id=>[String(id),[]]));for(const link of links.data||[])grouped.get(String(link.vehicle_id))?.push(link);
      await Promise.all(ids.map(id=>cacheRecords({userId,cityId,table:'person_vehicle_links',scope:'detail-links:vehicles:'+id,rows:grouped.get(String(id))||[],ttl:30*24*60*60*1000})));
     }
-    offset+=records.length;updateOfflineDataReadiness();if(records.length<pageSize)break;
+    lastId=records[records.length-1].id;
+    updateOfflineDataReadiness();
+    if(records.length<pageSize)break;
    }
    if(!isCityOfflineDownloadEnabled()||!isWifiForPhotoPrefetch()||state.session?.user?.id!==userId||state.activeCityId!==cityId)entityComplete=false;
-   if(entityComplete){await pruneCachedRecordSnapshots({userId,cityId,table:entity,generation});await cacheRecords({userId,cityId,table:entity,scope:'offline-sync-meta',rows:[{completed:true,photosReady:allPhotosReady,completedAt:Date.now(),count:progress[isPeople?'people':'vehicles']}],ttl:30*24*60*60*1000})}
-   else throw new Error('A conexão foi interrompida antes de concluir a sincronização de '+label+'.');
+   if(entityComplete){
+    const finalCount=await state.client.from(entity).select('id',{count:'exact',head:true}).eq('city_id',cityId).is('archived_at',null);
+    if(finalCount.error)throw finalCount.error;
+    const expected=Number(finalCount.count);
+    if(!Number.isSafeInteger(expected)||downloadedCount!==expected||downloadedCount!==totalCount){
+     throw new Error('A conferência de '+label+' não fechou: '+downloadedCount+' baixados, '+totalCount+' no início e '+expected+' no final. Os dados não serão marcados como completos. Tente novamente com a cidade sem alterações durante o download.');
+    }
+    await pruneCachedRecordSnapshots({userId,cityId,table:entity,generation});
+    await cacheRecords({userId,cityId,table:entity,scope:'offline-sync-meta',rows:[{completed:true,photosReady:allPhotosReady,completedAt:Date.now(),count:downloadedCount,verifiedCount:expected}],ttl:30*24*60*60*1000});
+   }else throw new Error('A conexão foi interrompida antes de concluir a sincronização de '+label+'.');
   }
   progress.photosReady=allPhotosReady;progress.updatedAt=Date.now();progress.status=allPhotosReady?'ready':'partial';if(!allPhotosReady)progress.error='Os cadastros foram baixados, mas algumas fotos não puderam ser armazenadas. Tente novamente pelo Wi-Fi.';cityOfflineSyncLastRun.set(runKey,Date.now());
   const meta={completed:true,photosReady:allPhotosReady,completedAt:Date.now(),people:progress.people,vehicles:progress.vehicles};
