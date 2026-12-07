@@ -6,6 +6,7 @@ const REPOSITORY = 'https://github.com/tncykeyra/cadastro-individuos-app';
 const RELEASE_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases/latest';
 const AppUpdater = registerPlugin('AppUpdater');
 let checkInProgress = false;
+let downloadMonitorActive = false;
 const LAST_DECLINED_KEY = 'cadastro-criminal-update-declined-at';
 
 function compareVersions(left, right) {
@@ -21,6 +22,43 @@ function compareVersions(left, right) {
 function reportUpdateStatus(callback, message) {
   if (typeof callback !== 'function') return;
   try { callback(message); } catch (error) { console.warn('Status da atualização:', error); }
+}
+
+function wait(ms) {
+  return new Promise(resolve => window.setTimeout(resolve, ms));
+}
+
+async function monitorNativeDownload(onStatus) {
+  if (downloadMonitorActive) return;
+  downloadMonitorActive = true;
+  const startedAt = Date.now();
+  try {
+    while (Date.now() - startedAt < 2 * 60 * 60 * 1000) {
+      const state = await AppUpdater.getDownloadStatus();
+      if (state?.status === 'completed') {
+        reportUpdateStatus(onStatus, 'Download concluído. Abrindo o instalador do Android...');
+        try {
+          await AppUpdater.openInstaller();
+          reportUpdateStatus(onStatus, 'Instalador aberto. Confirme a instalação na tela do Android.');
+        } catch (error) {
+          reportUpdateStatus(onStatus, 'APK baixado. Toque na notificação do Android para instalar.');
+          console.warn('Abertura automática do instalador:', error);
+        }
+        return;
+      }
+      if (state?.status === 'failed' || state?.status === 'missing') {
+        reportUpdateStatus(onStatus, 'Não foi possível concluir o download. Tente atualizar novamente.');
+        return;
+      }
+      await wait(1200);
+    }
+    reportUpdateStatus(onStatus, 'O download continua em segundo plano. A notificação avisará quando estiver pronto.');
+  } catch (error) {
+    reportUpdateStatus(onStatus, 'Download em andamento. O Android avisará quando o APK estiver pronto.');
+    console.warn('Acompanhamento do download nativo:', error);
+  } finally {
+    downloadMonitorActive = false;
+  }
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
@@ -50,8 +88,6 @@ async function fetchLatestRelease(onStatus) {
     apiFailure = error;
   }
 
-  // Alternativa ao limite de requisições da API: o endereço /releases/latest
-  // redireciona para a página da versão marcada como mais recente.
   try {
     reportUpdateStatus(onStatus, 'A consulta principal demorou. Tentando uma rota alternativa...');
     const response = await fetchWithTimeout(REPOSITORY + '/releases/latest', {
@@ -118,7 +154,8 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
     localStorage.removeItem(LAST_DECLINED_KEY);
     reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
-    reportUpdateStatus(onStatus, 'Download iniciado. Acompanhe o progresso na notificação do Android.');
+    reportUpdateStatus(onStatus, 'Download iniciado. O instalador será aberto assim que o APK estiver pronto.');
+    void monitorNativeDownload(onStatus);
     return true;
   } catch (error) {
     if (!silent) window.alert(error?.message || 'Não foi possível verificar atualizações.');

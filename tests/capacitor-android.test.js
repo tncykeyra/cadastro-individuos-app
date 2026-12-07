@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.31');
+  assert.equal(parsed.version, '2.53.32');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -189,7 +189,7 @@ test('APK exibe ícone manual para verificar atualização e informa o progresso
   assert.match(updater, /timeoutMs = 4500/);
   assert.match(updater, /Verificando atualização/);
   assert.match(updater, /Preparando download/);
-  assert.ok(updater.includes('Download iniciado. Acompanhe o progresso na notificação do Android.'));
+  assert.ok(updater.includes('Download iniciado. O instalador será aberto assim que o APK estiver pronto.'));
   assert.ok(css.includes('.app-update-button[aria-busy="true"]::after'));
   assert.ok(css.includes('app-update-spin'));
 });
@@ -202,7 +202,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.match(updater, /Página de versões respondeu HTTP/);
   assert.match(updater, /downloadAndInstall/);
   assert.match(plugin, /DownloadManager/);
-  assert.match(plugin, /ACTION_VIEW/);
+  assert.match(plugin, /ACTION_INSTALL_PACKAGE/);
   assert.match(workflow, /REQUEST_INSTALL_PACKAGES/);
   assert.match(workflow, /registerPlugin\(AppUpdaterPlugin.class\)/);
   assert.ok(workflow.includes("code.replace(anchor, '        ' + register_line + chr(10) + '        ' + anchor, 1)"));
@@ -213,7 +213,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
 test('Cabeçalho mobile do APK mantém ações compactas e respeita telas estreitas', async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /styles\.css\?v=187/);
+  assert.match(html, /styles\.css\?v=188/);
   assert.match(css, /Cabeçalho compacto e nativo para Android/);
   assert.match(css, /\.topbar \.top-title/);
   assert.match(css, /\.topbar \.app-update-button/);
@@ -235,4 +235,23 @@ test('instalador de atualização continua funcional mesmo se o processo do app 
   assert.match(workflow, /AppUpdaterPlugin\$DownloadReceiver/);
   assert.match(workflow, /android.intent.action.DOWNLOAD_COMPLETE/);
   assert.match(plugin, /FLAG_ACTIVITY_NEW_TASK/);
+});
+
+
+test('APK abre automaticamente o instalador quando o download termina e oferece notificação como fallback em segundo plano', async () => {
+  const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  assert.match(plugin, /@PluginMethod public void getDownloadStatus/);
+  assert.match(plugin, /@PluginMethod public void openInstaller/);
+  assert.match(plugin, /DownloadManager\.STATUS_SUCCESSFUL/);
+  assert.match(plugin, /Intent\.ACTION_INSTALL_PACKAGE/);
+  assert.match(plugin, /ClipData\.newRawUri/);
+  assert.match(plugin, /PendingIntent\.getActivity/);
+  assert.match(plugin, /showInstallNotification\(context, apkUri\)/);
+  assert.match(plugin, /BroadcastReceiver em segundo plano/);
+  assert.match(updater, /monitorNativeDownload/);
+  assert.match(updater, /AppUpdater\.getDownloadStatus\(\)/);
+  assert.match(updater, /AppUpdater\.openInstaller\(\)/);
+  assert.match(updater, /Download concluído\. Abrindo o instalador do Android/);
+  assert.match(updater, /Toque na notificação do Android para instalar/);
 });
