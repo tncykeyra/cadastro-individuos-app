@@ -157,9 +157,9 @@ export async function checkNativeAppUpdate({ silent = true, force = false, onSta
       return false;
     }
     localStorage.removeItem(LAST_DECLINED_KEY);
-    localStorage.setItem(LAST_ACCEPTED_VERSION_KEY, match[1]);
     reportUpdateStatus(onStatus, 'Preparando download...');
     await AppUpdater.downloadAndInstall({ url: assetUrl });
+    localStorage.setItem(LAST_ACCEPTED_VERSION_KEY, match[1]);
     reportUpdateStatus(onStatus, 'Download iniciado. O instalador será aberto assim que o APK estiver pronto.');
     void monitorNativeDownload(onStatus);
     return true;
