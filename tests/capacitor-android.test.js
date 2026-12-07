@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.31');
+  assert.equal(parsed.version, '2.53.32');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -235,4 +235,23 @@ test('instalador de atualização continua funcional mesmo se o processo do app 
   assert.match(workflow, /AppUpdaterPlugin\$DownloadReceiver/);
   assert.match(workflow, /android.intent.action.DOWNLOAD_COMPLETE/);
   assert.match(plugin, /FLAG_ACTIVITY_NEW_TASK/);
+});
+
+
+test('APK abre automaticamente o instalador quando o download termina e oferece notificação como fallback em segundo plano', async () => {
+  const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  assert.match(plugin, /@PluginMethod public void getDownloadStatus/);
+  assert.match(plugin, /@PluginMethod public void openInstaller/);
+  assert.match(plugin, /DownloadManager\.STATUS_SUCCESSFUL/);
+  assert.match(plugin, /Intent\.ACTION_INSTALL_PACKAGE/);
+  assert.match(plugin, /ClipData\.newRawUri/);
+  assert.match(plugin, /PendingIntent\.getActivity/);
+  assert.match(plugin, /showInstallNotification\(context, apkUri\)/);
+  assert.match(plugin, /BroadcastReceiver em segundo plano/);
+  assert.match(updater, /monitorNativeDownload/);
+  assert.match(updater, /AppUpdater\.getDownloadStatus\(\)/);
+  assert.match(updater, /AppUpdater\.openInstaller\(\)/);
+  assert.match(updater, /Download concluído\. Abrindo o instalador do Android/);
+  assert.match(updater, /Toque na notificação do Android para instalar/);
 });
