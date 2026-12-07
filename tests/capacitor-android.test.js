@@ -23,7 +23,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.41');
+  assert.equal(parsed.version, '2.53.42');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -102,7 +102,7 @@ test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () 
   assert.match(main, /filename:'Mandado-'\+safeName\+'\.pdf'/);
   assert.match(main, /const personName=formatPersonName\(warrant\?\.full_name\|\|''\)/);
   assert.match(main, /if\(!personName\)throw new Error/);
-  assert.match(main, /const label=personName\|\|'Mandado'/);
+  assert.match(main, /const safeName=personName\.normalize/);
   assert.ok(main.includes("path:'shared-pdfs/'+Date.now()+'/'+filename"));
   assert.match(main, /Share\.share\(\{title,text,files:\[saved\.uri\]/);
   assert.match(pdfViewer, /filename = ''/);
@@ -190,7 +190,7 @@ test('compartilhamento de PDF no Android grava o arquivo no cache e usa o seleto
   assert.match(main, /async function sharePdfNative/);
   assert.match(main, /Filesystem\.writeFile\([\s\S]*?Directory\.Cache[\s\S]*?Encoding\.BASE64/);
   assert.match(main, /Share\.share\([\s\S]*?files:\[saved\.uri\]/);
-  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\{await sharePdfNative/);
+  assert.match(main, /if\(Capacitor\.isNativePlatform\(\)\)\s*\{\s*await sharePdfNative/);
   assert.match(main, /async function openPdfShareDialog/);
   assert.match(main, /await sharePdfNative\(blob,filename,title/);
   assert.doesNotMatch(main, /PDF pronto para compartilhar/);
