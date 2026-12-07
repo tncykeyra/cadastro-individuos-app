@@ -265,7 +265,7 @@ test('verificação automática de atualização ocorre uma vez por abertura e n
   assert.match(updater, /if \(!Capacitor\.isNativePlatform\(\) \|\| startupChecksStarted\) return/);
   assert.match(updater, /PENDING_VERSION_KEY/);
   assert.match(updater, /pendingVersion/);
-  assert.match(updater, /compareVersions\\(APP_VERSION, pendingVersion\\) >= 0/);
+  assert.match(updater, /compareVersions\(APP_VERSION, pendingVersion\) >= 0/);
   assert.doesNotMatch(updater, /LAST_ACCEPTED_VERSION_KEY/);
   assert.doesNotMatch(updater, /addEventListener\('focus', run\)/);
   assert.doesNotMatch(updater, /addEventListener\('pageshow', run\)/);
