@@ -60,3 +60,14 @@ test('paginação solicita explicitamente as fotos da página seguinte no Androi
   assert.match(mainSource, /async function galleryPhotosForRecords/);
   assert.match(mainSource, /record\.photosLoaded=true/);
 });
+
+test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo completo', () => {
+  const start = mainSource.indexOf('async function galleryPhotoUrls(paths)');
+  const end = mainSource.indexOf('async function galleryPhotoUrl(path)', start);
+  const resolver = mainSource.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(resolver, /urls\\.set\\(path,url\\);photoUrls\\.set\\(key,url\\);photoUrlExpiresAt\\.set/);
+  assert.match(resolver, /cacheCityCardThumbnail\\(path,url\\)/);
+  assert.doesNotMatch(resolver, /const response=await fetch\\(url,\\{cache:'no-store'\\}\\)/);
+});
+
