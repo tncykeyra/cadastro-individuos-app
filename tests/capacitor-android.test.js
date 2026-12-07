@@ -99,10 +99,10 @@ test('compartilhamento de PDF identifica indivíduos, veículos e mandados', () 
   assert.match(main, /async function openWarrantDocument\(path,documentId\)/);
   assert.match(main, /from\('arrest_warrant_documents'\)\.select\('file_name,warrant_id'\)/);
   assert.match(main, /from\('arrest_warrants'\)\.select\('full_name,warrant_number'\)/);
-  assert.match(main, /filename:'Mandado-'\+safeName\+'\.pdf'/);
+  assert.match(main, /filename:'Mandado '+safeName+'.pdf'/);
   assert.match(main, /const personName=formatPersonName\(warrant\?\.full_name\|\|''\)/);
   assert.match(main, /if\(!personName\)throw new Error/);
-  assert.match(main, /const safeName=personName\.normalize/);
+  assert.match(main, /const safeName=personName.replace/);
   assert.ok(main.includes("path:'shared-pdfs/'+Date.now()+'/'+filename"));
   assert.match(main, /Share\.share\(\{title,text,files:\[saved\.uri\]/);
   assert.match(pdfViewer, /filename = ''/);
