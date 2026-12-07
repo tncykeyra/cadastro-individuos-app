@@ -2852,3 +2852,6 @@ body.readonly-viewer .record-edit-actions {
 @media (display-mode: standalone) and (max-width: 899px) {
   .topbar { height: calc(70px + env(safe-area-inset-top, 0px)) !important; }
 }
+
+/* O PWA utiliza a opção de instalação do próprio navegador; não exibe botão no cabeçalho. */
+@media (display-mode: browser), (display-mode: standalone) { .topbar > #installButton { display: none !important; } }
