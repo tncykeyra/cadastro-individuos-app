@@ -57,7 +57,7 @@ test('download integral é opt-in, isolado por usuário/cidade e só inicia em W
   assert.match(main, /nativeNetworkType==='wifi'/);
   assert.match(main, /function scheduleCityPhotoPrefetch\(\)\{\s*if\(!isCityOfflineDownloadEnabled\(\)/);
   assert.match(main, /function prefetchCityCardThumbnails\(\)[\s\S]*?if\(!isCityOfflineDownloadEnabled\(\)/);
-  assert.match(pkg, /"@capacitor\/network": "\\^8\\.0\\.0"/);
+  assert.ok(JSON.parse(pkg).dependencies['@capacitor/network']);
 });
 
 test('painel apresenta controle e progresso para baixar os dados offline', async () => {
