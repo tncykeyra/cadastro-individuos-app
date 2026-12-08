@@ -223,11 +223,11 @@ test('atualizador principal escolhe a maior versão estável publicada, mesmo se
   const start = updater.indexOf('// A rota /releases/latest pode ficar apontando');
   const latestFallback = updater.indexOf('fetchWithTimeout(RELEASE_API', start);
   assert.ok(start >= 0 && latestFallback > start, 'a consulta da lista deve preceder a rota latest');
-  assert.match(updater, /const RELEASES_API = .*releases\\?per_page=100/);
-  assert.match(updater, /release\\?\.draft \\|\\| release\\?\.prerelease/);
-  assert.match(updater, /compareVersions\\(b,? ?a/);
-  assert.match(updater, /cadastro-criminal-android-' \\+ match\\[1\\] \\+ '\\.apk'/);
-  assert.match(updater, /if \\(releasesListLoaded\\) throw error/);
+  assert.ok(updater.includes("const RELEASES_API = 'https://api.github.com/repos/tncykeyra/cadastro-individuos-app/releases?per_page=100'"));
+  assert.ok(updater.includes('if (!match || release?.draft || release?.prerelease) return null;'));
+  assert.ok(updater.includes('.sort((a, b) => compareVersions(b.version, a.version));'));
+  assert.ok(updater.includes("const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';"));
+  assert.ok(updater.includes('if (releasesListLoaded) throw error;'));
   assert.match(updater, /cache: 'no-store'/);
 });
 
