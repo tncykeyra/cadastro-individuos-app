@@ -363,3 +363,11 @@ test('mapa de patrulhamento acompanha o GPS e permite retomar o seguimento após
   assert.match(patrolMap, /centerButton\.addEventListener\('click',centerOnPosition\)/);
   assert.match(patrolMap, /Voltar a seguir/);
 });
+
+
+test('campo Crimes preserva espaços e quebras de linha no PWA e APK', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /text\.replace\(\/\\r\\n\?\/g,'\\n'\)\.split\('\\n'\)/);
+  assert.match(main, /title==='Crimes'\|\|title==='Anotações'/);
+  assert.match(main, /white-space:pre-wrap/);
+});
