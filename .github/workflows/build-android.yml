@@ -61,7 +61,7 @@ jobs:
           if 'maven-central.storage-download.googleapis.com' not in text:
               # Adiciona o espelho aos repositórios declarados no settings.gradle,
               # preservando Google Maven, Maven Central e Plugin Portal como fallback.
-              text = text.replace('repositories {', 'repositories {\\n        ' + mirror, 2)
+              text = text.replace('repositories {', 'repositories {\n        ' + mirror, 2)
               path.write_text(text)
           print('Espelho Maven Central configurado em', path)
           PY
