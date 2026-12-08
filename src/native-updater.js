@@ -118,7 +118,7 @@ async function fetchLatestRelease(onStatus) {
     const releases = await response.json();
     const candidates = (Array.isArray(releases) ? releases : [])
       .map(release => {
-        const match = /^preview-v(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+        const match = /^preview-v(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name || ''));
         return match && !release?.draft ? { release, version: match[1] } : null;
       })
       .filter(Boolean)
@@ -144,7 +144,7 @@ async function fetchLatestRelease(onStatus) {
     releasesListLoaded = true;
     const candidates = (Array.isArray(releases) ? releases : [])
       .map(release => {
-        const match = /^v?(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+        const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name || ''));
         if (!match || release?.draft || release?.prerelease) return null;
         const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';
         const asset = (release.assets || []).find(item =>
@@ -173,7 +173,7 @@ async function fetchLatestRelease(onStatus) {
     });
     if (response.ok) {
       const release = await response.json();
-      const match = /^v?(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+      const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name || ''));
       const expectedName = match ? 'cadastro-criminal-android-' + match[1] + '.apk' : '';
       if (match && (release.assets || []).some(item => item.name === expectedName)) return release;
     } else {
@@ -193,8 +193,8 @@ async function fetchLatestRelease(onStatus) {
     if (!response.ok) throw new Error('Página de versões respondeu HTTP ' + response.status + '.');
     const finalUrl = String(response.url || '');
     const html = await response.text();
-    const tag = finalUrl.match(/\\/releases\\/tag\\/v?(\\d+\\.\\d+\\.\\d+)/) ||
-      html.match(/\\/releases\\/tag\\/v?(\\d+\\.\\d+\\.\\d+)/);
+    const tag = finalUrl.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/) ||
+      html.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/);
     if (!tag) throw new Error('Não foi possível identificar a versão mais recente publicada.');
     const version = tag[1];
     return {
