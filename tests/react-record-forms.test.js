@@ -41,10 +41,9 @@ test('formulários mantêm os identificadores usados pela validação e gravaç�
   assert.match(source, /submit_vehicle_plate_change_proposal/);
 });
 
-
 test('anotações preservam espaços e quebras de linha sem compactar o texto', async () => {
   const { preserveRecordText } = await import('../src/record-text.js');
-  const original = 'Primeira informação  com espaços\\r\\nSegunda informação\\r\\n\\r\\nQuarta informação\\tcom tab';
-  assert.equal(preserveRecordText(original), 'Primeira informação  com espaços\\nSegunda informação\\n\\nQuarta informação\\tcom tab');
-  assert.match(main, /values\\.notes=preserveRecordText\\(values\\.notes\\)/);
+  const original = 'Primeira informação  com espaços\r\nSegunda informação\r\n\r\nQuarta informação\tcom tab';
+  assert.equal(preserveRecordText(original), 'Primeira informação  com espaços\nSegunda informação\n\nQuarta informação\tcom tab');
+  assert.match(main, /values\.notes=preserveRecordText\(values\.notes\)/);
 });
