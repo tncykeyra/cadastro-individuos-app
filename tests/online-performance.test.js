@@ -58,12 +58,12 @@ test('MutationObserver dos botões fica restrito aos módulos e ao diálogo', ()
 });
 
 test('nova versão atualiza o shell do service worker', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.48');
-  assert.match(worker, /cadastro-app-shell-v238/);
+  assert.equal(JSON.parse(pkg).version, '2.53.49');
+  assert.match(worker, /cadastro-app-shell-v239/);
   assert.match(worker, /isImmutableAsset/);
   assert.match(worker, /isNavigation \? 1800 : isImmutableAsset \? 3000 : 2500/);
   assert.match(worker, /key\.startsWith\(CACHE_PREFIX\)/);
-  assert.match(main, /sw\.js\?v=186/);
+  assert.match(main, /sw\.js\?v=187/);
 });
 
 test('cache local usa índice composto por usuário, cidade e tabela', () => {

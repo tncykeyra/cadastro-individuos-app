@@ -32,14 +32,14 @@ function addressFromReverseGeocode(result){
 }
 
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null;
+  let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
         <div class="patrol-map-loading" id="patrolMapLoading">Obtendo localização do dispositivo…</div>
         <div class="patrol-map-gps-status" id="patrolGpsStatus" data-state="searching" role="status" aria-live="polite"><span class="patrol-gps-dot"></span><span id="patrolGpsText">LOCALIZANDO GPS</span></div>
-        <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Centralizar mapa na minha localização" title="Centralizar na minha localização"><span aria-hidden="true">◎</span><span>Centralizar</span></button>
+        <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Retomar acompanhamento da localização" title="Acompanhar dispositivo"><span aria-hidden="true">◎</span><span id="patrolMapCenterLabel">GPS seguindo</span></button>
       </div>
       <footer class="patrol-street-footer" aria-live="polite">
         <div class="patrol-street-address"><strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong><span id="patrolStreetNumber">S/N • BAIRRO A CONFIRMAR</span></div>
@@ -49,11 +49,23 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   const streetName=$('#patrolStreetName'),streetNumber=$('#patrolStreetNumber'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
   const setGpsStatus=(state,label)=>{gpsStatus.dataset.state=state;gpsText.textContent=label};
+  const updateFollowControl=()=>{
+    const label=$('#patrolMapCenterLabel');
+    if(label)label.textContent=followDevice?'GPS seguindo':'Voltar a seguir';
+    centerButton.setAttribute('aria-label',followDevice?'Acompanhamento automático ativo':'Retomar acompanhamento da localização');
+    centerButton.title=followDevice?'O mapa acompanha o GPS':'Voltar a acompanhar o GPS';
+    centerButton.dataset.follow=String(followDevice);
+  };
   const centerOnPosition=()=>{
     if(!map||!lastPosition){onError('Aguardando sinal do GPS para centralizar o mapa.');return}
-    map.setView([lastPosition.lat,lastPosition.lng],17,{animate:true});
+    followDevice=true;
+    updateFollowControl();
+    const target=[lastPosition.lat,lastPosition.lng];
+    if(map.getZoom()<17)map.setZoom(17,{animate:true});
+    map.panTo(target,{animate:true,duration:.4});
   };
   centerButton.addEventListener('click',centerOnPosition);
+  updateFollowControl();
   const showAddress=({street,number,neighbourhood}={})=>{
     lastStreet=street||'';
     streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
@@ -89,6 +101,10 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     if(!accuracyCircle)accuracyCircle=window.L.circle(latlng,{radius:accuracy,weight:1,fillOpacity:.08}).addTo(map);
     else accuracyCircle.setLatLng(latlng).setRadius(accuracy);
     if(!map._patrolHasFix){map.setView(latlng,17);map._patrolHasFix=true}
+    else if(followDevice){
+      const center=map.getCenter();
+      if(distanceMeters({lat:center.lat,lng:center.lng},point)>2)map.panTo(latlng,{animate:true,duration:.4});
+    }
     loading.hidden=true;
     void reverseGeocode(point);
   };
@@ -109,6 +125,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     try{
       const L=await loadLeaflet();if(disposed)return;
       map=L.map('patrolLiveMap',{zoomControl:true,preferCanvas:true}).setView([-22.32,-49.07],15);
+      map.on('dragstart',()=>{followDevice=false;updateFollowControl()});
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
       unsubscribeLocation=subscribePatrolLocation(handleLocation);
       const snapshot=getPatrolLocationSnapshot();
