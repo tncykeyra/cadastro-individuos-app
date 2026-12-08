@@ -30,7 +30,7 @@ function VehiclePhotoGallery({ photos = [] }) {
 }
 
 function Info({ label, value, wide = false }) {
-  return <div className={'vehicle-native-info' + (wide ? ' is-wide' : '')}><span>{label}</span><strong>{value || '—'}</strong></div>;
+  return <div className={'vehicle-native-info' + (wide ? ' is-wide' : '')}><span>{label}</span><strong style={label === 'Anotações' ? { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', tabSize: 4 } : undefined}>{value || '—'}</strong></div>;
 }
 
 export default function VehicleDetail({ vehicle, photos, links, plateSuggestion, recordId, canDelete, readOnly = false }) {

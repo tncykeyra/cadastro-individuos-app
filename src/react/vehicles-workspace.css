@@ -465,3 +465,7 @@
   .vehicles-react-shell.is-detail .vehicle-native-info-grid{grid-template-columns:1fr}
   .vehicles-react-shell.is-detail .vehicle-native-info.is-wide{grid-column:auto}
 }
+
+
+/* Preserva espaços, linhas e parágrafos nas anotações da ficha de veículo. */
+.vehicles-react-shell.is-detail .vehicle-native-info strong{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
