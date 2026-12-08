@@ -255,6 +255,7 @@ test('APK possui atualizador nativo e publicação permanente de versões assina
   assert.ok(pluginRegistration.indexOf('registerPlugin(PatrolBackgroundPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
   assert.ok(pluginRegistration.indexOf('registerPlugin(AppUpdaterPlugin.class)') < pluginRegistration.indexOf('super.onCreate(savedInstanceState)'));
   assert.match(workflow, /softprops\/action-gh-release/);
+  assert.match(workflow, /make_latest:\s*true/);
   assert.match(workflow, /contents: write/);
 });
 
