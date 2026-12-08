@@ -40,3 +40,13 @@ test('formulários mantêm os identificadores usados pela validação e gravaç�
   assert.match(source, /submit_person_identity_change_proposal/);
   assert.match(source, /submit_vehicle_plate_change_proposal/);
 });
+
+test('campos de anotações, crimes e endereços habilitam correção e sugestões do teclado', () => {
+  assert.match(main, /function enableRecordTextAssistance\(form\)/);
+  assert.match(main, /\[name="notes"\],\[name="occurrence_notes"\],\[name="addressEntry"\]/);
+  assert.match(main, /setAttribute\('autocorrect','on'\)/);
+  assert.match(main, /setAttribute\('spellcheck','true'\)/);
+  assert.match(main, /setAttribute\('autocapitalize','sentences'\)/);
+  assert.match(main, /enableRecordTextAssistance\(form\)/);
+  assert.match(main, /addressList\.append\(row\);enableRecordTextAssistance\(form\)/);
+});
