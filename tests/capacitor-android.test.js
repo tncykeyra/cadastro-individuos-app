@@ -218,6 +218,19 @@ test('APK exibe ícone manual para verificar atualização e informa o progresso
   assert.ok(css.includes('.app-update-button[aria-busy="true"]::after'));
   assert.ok(css.includes('app-update-spin'));
 });
+test('atualizador principal escolhe a maior versão estável publicada, mesmo se o marcador latest estiver desatualizado', async () => {
+  const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
+  const start = updater.indexOf('// A rota /releases/latest pode ficar apontando');
+  const latestFallback = updater.indexOf('fetchWithTimeout(RELEASE_API', start);
+  assert.ok(start >= 0 && latestFallback > start, 'a consulta da lista deve preceder a rota latest');
+  assert.match(updater, /const RELEASES_API = .*releases\\?per_page=100/);
+  assert.match(updater, /release\\?\.draft \\|\\| release\\?\.prerelease/);
+  assert.match(updater, /compareVersions\\(b,? ?a/);
+  assert.match(updater, /cadastro-criminal-android-' \\+ match\\[1\\] \\+ '\\.apk'/);
+  assert.match(updater, /if \\(releasesListLoaded\\) throw error/);
+  assert.match(updater, /cache: 'no-store'/);
+});
+
 test('APK possui atualizador nativo e publicação permanente de versões assinadas', async () => {
   const updater = await readFile(new URL('../src/native-updater.js', import.meta.url), 'utf8');
   const plugin = await readFile(new URL('../android-native/AppUpdaterPlugin.java', import.meta.url), 'utf8');
