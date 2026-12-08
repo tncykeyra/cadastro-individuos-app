@@ -86,5 +86,5 @@ test('painel apresenta controle e progresso para baixar os dados offline', async
 test('cache e registro do service worker são renovados para a nova versão', () => {
   assert.equal(JSON.parse(pkg).version, '2.53.49');
   assert.match(worker, /cadastro-app-shell-v239/);
-  assert.match(main, /sw\.js\?v=186/);
+  assert.match(main, /sw\.js\?v=187/);
 });
