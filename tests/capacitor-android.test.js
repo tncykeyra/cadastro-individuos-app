@@ -25,7 +25,7 @@ test('Capacitor usa identificador Android permanente e os arquivos web compilado
   assert.equal(JSON.parse(config).appId, 'br.com.cadastrocriminal.app');
   assert.equal(JSON.parse(config).webDir, 'dist');
   assert.equal(JSON.parse(config).server.androidScheme, 'http');
-  assert.equal(parsed.version, '2.53.48');
+  assert.equal(parsed.version, '2.53.49');
   assert.equal(JSON.parse(config).plugins.StatusBar.overlaysWebView, false);
   assert.equal(JSON.parse(config).plugins.StatusBar.backgroundColor, '#50595e');
   assert.ok(workflow.indexOf('super.onCreate(savedInstanceState);') < workflow.indexOf('WindowCompat.setDecorFitsSystemWindows(getWindow(), false);'), 'o modo edge-to-edge deve ser configurado depois da inicialização do Capacitor');
@@ -352,4 +352,14 @@ test('ícone adaptativo mantém o brasão inteiro dentro da zona segura do Andro
   assert.match(manifest, /icon-maskable\.svg/);
   assert.match(manifest, /"purpose": "maskable"/);
   assert.match(workflow, /translate\(14\.4 14\.4\) scale\(\.55\)/);
+});
+
+
+test('mapa de patrulhamento acompanha o GPS e permite retomar o seguimento após arraste manual', () => {
+  assert.match(patrolMap, /followDevice=true/);
+  assert.match(patrolMap, /map\.on\('dragstart',[\s\S]*?followDevice=false/);
+  assert.match(patrolMap, /map\.panTo\(latlng,\{animate:true,duration:\.4\}\)/);
+  assert.match(patrolMap, /followDevice\)\s*\{/);
+  assert.match(patrolMap, /centerButton\.addEventListener\('click',centerOnPosition\)/);
+  assert.match(patrolMap, /Voltar a seguir/);
 });
