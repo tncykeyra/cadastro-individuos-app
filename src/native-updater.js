@@ -107,35 +107,65 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
 
 async function fetchLatestRelease(onStatus) {
   const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
-  let apiFailure = null;
 
-  // O APK de revisão usa somente releases prévias identificadas por preview-vX.Y.Z.
-  // Isso impede comparar uma instalação de revisão com a versão do canal principal.
+  // O canal de revisão consulta apenas releases preview-vX.Y.Z.
   if (isPreviewBuild) {
-    try {
-      const response = await fetchWithTimeout(RELEASES_API, {
-        cache: 'no-store',
-        headers: { Accept: 'application/vnd.github+json' }
-      }, 7000);
-      if (!response.ok) throw new Error('GitHub API respondeu HTTP ' + response.status + '.');
-      const releases = await response.json();
-      const candidates = (Array.isArray(releases) ? releases : [])
-        .map(release => {
-          const match = /^preview-v(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name || ''));
-          return match && !release.draft ? { release, version: match[1] } : null;
-        })
-        .filter(Boolean)
-        .sort((a, b) => compareVersions(b.version, a.version));
-      if (!candidates.length) {
-        throw new Error('Ainda não existe uma atualização publicada para o canal de revisão.');
-      }
-      return candidates[0].release;
-    } catch (error) {
-      throw new Error('Não foi possível consultar as atualizações do canal de revisão. ' +
-        (error?.message || 'Verifique sua conexão e tente novamente.'));
+    const response = await fetchWithTimeout(RELEASES_API, {
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json' }
+    }, 7000);
+    if (!response.ok) throw new Error('GitHub API respondeu HTTP ' + response.status + '.');
+    const releases = await response.json();
+    const candidates = (Array.isArray(releases) ? releases : [])
+      .map(release => {
+        const match = /^preview-v(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+        return match && !release?.draft ? { release, version: match[1] } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => compareVersions(b.version, a.version));
+    if (!candidates.length) {
+      throw new Error('Ainda não existe uma atualização publicada para o canal de revisão.');
     }
+    return candidates[0].release;
   }
 
+  // A rota /releases/latest pode ficar apontando para uma versão anterior
+  // quando uma publicação concorrente atualiza o marcador "latest" fora de ordem.
+  // A lista de releases é a fonte de verdade: escolhemos a maior versão estável
+  // que já possui o APK esperado, sem depender da ordem de publicação/atualização.
+  let releasesListLoaded = false;
+  try {
+    const response = await fetchWithTimeout(RELEASES_API, {
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json' }
+    }, 7000);
+    if (!response.ok) throw new Error('GitHub API respondeu HTTP ' + response.status + '.');
+    const releases = await response.json();
+    releasesListLoaded = true;
+    const candidates = (Array.isArray(releases) ? releases : [])
+      .map(release => {
+        const match = /^v?(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+        if (!match || release?.draft || release?.prerelease) return null;
+        const expectedName = 'cadastro-criminal-android-' + match[1] + '.apk';
+        const asset = (release.assets || []).find(item =>
+          item.name === expectedName &&
+          typeof item.browser_download_url === 'string' &&
+          item.browser_download_url.startsWith('https://')
+        );
+        return asset ? { release, version: match[1] } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => compareVersions(b.version, a.version));
+    if (!candidates.length) {
+      throw new Error('Nenhuma versão estável com APK publicado foi encontrada.');
+    }
+    return candidates[0].release;
+  } catch (error) {
+    if (releasesListLoaded) throw error;
+    console.warn('Consulta da lista de versões falhou; tentando rota compatível:', error);
+  }
+
+  let apiFailure = null;
   try {
     const response = await fetchWithTimeout(RELEASE_API, {
       cache: 'no-store',
@@ -143,7 +173,9 @@ async function fetchLatestRelease(onStatus) {
     });
     if (response.ok) {
       const release = await response.json();
-      if (release?.tag_name) return release;
+      const match = /^v?(\\d+\\.\\d+\\.\\d+)$/.exec(String(release?.tag_name || ''));
+      const expectedName = match ? 'cadastro-criminal-android-' + match[1] + '.apk' : '';
+      if (match && (release.assets || []).some(item => item.name === expectedName)) return release;
     } else {
       apiFailure = new Error('GitHub API respondeu HTTP ' + response.status + '.');
     }
@@ -161,8 +193,8 @@ async function fetchLatestRelease(onStatus) {
     if (!response.ok) throw new Error('Página de versões respondeu HTTP ' + response.status + '.');
     const finalUrl = String(response.url || '');
     const html = await response.text();
-    const tag = finalUrl.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/) ||
-      html.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)/);
+    const tag = finalUrl.match(/\\/releases\\/tag\\/v?(\\d+\\.\\d+\\.\\d+)/) ||
+      html.match(/\\/releases\\/tag\\/v?(\\d+\\.\\d+\\.\\d+)/);
     if (!tag) throw new Error('Não foi possível identificar a versão mais recente publicada.');
     const version = tag[1];
     return {
@@ -177,7 +209,6 @@ async function fetchLatestRelease(onStatus) {
       (fallbackError?.message || apiFailure?.message || 'Verifique sua conexão e tente novamente.'));
   }
 }
-
 export async function checkNativeAppUpdate({ silent = true, force = false, onStatus } = {}) {
   const isPreviewBuild = import.meta.env.VITE_PREVIEW_BUILD === 'true';
   // A revisão consulta exclusivamente releases preview-vX.Y.Z.
