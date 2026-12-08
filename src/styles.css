@@ -950,3 +950,7 @@ main :where(pre,code,.info-value,.card-meta,.form-help,.error-message,.success-m
  .fiscalization-detail-actions .button{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.fiscalization-tabs *{scroll-behavior:auto}}
+
+
+/* Mantém a disposição digitada nas anotações de indivíduos no PWA e APK. */
+.info-value{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
