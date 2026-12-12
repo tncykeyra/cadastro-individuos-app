@@ -11,10 +11,10 @@ test('ignora quantidades negativas e valores inválidos no cálculo',()=>{
  assert.equal(totalPoints({weapons:-3,cap:'x',copom:2}),10);
 });
 test('gera texto de WhatsApp com RSO, equipe, resultados e sem pontuação',()=>{
- const message=formatProductivityWhatsApp({rso:'RSO 12',team:[{rank:'Cabo',name:'Fulano',re:'131408-4'}],metrics:{weapons:1,drugs_grams:12.5},notes:'Apreensão registrada'});
+ const message=formatProductivityWhatsApp({rso:'RSO 12',team:[{rank:'Cabo',name:'Fulano',re:'131408-4'}],metrics:{weapons:1,drugs_grams:12.5,drugs_types:{marijuana:true},drugs_marijuana:12.5},notes:'Apreensão registrada'});
  assert.match(message,/RSO: RSO 12/);
  assert.match(message,/Cabo Fulano — RE 131408-4/);
- assert.match(message,/Entorpecentes: 12,5 g/);
+ assert.match(message,/Maconha: 12,5 g/);
  assert.match(message,/Armas de fogo apreendidas: 1/);
  assert.doesNotMatch(message,/pontos|pts|PONTUAÇÃO TOTAL/i);
  assert.match(message,/Apreensão registrada/);
