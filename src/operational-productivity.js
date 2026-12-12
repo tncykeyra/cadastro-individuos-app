@@ -59,8 +59,8 @@ function drugFields(metrics) {
 }
 function teamRows(team) {
   return team.map((person,index)=>`<div class="productivity-team-row" data-team-row="${index}">
-    <label>Nome e graduação<input name="team_name_${index}" maxlength="140" required value="${esc([person.rank,person.name].filter(Boolean).join(' ')||person.name)}" placeholder="Graduação e nome completo"></label>
-    <label>RE<input name="team_re_${index}" maxlength="20" pattern="[0-9]{6}-[0-9]" title="Informe o RE no formato 000000-0" required value="${esc(person.re)}" placeholder=""></label>
+    <label class="productivity-re-field">RE<input name="team_re_${index}" maxlength="20" pattern="[0-9]{6}-[0-9]" title="Informe o RE no formato 000000-0" required value="${esc(person.re)}" placeholder=""></label>
+    <label class="productivity-name-field">Graduação e nome<input name="team_name_${index}" maxlength="140" required value="${esc([person.rank,person.name].filter(Boolean).join(' ')||person.name)}" placeholder="Graduação e nome completo"></label>
     ${index>1?'<button type="button" class="button secondary small" data-remove-member="'+index+'">Remover</button>':''}
   </div>`).join('');
 }
