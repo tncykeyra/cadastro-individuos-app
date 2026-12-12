@@ -8,7 +8,7 @@ const POINTS = [
 ];
 const blankTeam = () => [{re:'',name:'',rank:''},{re:'',name:'',rank:''}];
 const blankMetrics = () => Object.fromEntries(POINTS.map(([key])=>[key,0]).concat([['drugs_grams',0]]));
-const totalPoints = metrics => POINTS.reduce((sum,[key,,points])=>sum+Math.max(0,Number(metrics?.[key])||0)*points,0);
+export const totalPoints = metrics => POINTS.reduce((sum,[key,,points])=>sum+Math.max(0,Number(metrics?.[key])||0)*points,0);
 export function formatProductivityWhatsApp(report) {
   const team=(report.team||[]).map((person,index)=>`${index+1}. ${person.rank||'Graduação não informada'} ${person.name||'Nome não informado'} — RE ${person.re||'não informado'}`).join('\n');
   const metrics=report.metrics||{};
