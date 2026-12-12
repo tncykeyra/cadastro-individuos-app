@@ -60,3 +60,17 @@ test('ícone de tema é atualizado dinamicamente no aplicativo principal e React
  assert.match(app,/DashboardIcon name=\{theme === 'dark' \? 'sun' : 'moon'\}/);
  assert.match(css,/react-theme-icon svg/);
 });
+
+ 
+test('indicadores exibem controles funcionais de mais e menos com limite zero',async()=>{
+ const source=await readFile(new URL('../src/operational-productivity.js',import.meta.url),'utf8');
+ const css=await readFile(new URL('../src/operational-productivity.css',import.meta.url),'utf8');
+ assert.match(source,/data-metric-step="\$\{key\}"/);
+ assert.match(source,/data-delta="-1"/);
+ assert.match(source,/data-delta="1"/);
+ assert.match(source,/Math\.max\(0,current\+\(delta<0\?-1:1\)\)/);
+ assert.match(source,/dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
+ assert.match(source,/updateTotal\(form\)/);
+ assert.match(css,/\.productivity-counter-button/);
+ assert.match(css,/touch-action:manipulation/);
+});
