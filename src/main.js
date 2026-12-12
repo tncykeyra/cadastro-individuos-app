@@ -169,7 +169,13 @@ function nav(){
   const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';const allowed=!!state.session&&['operator','admin','master','viewer'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);document.body.classList.toggle('readonly-viewer',viewer);
   const admin=isAdmin(),master=isMasterAdmin();
   const sideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'], ['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização']]:[]),...(canUseFiscalization()?[['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa de patrulhamento']]):[];
-  const bottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['patrolMap','Mapa']]):[];
+  const availableBottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa de patrulhamento']]):[];
+  const bottomPreferenceKey='cadastro-bottom-menu-v1:'+String(state.session?.user?.id||'anonymous');
+  let savedBottomItems=[];try{savedBottomItems=JSON.parse(localStorage.getItem(bottomPreferenceKey)||'[]')}catch{}
+  const validBottomIds=new Set(availableBottomItems.map(([id])=>id));
+  const selectedBottomIds=savedBottomItems.filter(id=>validBottomIds.has(id));
+  const defaultBottomIds=viewer?['people','vehicles','patrolMap']:['people','vehicles','warrants','patrolMap'];
+  const bottomItems=(selectedBottomIds.length>=2?selectedBottomIds:defaultBottomIds.filter(id=>validBottomIds.has(id))).map(id=>availableBottomItems.find(([itemId])=>itemId===id)).filter(Boolean);
   $('#bottomNav').hidden=!allowed;$('#sideNav').hidden=!allowed;$('#menuToggle').hidden=!allowed;$('#drawer').hidden=!allowed;if(!allowed){state.drawerHistory=false;$('#drawer').classList.remove('open')}
   document.body.classList.toggle('auth-mode',!allowed);
   const masterActivityAlert=$('#masterActivityAlert'),hasMasterActivity=master&&Number(state.masterActivityPendingCount)>0;
@@ -188,8 +194,35 @@ function nav(){
   const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems(sideItems,true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,onCityChange:changeActiveCity});
   $('#bottomNav').innerHTML=renderItems(bottomItems);
   $('#pageTitle').textContent=state.selected?(state.page==='people'?'Detalhes do indivíduo':state.page==='vehicles'?'Detalhes do veículo':label[state.page]||'Mandados'):label[state.page]||'Indivíduos';
+  let bottomSettingsButton=$('#bottomMenuSettingsButton');
+  if(!bottomSettingsButton){bottomSettingsButton=document.createElement('button');bottomSettingsButton.id='bottomMenuSettingsButton';bottomSettingsButton.type='button';bottomSettingsButton.className='icon-button bottom-menu-settings-button';bottomSettingsButton.textContent='☷';bottomSettingsButton.title='Personalizar menu inferior';bottomSettingsButton.setAttribute('aria-label','Personalizar menu inferior');$('#pageTitle')?.after(bottomSettingsButton)}
+  bottomSettingsButton.hidden=!allowed||state.page!=='dashboard'||viewer;
   $('#signOut').hidden=!state.session;$('#drawerAccount').textContent=state.profile?.email||'';
 }
+
+document.addEventListener('click',event=>{
+  const button=event.target.closest('#bottomMenuSettingsButton');if(!button)return;
+  const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';if(viewer)return;
+  const allowed=state.cityContextReady&&state.activeCityId;
+  if(!allowed)return;
+  const admin=isAdmin();
+  const options=[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa de patrulhamento']];
+  const key='cadastro-bottom-menu-v1:'+String(state.session?.user?.id||'anonymous');
+  let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+  const defaults=['people','vehicles','warrants','patrolMap'];
+  const current=saved.length>=2?saved:defaults.filter(id=>options.some(([option])=>option===id));
+  const markup='<div class="dialog-inner"><div class="dialog-head"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Menu do rodapé</h2></div><button class="close" type="button" data-close aria-label="Fechar">×</button></div><p class="muted">Escolha de 2 a 5 atalhos para aparecerem no menu inferior deste dispositivo.</p><div class="bottom-menu-options">'+options.map(([id,name])=>'<label class="bottom-menu-option"><input type="checkbox" value="'+id+'" '+(current.includes(id)?'checked':'')+'><span>'+name+'</span></label>').join('')+'</div><p class="bottom-menu-feedback" role="status" aria-live="polite"></p><div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancelar</button><button class="button primary" type="button" data-bottom-menu-save>Salvar seleção</button></div></div>';
+  renderRecordDialog(markup);
+  const dialog=$('#recordDialog');dialog.querySelectorAll('[data-close]').forEach(el=>el.onclick=()=>dialog.close());
+  dialog.querySelector('[data-bottom-menu-save]').onclick=()=>{
+    const selected=[...dialog.querySelectorAll('.bottom-menu-option input:checked')].map(input=>input.value);
+    if(selected.length<2||selected.length>5){dialog.querySelector('.bottom-menu-feedback').textContent='Selecione no mínimo 2 e no máximo 5 abas.';return}
+    try{localStorage.setItem(key,JSON.stringify(selected))}catch{dialog.querySelector('.bottom-menu-feedback').textContent='Não foi possível salvar a preferência neste dispositivo.';return}
+    dialog.close();nav();toast('Menu inferior personalizado com sucesso.');
+  };
+  showTrackedDialog(dialog);
+});
+
 async function changeActiveCity(cityId){
   if(!cityId||cityId===state.activeCityId)return;
   const selector=$('#citySwitcher');if(selector)selector.disabled=true;
