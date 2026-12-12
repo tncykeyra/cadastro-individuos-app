@@ -18,7 +18,7 @@ export function formatProductivityWhatsApp(report) {
     `RSO: ${report.rso||'Não informado'}`,
     '*Equipe:*',team||'Não informada',
     '*Indicadores:*',...(lines.length?lines:['• Sem lançamentos']),
-    `• Entorpecentes: ${Number(metrics.drugs_grams)||0} g`,
+    `• Entorpecentes: ${(Number(metrics.drugs_grams)||0).toLocaleString('pt-BR')} g`,
     `*PONTUAÇÃO TOTAL: ${totalPoints(metrics).toLocaleString('pt-BR')} pontos*`,
     report.notes?('*Observações:*\n'+report.notes):''
   ].filter(Boolean).join('\n');
@@ -60,7 +60,7 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   const {data,error}=await client.from('operational_productivity_reports').select('id,rso,team,metrics,notes,total_points,created_at,expires_at').eq('user_id',userId).eq('city_id',cityId).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
   if(error) throw error;
   const reports=data||[];
-  const root=document.querySelector('#mainContent');
+  const root=document.querySelector('#mainContent .legacy-react-content')||document.querySelector('#mainContent');
   if(!root) return;
   const reportMarkup=reports.length?`<section class="productivity-history"><h2>Relatórios recentes</h2>${reports.map((item,index)=>`<button type="button" class="productivity-history-item" data-open-report="${esc(item.id)}"><span><strong>${esc(item.rso||'RSO não informado')}</strong><small>${new Date(item.created_at).toLocaleString('pt-BR')} · expira ${new Date(item.expires_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small></span><b>${Number(item.total_points||totalPoints(item.metrics)).toLocaleString('pt-BR')} pts</b><span>${index===0?'Continuar':'Abrir'} ›</span></button>`).join('')}</section>`:'<p class="productivity-empty">Nenhum relatório ativo nas últimas 24 horas.</p>';
   root.innerHTML=`<div class="productivity-page"><header class="productivity-intro"><span class="productivity-eyebrow">LENÇÓIS PAULISTA</span><h1>Produtividade Operacional</h1><p>Registre a produção da equipe, acompanhe a pontuação e compartilhe o resumo.</p></header>
