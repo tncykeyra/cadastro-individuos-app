@@ -49,6 +49,7 @@
 .react-user strong { font-size: 12px; }
 .react-user small { margin-top: 3px; color: var(--react-muted); font-size: 10px; }
 .react-icon-button, .react-logout { min-height: 36px; padding: 0 10px; border: 1px solid var(--react-line); border-radius: 7px; color: var(--react-ink); background: var(--react-surface); cursor: pointer; }
+.react-theme-toggle{display:grid;place-items:center;width:40px;min-width:40px;height:40px;padding:0}.react-theme-icon,.react-theme-icon svg{display:block;width:22px;height:22px;min-width:22px}.react-theme-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .react-content { max-width: 1440px; margin: 0 auto; padding: 34px 30px 60px; }
 .react-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 25px; }
 .react-page-heading h1 { margin: 7px 0 5px; font-size: clamp(23px, 3vw, 29px); letter-spacing: -.04em; }
