@@ -63,7 +63,7 @@ test('menu lateral abre com gesto horizontal da borda esquerda no mobile', () =>
 
 test('cache, versão e seletor acessível de densidade são atualizados', () => {
   assert.match(index, /styles\.css\?v=193/);
-  assert.match(serviceWorker, /cadastro-app-shell-v246/);
+  assert.match(serviceWorker, /cadastro-app-shell-v247/);
   assert.match(JSON.parse(pkg).version, /^\d+\.\d+\.\d+$/, 'a versão deve acompanhar o package.json');
   assert.doesNotMatch(index, /card-density-control/);
 });
@@ -74,5 +74,5 @@ test('personalização do menu inferior fica no menu lateral e não no cabeçalh
   assert.match(component, /showCustomize/);
   assert.match(main, /showCustomize:allowed&&!viewer/);
   assert.doesNotMatch(main, /bottomSettingsButton=\$\('#bottomMenuSettingsButton'\)/);
-  assert.match(main, /event\.target\.closest\('#bottomMenuSettingsButton'\)/);
+  assert.match(main, /event\.target\.closest\('#bottomMenuSettingsButton'\)/);\n  assert.match(component, /Personalizar menus/);\n  assert.match(main, /cadastro-side-menu-v1:/);\n  assert.match(main, /data-menu-list=\\\"side\\\"/);\n  assert.match(main, /data-menu-list=\\\\?['\\\"]bottom/);\n  assert.match(main, /dragstart/);\n  assert.match(main, /dragover/);\n  assert.match(main, /data-menu-add/);\n  assert.match(main, /data-menu-remove/);\n  assert.match(main, /Salvar organização/);\n  assert.doesNotMatch(main, /Mapa de patrulhamento/);
 });
