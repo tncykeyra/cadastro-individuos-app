@@ -87,6 +87,9 @@ test('indicadores exibem controles funcionais de mais e menos com limite zero',a
  assert.match(source,/data-metric-step="\$\{key\}"/);
  assert.match(source,/data-delta="-1"/);
  assert.match(source,/data-delta="1"/);
+ assert.match(source,/const metricKey=metricStep\.dataset\.metricStep/);
+ assert.match(source,/form\.elements\['metric_'\+metricKey\]/);
+ assert.doesNotMatch(source,/metricStep\.dataset\.metric(?!Step)/);
  assert.match(source,/Math\.max\(0,current\+\(delta<0\?-1:1\)\)/);
  assert.match(source,/dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
  assert.match(source,/root\.addEventListener\('click',async event=>\{[\s\S]*?\},true\)/);
