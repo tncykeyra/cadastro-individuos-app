@@ -7,7 +7,7 @@ function IconMarkup({ html }) {
   return <span className="react-sidebar-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html || '•' }} />;
 }
 
-function Sidebar({ items = [], cities = [], activeCityId, activeCityName, showTour, onCityChange }) {
+function Sidebar({ items = [], cities = [], activeCityId, activeCityName, showTour, showCustomize, onCityChange }) {
   return <>
     {cities.length > 1 && <div className="react-sidebar-city-switcher">
       <label htmlFor="reactCitySwitcher">Cidade de trabalho</label>
@@ -25,7 +25,7 @@ function Sidebar({ items = [], cities = [], activeCityId, activeCityName, showTo
         <span className="react-sidebar-item-arrow" aria-hidden="true">›</span>
       </Button>)}
     </div>
-    {showTour && <div className="react-sidebar-footer"><Button className="nav-item tour-nav-item react-sidebar-item" type="button" data-open-operator-tour aria-label="Como usar o aplicativo"><span className="react-sidebar-help" aria-hidden="true">?</span><span className="react-sidebar-item-label">Como usar</span><span className="react-sidebar-item-arrow" aria-hidden="true">›</span></Button></div>}
+    {(showCustomize || showTour) && <div className="react-sidebar-footer">{showCustomize && <Button id="bottomMenuSettingsButton" className="nav-item react-sidebar-item react-sidebar-settings-item" type="button" title="Personalizar menu inferior" aria-label="Personalizar menu inferior"><span className="react-sidebar-help react-sidebar-settings-icon" aria-hidden="true">☷</span><span className="react-sidebar-item-label">Personalizar menu inferior</span><span className="react-sidebar-item-arrow" aria-hidden="true">›</span></Button>}{showTour && <Button className="nav-item tour-nav-item react-sidebar-item" type="button" data-open-operator-tour aria-label="Como usar o aplicativo"><span className="react-sidebar-help" aria-hidden="true">?</span><span className="react-sidebar-item-label">Como usar</span><span className="react-sidebar-item-arrow" aria-hidden="true">›</span></Button>}</div>}
   </>;
 }
 
