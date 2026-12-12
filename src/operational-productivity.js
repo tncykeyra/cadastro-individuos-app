@@ -3,7 +3,7 @@ const POINTS = [
   ['weapons','Armas de fogo apreendidas',250],['cap','Presos por crimes CAP',200],['maria_penha','Presos – Maria da Penha',100],
   ['other_occurrences','Presos por outros crimes',100],['theft_receptacle','Presos por furto/receptação em geral',150],
   ['metals','Presos por furto/receptação de metais',200],['convicted','Condenados capturados',40],['ait','AIT geral (exceto som e revelia)',10],
-  ['sound','AIT por som/descarga livre/equipamento em desacordo',30],['boe_social','BOe sociais (A98, C01, C04)',30],['boe_general','BOe gerais',20],
+  ['sound','AIT por som, descarga livre ou equipamento em desacordo',30],['boe_social','BOe sociais (A98, C01, C04)',30],['boe_general','BOe gerais',20],
   ['copom','Ocorrências despachadas pelo COPOM',5]
 ];
 const blankTeam = () => [{re:'',name:'',rank:''},{re:'',name:'',rank:''}];
