@@ -84,7 +84,8 @@ test('miniaturas de cards ficam permanentes em 480px e prévias melhores são te
 
 
 test('mapa de patrulhamento aparece na navegação inferior real para usuários autorizados', () => {
-  assert.match(main, /const bottomItems=allowed\?\(viewer\?\[\['people','Indivíduos'\],\['vehicles','Veículos'\],\['patrolMap','Mapa'\]\]:\[\['people','Indivíduos'\],\['vehicles','Veículos'\],\['warrants','Mandados'\],\['patrolMap','Mapa'\]\]\):\[\];/);
+  assert.match(main, /const defaultBottomIds=viewer\?\['people','vehicles','patrolMap'\]:\['people','vehicles','warrants','patrolMap'\];/);
+  assert.match(main, /const bottomItems=\(selectedBottomIds\.length>=2\?selectedBottomIds:defaultBottomIds/);
   assert.match(main, /patrolMap:uiIcon\('map'\)/);
   assert.match(main, /else if\(state\.page==='patrolMap'\)/);
   assert.doesNotMatch(main, /state\.page==='patrolMap'&&!isMasterAdmin\(\)/);
