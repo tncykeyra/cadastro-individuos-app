@@ -26,20 +26,28 @@ export const totalPoints = metrics => POINTS.reduce((sum,[key,,points])=>sum+Mat
 export function formatProductivityWhatsApp(report) {
   const team=(report.team||[]).map((person,index)=>`${index+1}. ${[person.rank,person.name].filter(Boolean).join(' ')||'Nome e graduação não informados'} — RE ${person.re||'não informado'}`).join('\n');
   const metrics=report.metrics||{};
-  const lines=POINTS.filter(([key])=>Number(metrics[key])>0).map(([key,label,points])=>`• ${label}: ${Number(metrics[key])} × ${points} pts = ${Number(metrics[key])*points} pts`);
+  const lines=POINTS.filter(([key])=>Number(metrics[key])>0).map(([key,label])=>{
+    const quantity=Number(metrics[key]);
+    const talhao=String(metrics[key+'_talhao']||'').trim();
+    return `• ${label}: ${quantity}${talhao?' — Talão BOe: '+talhao:''}`;
+  });
+  const drugNames={marijuana:'Maconha',cocaine:'Cocaína',crack:'Crack',other:String(metrics.drugs_other_type||'Outro')};
+  const drugs=['marijuana','cocaine','crack','other'].filter(key=>metrics.drugs_types?.[key]).map(key=>{
+    const grams=Number(metrics['drugs_'+key])||0;
+    return `• ${drugNames[key]}: ${grams.toLocaleString('pt-BR')} g`;
+  });
   return [
     '*PRODUTIVIDADE OPERACIONAL*',
     `RSO: ${report.rso||'Não informado'}`,
     '*Equipe:*',team||'Não informada',
-    '*Indicadores:*',...(lines.length?lines:['• Sem lançamentos']),
-    `• Entorpecentes: ${(Number(metrics.drugs_grams)||0).toLocaleString('pt-BR')} g`,
-    `*PONTUAÇÃO TOTAL: ${totalPoints(metrics).toLocaleString('pt-BR')} pontos*`,
+    '*Resultados registrados:*',...(lines.length?lines:['• Nenhum indicador lançado']),
+    ...(drugs.length?['*Entorpecentes apreendidos:*',...drugs]:[]),
     report.notes?('*Observações:*\n'+report.notes):''
   ].filter(Boolean).join('\n');
 }
 function metricRows(metrics) {
   return POINTS.map(([key,label,points])=>`<article class="productivity-metric-card">
-    <strong class="productivity-metric-title">${label} · ${points} pontos</strong>
+    <strong class="productivity-metric-title">${label}</strong>
     <small class="productivity-metric-description">${DESCRIPTIONS[key]}</small>
     <div class="productivity-counter" role="group" aria-label="Ajustar quantidade: ${label}">
       <button type="button" class="productivity-counter-button" data-metric-step="${key}" data-delta="-1" aria-label="Diminuir ${label}">−</button>
@@ -73,7 +81,6 @@ function editor(report) {
   return `<section class="productivity-editor">
     <div class="productivity-section-head"><div><span class="productivity-eyebrow">LANÇAMENTO OPERACIONAL</span><h2>${report.id?'Continuar relatório':'Novo relatório'}</h2></div><span class="productivity-expiry">Validade: 24 horas</span></div>
     <form id="productivityForm" data-report-id="${esc(report.id||'')}">
-      <p class="productivity-form-note">A pontuação integral do lançamento será atribuída uma vez a cada integrante informado.</p>
       <label class="productivity-field">Nº do RSO<small>Informe o número do Registro de Serviço Operacional, quando houver.</small><input name="rso" maxlength="80" value="${esc(report.rso)}" placeholder="Número do RSO"></label>
       <div class="productivity-section-head"><h3>Composição da equipe</h3><button type="button" class="button secondary small" data-add-member>+ Integrante</button></div>
       <div id="productivityTeam">${teamRows(team)}</div>
@@ -81,7 +88,6 @@ function editor(report) {
       <div class="productivity-metrics">${metricRows(metrics)}</div>
       ${drugFields(metrics)}
       <label class="productivity-field">Observações<textarea name="notes" rows="3" maxlength="3000" placeholder="Informações complementares">${esc(report.notes)}</textarea></label>
-      <div class="productivity-total"><span>Pontuação total</span><strong id="productivityTotal">${totalPoints(metrics).toLocaleString('pt-BR')} pts</strong></div>
       <div class="productivity-actions"><button class="button" type="submit">Registrar produtividade</button><button class="button secondary" type="button" data-copy-productivity>Copiar para WhatsApp</button></div>
     </form>
   </section>`;
@@ -97,8 +103,8 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   const reports=data||[];
   const root=document.querySelector('#mainContent .legacy-react-content')||document.querySelector('#mainContent');
   if(!root) return;
-  const reportMarkup=reports.length?`<section class="productivity-history"><h2>Relatórios recentes</h2>${reports.map((item,index)=>`<button type="button" class="productivity-history-item" data-open-report="${esc(item.id)}"><span><strong>${esc(item.rso||'RSO não informado')}</strong><small>${new Date(item.created_at).toLocaleString('pt-BR')} · expira ${new Date(item.expires_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small></span><b>${Number(item.total_points||totalPoints(item.metrics)).toLocaleString('pt-BR')} pts</b><span>${index===0?'Continuar':'Abrir'} ›</span></button>`).join('')}</section>`:'<p class="productivity-empty">Nenhum relatório ativo nas últimas 24 horas.</p>';
-  root.innerHTML=`<div class="productivity-page"><header class="productivity-intro"><span class="productivity-eyebrow">LENÇÓIS PAULISTA</span><h1>Produtividade Operacional</h1><p>Registre a produção da equipe, acompanhe a pontuação e compartilhe o resumo.</p></header>
+  const reportMarkup=reports.length?`<section class="productivity-history"><h2>Relatórios recentes</h2>${reports.map((item,index)=>`<button type="button" class="productivity-history-item" data-open-report="${esc(item.id)}"><span><strong>${esc(item.rso||'RSO não informado')}</strong><small>${new Date(item.created_at).toLocaleString('pt-BR')} · expira ${new Date(item.expires_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small></span><span>${index===0?'Continuar':'Abrir'} ›</span></button>`).join('')}</section>`:'<p class="productivity-empty">Nenhum relatório ativo nas últimas 24 horas.</p>';
+  root.innerHTML=`<div class="productivity-page"><header class="productivity-intro"><span class="productivity-eyebrow">LENÇÓIS PAULISTA</span><h1>Produtividade Operacional</h1><p>Registre os resultados da equipe e compartilhe as informações do serviço.</p></header>
   <section class="productivity-choice"><h2>Como deseja iniciar?</h2><p>Os relatórios ficam disponíveis por 24 horas a partir da criação. Abrir ou editar não reinicia esse prazo.</p><div class="productivity-choice-actions"><button type="button" class="button" data-new-report>Novo relatório</button>${reports.length?'<button type="button" class="button secondary" data-continue-report="'+esc(reports[0].id)+'">Continuar último relatório</button>':''}</div></section>
   <div id="productivityEditorHost"></div>${reportMarkup}</div>`;
   let activeReport=null;
@@ -133,7 +139,7 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
     const remove=event.target.closest('[data-remove-member]');
     if(remove&&activeReport){const form=root.querySelector('#productivityForm');const team=readTeam(form);team.splice(Number(remove.dataset.removeMember),1);activeReport.team=team;root.querySelector('#productivityTeam').innerHTML=teamRows(team);return;}
     if(event.target.closest('[data-copy-productivity]')){const report=readForm(root.querySelector('#productivityForm'));try{await navigator.clipboard.writeText(formatProductivityWhatsApp(report));toast('Resumo copiado para compartilhar no WhatsApp.')}catch{toast('Não foi possível copiar o resumo neste dispositivo.')} }
-  });
+  },true);
   root.addEventListener('input',event=>{if(event.target.matches('[data-metric]'))updateTotal(root.querySelector('#productivityForm'))});
   root.addEventListener('submit',async event=>{
     if(event.target.id!=='productivityForm')return;
@@ -156,5 +162,5 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
     metrics.drugs_grams=drugTypes.reduce((sum,key)=>sum+(Number(metrics['drugs_'+key])||0),0);
     return {id:form.dataset.reportId||null,rso:form.elements.rso.value.trim(),team:readTeam(form),metrics,notes:form.elements.notes.value.trim()};
   }
-  function updateTotal(form){if(!form)return;const metrics={...blankMetrics()};for(const [key] of POINTS)metrics[key]=Math.max(0,Number(form.elements['metric_'+key]?.value)||0);const total=form.querySelector('#productivityTotal');if(total)total.textContent=totalPoints(metrics).toLocaleString('pt-BR')+' pts';}
+  function updateTotal(form){if(!form)return;}
 }
