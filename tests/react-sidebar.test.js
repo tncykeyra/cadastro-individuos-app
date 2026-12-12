@@ -62,8 +62,8 @@ test('menu lateral abre com gesto horizontal da borda esquerda no mobile', () =>
 });
 
 test('cache, versão e seletor acessível de densidade são atualizados', () => {
-  assert.match(index, /styles\.css\?v=194/);
-  assert.match(serviceWorker, /cadastro-app-shell-v247/);
+  assert.match(index, /styles\.css\?v=195/);
+  assert.match(serviceWorker, /cadastro-app-shell-v248/);
   assert.match(JSON.parse(pkg).version, /^\d+\.\d+\.\d+$/, 'a versão deve acompanhar o package.json');
   assert.doesNotMatch(index, /card-density-control/);
 });
@@ -84,4 +84,7 @@ test('personalização dos menus permite ordenar, incluir e remover serviços', 
   assert.match(main, /Salvar organização/);
   assert.match(main, /bottom.length>=5/);
   assert.doesNotMatch(main, /Mapa de patrulhamento/);
+  assert.match(main, /id==='productivity'\?'Produtividade':name/);
+  assert.match(main, /\$\('#bottomNav'\)\.innerHTML=renderItems\(bottomItems\)/);
+  assert.match(main, /productivity:'Produtividade Operacional'/);
 });
