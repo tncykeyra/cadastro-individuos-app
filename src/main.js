@@ -199,7 +199,7 @@ function nav(){
   const menuToggle=$('#menuToggle');
   if(menuToggle)menuToggle.setAttribute('aria-label',hasMasterActivity?'Abrir menu. Há atividades aguardando revisão.':'Abrir menu');
   const getNavItems=(items,sidebar=false)=>items.map(([id,name])=>{const alertCount=!sidebar?0:id==='people'&&admin?Number(state.pendingIdentityCount)||0:id==='warrants'&&admin?Number(state.pendingWarrantReviewCount)||0:id==='vehicles'&&admin?Number(state.pendingVehiclePlateCount)||0:id==='team'&&master?Number(state.masterActivityPendingCount)||0:0;const alertLabel=id==='team'?'Atividades pendentes para revisão do administrador master':id==='people'?'Sugestões de nome ou CPF pendentes':id==='vehicles'?'Sugestões de placa pendentes':'Revisões de mandados pendentes';const iconHtml=icon[id]||uiIcon('file');return {id,name,iconHtml,showAlert:alertCount>0,alertCount,alertLabel}});
-  const renderItems=(items)=>getNavItems(items).map(({id,name,iconHtml})=>'<button class="nav-item '+(state.page===id?'active':'')+'" data-page="'+id+'"><span class="nav-icon">'+iconHtml+'</span><span>'+name+'</span></button>').join('');
+  const renderItems=(items)=>getNavItems(items).map(({id,name,iconHtml})=>{const displayName=id==='productivity'?'Produtividade':name;return '<button class="nav-item '+(state.page===id?'active':'')+'" data-page="'+id+'"><span class="nav-icon">'+iconHtml+'</span><span>'+displayName+'</span></button>'}).join('');
   const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems(sideItems,true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,showCustomize:allowed&&!viewer,onCityChange:changeActiveCity});
   $('#bottomNav').innerHTML=renderItems(bottomItems);
   $('#pageTitle').textContent=state.selected?(state.page==='people'?'Detalhes do indivíduo':state.page==='vehicles'?'Detalhes do veículo':label[state.page]||'Mandados'):label[state.page]||'Indivíduos';
@@ -4021,7 +4021,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=194',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=195',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
