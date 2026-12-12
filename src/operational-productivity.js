@@ -3,7 +3,7 @@ const POINTS = [
   ['weapons','Armas',250],['cap','CAP',200],['maria_penha','Maria da Penha',100],
   ['other_occurrences','Outras ocorrências',100],['theft_receptacle','Furto/receptação',150],
   ['metals','Metais',200],['convicted','Condenados',40],['ait','AIT geral',10],
-  ['sound','Som',30],['boe_social','BOe sociais',30],['boe_general','BOe gerais',20],
+  ['sound','AIT por som/descarga livre/equipamento em desacordo',30],['boe_social','BOe sociais',30],['boe_general','BOe gerais',20],
   ['copom','COPOM',5]
 ];
 const blankTeam = () => [{re:'',name:'',rank:''},{re:'',name:'',rank:''}];
@@ -17,14 +17,14 @@ const DESCRIPTIONS = {
  metals:'FLAGRANTE de furto/receptação de materiais nobres: informar a quantidade de pessoas presas por furto de fios ou materiais como cobre, prata e bronze.',
  convicted:'Informar prisões de pessoas com mandado judicial em aberto. Quantidade de condenados recapturados no serviço.',
  ait:'Elaboração de Autos de Infração de Trânsito, exceto revelia e som automotivo/escapamento de motocicleta. Informar a quantidade de AIT elaborados.',
- sound:'Elaboração de AIT específico de som automotivo e/ou escapamento de motocicletas. Informar a quantidade nos artigos 228 e 230, incisos X e XI, do CTB.',
+ sound:'Quantidade de AIT lavrados por som, descarga livre ou equipamento obrigatório em desacordo com a legislação.',
  boe_social:'Quantidade de BOe lavrados em ocorrências de C01, C04 ou A98 durante o turno de serviço.',
  boe_general:'Quantidade de BOe lavrados durante o turno de serviço, exceto os lavrados por C01, C04 e A98. Não contabilizar aqui os BOe sociais.',
  copom:'Quantidade de ocorrências atendidas pelas equipes de USA durante o turno de serviço, considerando somente as geradas com despacho pelo COPOM.'
 };
 export const totalPoints = metrics => POINTS.reduce((sum,[key,,points])=>sum+Math.max(0,Number(metrics?.[key])||0)*points,0);
 export function formatProductivityWhatsApp(report) {
-  const team=(report.team||[]).map((person,index)=>`${index+1}. ${person.rank||'Graduação não informada'} ${person.name||'Nome não informado'} — RE ${person.re||'não informado'}`).join('\n');
+  const team=(report.team||[]).map((person,index)=>`${index+1}. ${[person.rank,person.name].filter(Boolean).join(' ')||'Nome e graduação não informados'} — RE ${person.re||'não informado'}`).join('\n');
   const metrics=report.metrics||{};
   const lines=POINTS.filter(([key])=>Number(metrics[key])>0).map(([key,label,points])=>`• ${label}: ${Number(metrics[key])} × ${points} pts = ${Number(metrics[key])*points} pts`);
   return [
@@ -59,9 +59,8 @@ function drugFields(metrics) {
 }
 function teamRows(team) {
   return team.map((person,index)=>`<div class="productivity-team-row" data-team-row="${index}">
-    <label>RE<input name="team_re_${index}" maxlength="20" pattern="[0-9]{6}-[0-9]" title="Use o formato 131408-4" required value="${esc(person.re)}" placeholder="131408-4"></label>
-    <label>Nome<input name="team_name_${index}" maxlength="100" required value="${esc(person.name)}" placeholder="Nome completo"></label>
-    <label>Graduação<input name="team_rank_${index}" maxlength="40" required value="${esc(person.rank)}" placeholder="Cabo"></label>
+    <label>Nome e graduação<input name="team_name_${index}" maxlength="140" required value="${esc([person.rank,person.name].filter(Boolean).join(' ')||person.name)}" placeholder="Graduação e nome completo"></label>
+    <label>RE<input name="team_re_${index}" maxlength="20" pattern="[0-9]{6}-[0-9]" title="Informe o RE no formato 000000-0" required value="${esc(person.re)}" placeholder=""></label>
     ${index>1?'<button type="button" class="button secondary small" data-remove-member="'+index+'">Remover</button>':''}
   </div>`).join('');
 }
@@ -121,7 +120,7 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   root.addEventListener('input',event=>{if(event.target.matches('[data-metric]'))updateTotal(root.querySelector('#productivityForm'))});
   root.addEventListener('submit',async event=>{
     if(event.target.id!=='productivityForm')return;
-    event.preventDefault();const form=event.target,report=readForm(form);const invalidMember=report.team.find(person=>!/^\d{6}-\d$/.test(person.re)||!person.name||!person.rank);if(invalidMember){toast('Confira RE (formato 131408-4), nome e graduação de todos os integrantes.');return;}const save=form.querySelector('[type="submit"]');save.disabled=true;
+    event.preventDefault();const form=event.target,report=readForm(form);const invalidMember=report.team.find(person=>!/^\d{6}-\d$/.test(person.re)||!person.name);if(invalidMember){toast('Confira o RE, o nome e a graduação de todos os integrantes.');return;}const save=form.querySelector('[type="submit"]');save.disabled=true;
     try{
       const payload={rso:report.rso,team:report.team,metrics:report.metrics,notes:report.notes,total_points:totalPoints(report.metrics)};
       const query=report.id?client.from('operational_productivity_reports').update(payload).eq('id',report.id):client.from('operational_productivity_reports').insert(payload);
