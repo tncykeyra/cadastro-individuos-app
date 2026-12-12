@@ -121,7 +121,7 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   root.addEventListener('input',event=>{if(event.target.matches('[data-metric]'))updateTotal(root.querySelector('#productivityForm'))});
   root.addEventListener('submit',async event=>{
     if(event.target.id!=='productivityForm')return;
-    event.preventDefault();const form=event.target,report=readForm(form);if(!report.rso){toast('Informe o RSO.');form.elements.rso.focus();return;}const invalidMember=report.team.find(person=>!/^\d{6}-\d$/.test(person.re)||!person.name||!person.rank);if(invalidMember){toast('Confira RE (formato 131408-4), nome e graduação de todos os integrantes.');return;}const save=form.querySelector('[type="submit"]');save.disabled=true;
+    event.preventDefault();const form=event.target,report=readForm(form);const invalidMember=report.team.find(person=>!/^\d{6}-\d$/.test(person.re)||!person.name||!person.rank);if(invalidMember){toast('Confira RE (formato 131408-4), nome e graduação de todos os integrantes.');return;}const save=form.querySelector('[type="submit"]');save.disabled=true;
     try{
       const payload={rso:report.rso,team:report.team,metrics:report.metrics,notes:report.notes,total_points:totalPoints(report.metrics)};
       const query=report.id?client.from('operational_productivity_reports').update(payload).eq('id',report.id):client.from('operational_productivity_reports').insert(payload);
