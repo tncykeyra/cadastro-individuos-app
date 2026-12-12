@@ -28,9 +28,9 @@ function metricRows(metrics) {
 }
 function teamRows(team) {
   return team.map((person,index)=>`<div class="productivity-team-row" data-team-row="${index}">
-    <label>RE<input name="team_re_${index}" maxlength="20" value="${esc(person.re)}" placeholder="131408-4"></label>
-    <label>Nome<input name="team_name_${index}" maxlength="100" value="${esc(person.name)}" placeholder="Nome completo"></label>
-    <label>Graduação<input name="team_rank_${index}" maxlength="40" value="${esc(person.rank)}" placeholder="Cabo"></label>
+    <label>RE<input name="team_re_${index}" maxlength="20" pattern="[0-9]{6}-[0-9]" title="Use o formato 131408-4" required value="${esc(person.re)}" placeholder="131408-4"></label>
+    <label>Nome<input name="team_name_${index}" maxlength="100" required value="${esc(person.name)}" placeholder="Nome completo"></label>
+    <label>Graduação<input name="team_rank_${index}" maxlength="40" required value="${esc(person.rank)}" placeholder="Cabo"></label>
     ${index>1?'<button type="button" class="button secondary small" data-remove-member="'+index+'">Remover</button>':''}
   </div>`).join('');
 }
@@ -39,7 +39,7 @@ function editor(report) {
   return `<section class="productivity-editor">
     <div class="productivity-section-head"><div><span class="productivity-eyebrow">LANÇAMENTO OPERACIONAL</span><h2>${report.id?'Continuar relatório':'Novo relatório'}</h2></div><span class="productivity-expiry">Validade: 24 horas</span></div>
     <form id="productivityForm" data-report-id="${esc(report.id||'')}">
-      <label class="productivity-field">RSO<input name="rso" maxlength="80" value="${esc(report.rso)}" placeholder="Número do RSO"></label>
+      <label class="productivity-field">RSO<input name="rso" maxlength="80" required value="${esc(report.rso)}" placeholder="Número do RSO"></label>
       <div class="productivity-section-head"><h3>Composição da equipe</h3><button type="button" class="button secondary small" data-add-member>+ Integrante</button></div>
       <div id="productivityTeam">${teamRows(team)}</div>
       <div class="productivity-section-head"><h3>Indicadores de produtividade</h3><span class="productivity-note">Use + e − para lançar quantidades</span></div>
@@ -84,7 +84,7 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   root.addEventListener('input',event=>{if(event.target.name==='drugs_grams')updateTotal(root.querySelector('#productivityForm'))});
   root.addEventListener('submit',async event=>{
     if(event.target.id!=='productivityForm')return;
-    event.preventDefault();const form=event.target,report=readForm(form);const save=form.querySelector('[type="submit"]');save.disabled=true;
+    event.preventDefault();const form=event.target,report=readForm(form);if(!report.rso){toast('Informe o RSO.');form.elements.rso.focus();return;}const invalidMember=report.team.find(person=>!/^\\d{6}-\\d$/.test(person.re)||!person.name||!person.rank);if(invalidMember){toast('Confira RE (formato 131408-4), nome e graduação de todos os integrantes.');return;}const save=form.querySelector('[type="submit"]');save.disabled=true;
     try{
       const payload={rso:report.rso,team:report.team,metrics:report.metrics,notes:report.notes,total_points:totalPoints(report.metrics)};
       const query=report.id?client.from('operational_productivity_reports').update(payload).eq('id',report.id):client.from('operational_productivity_reports').insert(payload);
