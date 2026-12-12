@@ -23,12 +23,17 @@ jobs:
             echo "::error::Configure o secret SUPABASE_ACCESS_TOKEN no repositório."
             exit 1
           fi
-      - name: Aplicar migration no banco remoto
+      - name: Aplicar migrations no banco remoto
         run: |
-          jq -n --rawfile query supabase/migrations/20261212160000_operational_productivity_expiry_cron.sql '{query: $query}' > /tmp/supabase-query.json
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --url "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
-            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data-binary @/tmp/supabase-query.json
+          set -euo pipefail
+          for migration in \
+            supabase/migrations/20261212150000_operational_productivity_reports.sql \
+            supabase/migrations/20261212160000_operational_productivity_expiry_cron.sql; do
+            jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
+            curl --fail-with-body --silent --show-error \
+              --request POST \
+              --url "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+              --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              --header "Content-Type: application/json" \
+              --data-binary @/tmp/supabase-query.json
+          done
