@@ -38,3 +38,25 @@ test('formulário apresenta campos RSO, talão BOe por indicador e tipos de ento
  assert.match(source,/Registrar produtividade/);
  assert.match(source,/metrics\.drugs_grams=drugTypes\.reduce/);
 });
+
+
+test('equipe apresenta RE antes do campo ampliado de graduação e nome',async()=>{
+ const source=await readFile(new URL('../src/operational-productivity.js',import.meta.url),'utf8');
+ const css=await readFile(new URL('../src/operational-productivity.css',import.meta.url),'utf8');
+ const reIndex=source.indexOf('class="productivity-re-field"');
+ const nameIndex=source.indexOf('class="productivity-name-field"');
+ assert.ok(reIndex>=0 && nameIndex>reIndex);
+ assert.match(source,/name="team_re_\$\{index\}"/);
+ assert.match(source,/name="team_name_\$\{index\}"/);
+ assert.match(css,/grid-template-columns:minmax\(145px,\.65fr\) minmax\(320px,2\.35fr\) auto/);
+});
+
+test('ícone de tema é atualizado dinamicamente no aplicativo principal e React',async()=>{
+ const main=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+ const app=await readFile(new URL('../src/react/App.jsx',import.meta.url),'utf8');
+ const css=await readFile(new URL('../src/react/react.css',import.meta.url),'utf8');
+ assert.match(main,/button\.innerHTML=uiIcon\(dark\?'sun':'moon'\)/);
+ assert.match(app,/react-theme-toggle/);
+ assert.match(app,/DashboardIcon name=\{theme === 'dark' \? 'sun' : 'moon'\}/);
+ assert.match(css,/react-theme-icon svg/);
+});
