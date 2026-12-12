@@ -69,10 +69,15 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
   let activeReport=null;
   const host=root.querySelector('#productivityEditorHost');
   const open=report=>{activeReport=report;host.innerHTML=editor(report);};
-  root.querySelector('[data-new-report]').addEventListener('click',()=>open(blankReport()));
-  root.querySelector('[data-continue-report]')?.addEventListener('click',()=>open(reports[0]));
-  root.querySelectorAll('[data-open-report]').forEach(button=>button.addEventListener('click',()=>{const item=reports.find(row=>row.id===button.dataset.openReport);if(item)open(item)}));
+  // Os botões do conteúdo legado são convertidos em portais React pelo LegacyPageWorkspace.
+  // Por isso, os comandos precisam usar delegação no contêiner estável, não listeners nos nós originais.
   root.addEventListener('click',async event=>{
+    const newReport=event.target.closest('[data-new-report]');
+    if(newReport){event.preventDefault();open(blankReport());return;}
+    const continueReport=event.target.closest('[data-continue-report]');
+    if(continueReport){event.preventDefault();open(reports[0]);return;}
+    const openReport=event.target.closest('[data-open-report]');
+    if(openReport){event.preventDefault();const item=reports.find(row=>row.id===openReport.dataset.openReport);if(item)open(item);return;}
     const step=event.target.closest('[data-step]');
     if(step){const form=root.querySelector('#productivityForm');if(!form)return;const key=step.dataset.step,input=form.elements.drugs_grams;const output=form.querySelector('[data-value="'+key+'"]');const next=Math.max(0,(Number(output.textContent)||0)+Number(step.dataset.delta));output.textContent=String(next);updateTotal(form);return;}
     const add=event.target.closest('[data-add-member]');
