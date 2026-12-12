@@ -2855,3 +2855,13 @@ body.readonly-viewer .record-edit-actions {
 
 /* O PWA utiliza a opção de instalação do próprio navegador; não exibe botão no cabeçalho. */
 @media (display-mode: browser), (display-mode: standalone) { .topbar > #installButton { display: none !important; } }
+
+
+/* Corrige a sobreposição dos ícones de tema: somente um SVG pode ser exibido. */
+.topbar > #themeToggle.theme-toggle .theme-icon { display: block !important; visibility: visible !important; opacity: 1 !important; }
+:root:not([data-theme="dark"]) .topbar > #themeToggle.theme-toggle .theme-icon-moon,
+:root[data-theme="dark"] .topbar > #themeToggle.theme-toggle .theme-icon-sun {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
