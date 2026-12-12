@@ -41,7 +41,11 @@ function metricRows(metrics) {
   return POINTS.map(([key,label,points])=>`<article class="productivity-metric-card">
     <strong class="productivity-metric-title">${label} · ${points} pontos</strong>
     <small class="productivity-metric-description">${DESCRIPTIONS[key]}</small>
-    <label class="productivity-field"><span class="sr-only">Quantidade de ${label}</span><input name="metric_${key}" data-metric="${key}" type="number" min="0" step="1" value="${Number(metrics[key])||0}" aria-label="Quantidade: ${label}"></label>
+    <div class="productivity-counter" role="group" aria-label="Ajustar quantidade: ${label}">
+      <button type="button" class="productivity-counter-button" data-metric-step="${key}" data-delta="-1" aria-label="Diminuir ${label}">−</button>
+      <label class="productivity-field"><span class="sr-only">Quantidade de ${label}</span><input name="metric_${key}" data-metric="${key}" type="number" min="0" step="1" inputmode="numeric" value="${Number(metrics[key])||0}" aria-label="Quantidade: ${label}"></label>
+      <button type="button" class="productivity-counter-button" data-metric-step="${key}" data-delta="1" aria-label="Aumentar ${label}">+</button>
+    </div>
     <label class="productivity-field"><span class="sr-only">Número do talão do BOe de ${label}</span><input name="talhao_${key}" value="${esc(metrics[key+'_talhao']||'')}" maxlength="80" placeholder="Informe somente o número do talão que compõe o BOe (não é necessário preencher se não houver)"></label>
   </article>`).join('');
 }
@@ -111,6 +115,19 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
     if(openReport){event.preventDefault();const item=reports.find(row=>row.id===openReport.dataset.openReport);if(item)open(item);return;}
     const step=event.target.closest('[data-step]');
     if(step){const form=root.querySelector('#productivityForm');if(!form)return;const key=step.dataset.step,input=form.elements.drugs_grams;const output=form.querySelector('[data-value="'+key+'"]');const next=Math.max(0,(Number(output.textContent)||0)+Number(step.dataset.delta));output.textContent=String(next);updateTotal(form);return;}
+    const metricStep=event.target.closest('[data-metric-step]');
+    if(metricStep){
+      const form=root.querySelector('#productivityForm');
+      if(!form)return;
+      const input=form.elements['metric_'+metricStep.dataset.metric];
+      if(!input)return;
+      const current=Math.max(0,Math.trunc(Number(input.value)||0));
+      const delta=Number(metricStep.dataset.delta);
+      input.value=String(Math.max(0,current+(delta<0?-1:1)));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      updateTotal(form);
+      return;
+    }
     const add=event.target.closest('[data-add-member]');
     if(add&&activeReport){const form=root.querySelector('#productivityForm');const team=readTeam(form);team.push({re:'',name:'',rank:''});activeReport.team=team;const wrap=root.querySelector('#productivityTeam');wrap.innerHTML=teamRows(team);return;}
     const remove=event.target.closest('[data-remove-member]');
