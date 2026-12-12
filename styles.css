@@ -2865,3 +2865,32 @@ body.readonly-viewer .record-edit-actions {
   visibility: hidden !important;
   opacity: 0 !important;
 }
+
+
+/* Formulário de produtividade: estrutura e campos conforme o modelo RSO de referência. */
+.productivity-form-note{margin:8px 0 16px;color:var(--muted);font-size:.9rem;line-height:1.45}
+.productivity-field{display:grid;gap:6px;margin:12px 0;font-weight:650}
+.productivity-field small{font-weight:400;color:var(--muted);line-height:1.4}
+.productivity-field input,.productivity-field textarea,.productivity-metric-card input,.productivity-drug input:not([type="checkbox"]){width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;font-weight:400}
+.productivity-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;margin:12px 0 22px}
+.productivity-metric-card{display:grid;align-content:start;gap:7px;min-width:0}
+.productivity-metric-title{font-size:.96rem;line-height:1.3;color:var(--ink)}
+.productivity-metric-description{font-size:.78rem;line-height:1.35;color:var(--muted);min-height:2.7em}
+.productivity-metric-card .productivity-field{margin:0}
+.productivity-metric-card .productivity-field+ .productivity-field{margin-top:0}
+.productivity-metric-card input{font-size:.9rem}
+.productivity-metric-card input[type=number]{font-variant-numeric:tabular-nums}
+.productivity-drugs{min-width:0;margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:8px}
+.productivity-drugs legend{padding:0 5px;font-weight:700}
+.productivity-drugs>p{margin:0 0 12px;color:var(--muted);font-size:.88rem}
+.productivity-drug-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.productivity-drug{display:grid;gap:8px;min-width:0}
+.productivity-drug>span{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.productivity-drug input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
+.productivity-drug input:not([type=checkbox]){font-size:.88rem}
+.productivity-drug input[type=number]{font-variant-numeric:tabular-nums}
+.productivity-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);font-weight:700}
+.productivity-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.productivity-actions .button{width:100%;border-radius:7px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:700px){.productivity-metrics{grid-template-columns:1fr;gap:15px}.productivity-metric-description{min-height:0}.productivity-drug-grid{grid-template-columns:1fr}.productivity-actions{grid-template-columns:1fr}.productivity-drugs{padding:11px}}
