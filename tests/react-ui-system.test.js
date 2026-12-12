@@ -63,9 +63,9 @@ test('integração mantém ações e contratos de navegação e formulário exis
 });
 
 test('versão e cache foram atualizados e o plano de migração explicita as áreas restantes', () => {
-  assert.equal(JSON.parse(pkg).version, '2.53.57');
+  assert.equal(JSON.parse(pkg).version, '2.53.58');
   assert.match(index, /styles\.css\?v=190/);
-  assert.match(serviceWorker, /cadastro-app-shell-v243/);
+  assert.match(serviceWorker, /cadastro-app-shell-v245/);
   for (const module of ['Autenticação','Cadastro Inteligente','Usuários','Histórico','Veículos de interesse','Fiscalização','ponte de compatibilidade']) {
     assert.ok(roadmap.includes(module), 'área da migração documentada: ' + module);
   }
