@@ -20,6 +20,24 @@ test('gera texto de WhatsApp com RSO, equipe, resultados e sem pontuação',()=>
  assert.match(message,/Apreensão registrada/);
 });
 
+
+test('copia cada entorpecente com sua quantidade individual e ignora a soma geral',()=>{
+ const message=formatProductivityWhatsApp({rso:'RSO 99',team:[],metrics:{
+  drugs_grams:173.5,
+  drugs_types:{marijuana:true,cocaine:true,crack:true,other:true},
+  drugs_marijuana:120,
+  drugs_cocaine:35.5,
+  drugs_crack:12,
+  drugs_other:6,
+  drugs_other_type:' lança-perfume '
+ }});
+ assert.match(message,/Maconha: 120 g/);
+ assert.match(message,/Cocaína: 35,5 g/);
+ assert.match(message,/Crack: 12 g/);
+ assert.match(message,/lança-perfume: 6 g/);
+ assert.doesNotMatch(message,/173,5 g|Total de drogas|Total apreendido/i);
+});
+
 test('ações dos relatórios usam delegação compatível com os botões convertidos em React',async()=>{
  const source=await readFile(new URL('../src/operational-productivity.js',import.meta.url),'utf8');
  assert.match(source,/root\.addEventListener\('click',[\s\S]*?event\.target\.closest\('\[data-new-report\]'\)/);
