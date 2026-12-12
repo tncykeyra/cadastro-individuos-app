@@ -33,7 +33,7 @@ export function formatProductivityWhatsApp(report) {
   });
   // Nunca utilizar drugs_grams no texto: esse campo é apenas um total legado
   // e não representa a quantidade individual de cada substância.
-  const drugNames={marijuana:'Maconha',cocaine:'Cocaína',crack:'Crack',other:String(metrics.drugs_other_type||'Outro')};
+  const drugNames={marijuana:'Maconha',cocaine:'Cocaína',crack:'Crack',other:String(metrics.drugs_other_type||'').trim()||'Outro'};
   const drugKeys=['marijuana','cocaine','crack','other'];
   const drugs=drugKeys.filter(key=>metrics.drugs_types?.[key]).map(key=>{
     const raw=metrics['drugs_'+key];
