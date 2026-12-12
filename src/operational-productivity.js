@@ -1,10 +1,10 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const POINTS = [
-  ['weapons','Armas',250],['cap','CAP',200],['maria_penha','Maria da Penha',100],
-  ['other_occurrences','Outras ocorrências',100],['theft_receptacle','Furto/receptação',150],
-  ['metals','Metais',200],['convicted','Condenados',40],['ait','AIT geral',10],
-  ['sound','AIT por som/descarga livre/equipamento em desacordo',30],['boe_social','BOe sociais',30],['boe_general','BOe gerais',20],
-  ['copom','COPOM',5]
+  ['weapons','Armas de fogo apreendidas',250],['cap','Presos por crimes CAP',200],['maria_penha','Presos – Maria da Penha',100],
+  ['other_occurrences','Presos por outros crimes',100],['theft_receptacle','Presos por furto/receptação em geral',150],
+  ['metals','Presos por furto/receptação de metais',200],['convicted','Condenados capturados',40],['ait','AIT geral (exceto som e revelia)',10],
+  ['sound','AIT por som/descarga livre/equipamento em desacordo',30],['boe_social','BOe sociais (A98, C01, C04)',30],['boe_general','BOe gerais',20],
+  ['copom','Ocorrências despachadas pelo COPOM',5]
 ];
 const blankTeam = () => [{re:'',name:'',rank:''},{re:'',name:'',rank:''}];
 const blankMetrics = () => Object.fromEntries(POINTS.map(([key])=>[key,0]).concat([['drugs_grams',0],['drugs_types',{}],['drugs_other_type','']])); 
