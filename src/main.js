@@ -55,7 +55,7 @@ const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon(
 const FISCALIZATION_CITY_ID='10000000-0000-4000-8000-000000000001';
 const canUseFiscalization=()=>state.activeCityId===FISCALIZATION_CITY_ID;
 const shareIcon=()=>'<svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.1M8.6 13.3l6.8 4.1"/></svg>';
-const label={dashboard:'Painel da cidade',people:'Indivíduos',vehicles:'Veículos',warrants:'Mandados',vehicleInterest:'Veículos de interesse',fiscalization:'Fiscalização',productivity:'Produtividade Operacional',team:'Usuários',history:'Histórico',smart:'Cadastro Inteligente',review:'Revisão Inteligente',maintenance:'Manutenção Inteligente',cities:'Cidades e acessos',patrolMap:'Mapa de patrulhamento'};
+const label={dashboard:'Painel da cidade',people:'Indivíduos',vehicles:'Veículos',warrants:'Mandados',vehicleInterest:'Veículos de interesse',fiscalization:'Fiscalização',productivity:'Produtividade Operacional',team:'Usuários',history:'Histórico',smart:'Cadastro Inteligente',review:'Revisão Inteligente',maintenance:'Manutenção Inteligente',cities:'Cidades e acessos',patrolMap:'Mapa'};
 let identityAlertRoot=null,identityAlertHost=null;
 let recordDialogReactRoot=null;
 function renderRecordDialog(markup){
@@ -169,14 +169,22 @@ function nav(){
   const versionNode=$('.drawer-version');if(versionNode)versionNode.textContent='Versão '+APP_VERSION;
   const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';const allowed=!!state.session&&['operator','admin','master','viewer'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);document.body.classList.toggle('readonly-viewer',viewer);
   const admin=isAdmin(),master=isMasterAdmin();
-  const sideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'], ['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização']]:[]),...(canUseFiscalization()?[['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa de patrulhamento']]):[];
-  const availableBottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa de patrulhamento']]):[];
+  const defaultSideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa']]):[];
+  const availableBottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa']]):[];
   const bottomPreferenceKey='cadastro-bottom-menu-v1:'+String(state.session?.user?.id||'anonymous');
-  let savedBottomItems=[];try{savedBottomItems=JSON.parse(localStorage.getItem(bottomPreferenceKey)||'[]')}catch{}
+  const sidePreferenceKey='cadastro-side-menu-v1:'+String(state.session?.user?.id||'anonymous');
+  let savedBottomItems=[],savedSideItems=[];
+  try{savedBottomItems=JSON.parse(localStorage.getItem(bottomPreferenceKey)||'[]')}catch{}
+  try{savedSideItems=JSON.parse(localStorage.getItem(sidePreferenceKey)||'[]')}catch{}
   const validBottomIds=new Set(availableBottomItems.map(([id])=>id));
-  const selectedBottomIds=savedBottomItems.filter(id=>validBottomIds.has(id));
+  const validSideIds=new Set(defaultSideItems.map(([id])=>id));
+  const selectedBottomIds=Array.isArray(savedBottomItems)?savedBottomItems.filter(id=>validBottomIds.has(id)):[];
+  const selectedSideIds=Array.isArray(savedSideItems)?savedSideItems.filter(id=>validSideIds.has(id)):[];
   const defaultBottomIds=viewer?['people','vehicles','patrolMap']:['people','vehicles','warrants','patrolMap'];
-  const bottomItems=(selectedBottomIds.length>=2?selectedBottomIds:defaultBottomIds.filter(id=>validBottomIds.has(id))).map(id=>availableBottomItems.find(([itemId])=>itemId===id)).filter(Boolean);
+  const bottomIds=selectedBottomIds.length?selectedBottomIds:defaultBottomIds.filter(id=>validBottomIds.has(id));
+  const sideIds=selectedSideIds.length?selectedSideIds:defaultSideItems.map(([id])=>id);
+  const bottomItems=bottomIds.map(id=>availableBottomItems.find(([itemId])=>itemId===id)).filter(Boolean);
+  const sideItems=sideIds.map(id=>defaultSideItems.find(([itemId])=>itemId===id)).filter(Boolean);
   $('#bottomNav').hidden=!allowed;$('#sideNav').hidden=!allowed;$('#menuToggle').hidden=!allowed;$('#drawer').hidden=!allowed;if(!allowed){state.drawerHistory=false;$('#drawer').classList.remove('open')}
   document.body.classList.toggle('auth-mode',!allowed);
   const masterActivityAlert=$('#masterActivityAlert'),hasMasterActivity=master&&Number(state.masterActivityPendingCount)>0;
@@ -201,27 +209,88 @@ function nav(){
 document.addEventListener('click',event=>{
   const button=event.target.closest('#bottomMenuSettingsButton');if(!button)return;
   const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';if(viewer)return;
-  const allowed=state.cityContextReady&&state.activeCityId;
-  if(!allowed)return;
-  const admin=isAdmin();
-  const options=[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa de patrulhamento']];
-  const key='cadastro-bottom-menu-v1:'+String(state.session?.user?.id||'anonymous');
-  let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
-  const defaults=['people','vehicles','warrants','patrolMap'];
-  const current=saved.length>=2?saved:defaults.filter(id=>options.some(([option])=>option===id));
-  const markup='<div class="dialog-inner"><div class="dialog-head"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Menu do rodapé</h2></div><button class="close" type="button" data-close aria-label="Fechar">×</button></div><p class="muted">Escolha de 2 a 5 atalhos para aparecerem no menu inferior deste dispositivo.</p><div class="bottom-menu-options">'+options.map(([id,name])=>'<label class="bottom-menu-option"><input type="checkbox" value="'+id+'" '+(current.includes(id)?'checked':'')+'><span>'+name+'</span></label>').join('')+'</div><p class="bottom-menu-feedback" role="status" aria-live="polite"></p><div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancelar</button><button class="button primary" type="button" data-bottom-menu-save>Salvar seleção</button></div></div>';
-  renderRecordDialog(markup);
-  const dialog=$('#recordDialog');dialog.querySelectorAll('[data-close]').forEach(el=>el.onclick=()=>dialog.close());
-  dialog.querySelector('[data-bottom-menu-save]').onclick=()=>{
-    const selected=[...dialog.querySelectorAll('.bottom-menu-option input:checked')].map(input=>input.value);
-    if(selected.length<2||selected.length>5){dialog.querySelector('.bottom-menu-feedback').textContent='Selecione no mínimo 2 e no máximo 5 abas.';return}
-    try{localStorage.setItem(key,JSON.stringify(selected))}catch{dialog.querySelector('.bottom-menu-feedback').textContent='Não foi possível salvar a preferência neste dispositivo.';return}
-    dialog.close();nav();toast('Menu inferior personalizado com sucesso.');
+  const allowed=state.cityContextReady&&state.activeCityId;if(!allowed)return;
+  const admin=isAdmin(),master=isMasterAdmin();
+  const options=[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa']];
+  const userId=String(state.session?.user?.id||'anonymous');
+  const bottomKey='cadastro-bottom-menu-v1:'+userId,sideKey='cadastro-side-menu-v1:'+userId;
+  const valid=new Set(options.map(([id])=>id));
+  const read=(key)=>{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(id=>valid.has(id)):[]}catch{return []}};
+  let side=read(sideKey),bottom=read(bottomKey);
+  if(!side.length)side=options.map(([id])=>id);
+  if(!bottom.length)bottom=['people','vehicles','warrants','patrolMap'].filter(id=>valid.has(id));
+  let feedback='';
+  const titleById=new Map(options);
+  const escapeHtml=(value)=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const renderRow=(id,origin)=>{
+    const name=escapeHtml(titleById.get(id)||id),target=origin==='side'?'bottom':'side';
+    const targetLabel=target==='bottom'?'Adicionar ao rodapé':'Adicionar ao menu lateral';
+    return '<li class="menu-customizer-item" draggable="true" data-menu-item="'+id+'" data-menu-origin="'+origin+'"><span class="menu-customizer-grip" aria-hidden="true">⠿</span><span class="menu-customizer-name">'+name+'</span><button class="menu-customizer-add" type="button" data-menu-add="'+target+'" data-menu-id="'+id+'" title="'+targetLabel+'" aria-label="'+targetLabel+': '+name+'">+</button><button class="menu-customizer-remove" type="button" data-menu-remove="'+origin+'" data-menu-id="'+id+'" title="Remover do menu" aria-label="Remover '+name+' do menu">×</button><span class="menu-customizer-reorder"><button type="button" data-menu-move="up" data-menu-list="'+origin+'" data-menu-id="'+id+'" aria-label="Mover '+name+' para cima">↑</button><button type="button" data-menu-move="down" data-menu-list="'+origin+'" data-menu-id="'+id+'" aria-label="Mover '+name+' para baixo">↓</button></span></li>';
   };
-  showTrackedDialog(dialog);
-});
-
-async function changeActiveCity(cityId){
+  const renderAvailable=(id)=>{
+    const name=escapeHtml(titleById.get(id)||id);
+    return '<li class="menu-customizer-item menu-customizer-available" draggable="true" data-menu-item="'+id+'" data-menu-origin="available"><span class="menu-customizer-grip" aria-hidden="true">⠿</span><span class="menu-customizer-name">'+name+'</span><button class="menu-customizer-add" type="button" data-menu-add="side" data-menu-id="'+id+'" title="Adicionar ao menu lateral" aria-label="Adicionar '+name+' ao menu lateral">Lateral +</button><button class="menu-customizer-add" type="button" data-menu-add="bottom" data-menu-id="'+id+'" title="Adicionar ao rodapé" aria-label="Adicionar '+name+' ao rodapé">Rodapé +</button></li>';
+  };
+  const renderEditor=()=>{
+    const available=options.map(([id])=>id).filter(id=>!side.includes(id)&&!bottom.includes(id));
+    const markup='<div class="dialog-inner menu-customizer"><div class="dialog-head"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Organizar menus</h2></div><button class="close" type="button" data-close aria-label="Fechar">×</button></div><p class="muted">Arraste os serviços para organizar a ordem. Use os botões para incluir um serviço no outro menu ou removê-lo. As escolhas ficam salvas neste dispositivo e nesta conta.</p><div class="menu-customizer-grid"><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu lateral</h3><span>'+side.length+' serviço(s)</span></div><ol class="menu-customizer-list" data-menu-list="side">'+side.map(id=>renderRow(id,'side')).join('')+'</ol><p class="menu-customizer-empty" '+(side.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu do rodapé</h3><span>'+bottom.length+'/5 atalhos</span></div><ol class="menu-customizer-list" data-menu-list="bottom">'+bottom.map(id=>renderRow(id,'bottom')).join('')+'</ol><p class="menu-customizer-empty" '+(bottom.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section></div><section class="menu-customizer-panel menu-customizer-available-panel"><div class="menu-customizer-heading"><h3>Serviços disponíveis</h3><span>'+available.length+' serviço(s)</span></div><ul class="menu-customizer-list menu-customizer-available-list" data-menu-list="available">'+available.map(renderAvailable).join('')+'</ul><p class="menu-customizer-empty" '+(available.length?'hidden':'')+'>Todos os serviços disponíveis já estão em pelo menos um menu.</p></section><p class="bottom-menu-feedback menu-customizer-feedback" role="status" aria-live="polite">'+escapeHtml(feedback)+'</p><div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancelar</button><button class="button primary" type="button" data-menu-save>Salvar organização</button></div></div>';
+    renderRecordDialog(markup);
+    const dialog=$('#recordDialog');
+    dialog.querySelectorAll('[data-close]').forEach(el=>el.onclick=()=>dialog.close());
+    dialog.querySelectorAll('[data-menu-add]').forEach(el=>el.onclick=()=>{
+      const id=el.dataset.menuId,target=el.dataset.menuAdd,targetList=target==='side'?side:bottom;
+      if(targetList.includes(id))return;
+      if(target==='bottom'&&bottom.length>=5){feedback='O menu do rodapé comporta até 5 atalhos. Remova um serviço antes de adicionar outro.';renderEditor();return}
+      targetList.push(id);feedback='';renderEditor();
+    });
+    dialog.querySelectorAll('[data-menu-remove]').forEach(el=>el.onclick=()=>{
+      const list=el.dataset.menuRemove==='side'?side:bottom,index=list.indexOf(el.dataset.menuId);
+      if(index>=0)list.splice(index,1);feedback='';renderEditor();
+    });
+    dialog.querySelectorAll('[data-menu-move]').forEach(el=>el.onclick=()=>{
+      const list=el.dataset.menuList==='side'?side:bottom,index=list.indexOf(el.dataset.menuId),next=index+(el.dataset.menuMove==='up'?-1:1);
+      if(index<0||next<0||next>=list.length)return;
+      [list[index],list[next]]=[list[next],list[index]];renderEditor();
+    });
+    dialog.querySelectorAll('[data-menu-item]').forEach(el=>el.addEventListener('dragstart',dragEvent=>{
+      dragEvent.dataTransfer?.setData('text/plain',JSON.stringify({id:el.dataset.menuItem,origin:el.dataset.menuOrigin}));
+      if(dragEvent.dataTransfer)dragEvent.dataTransfer.effectAllowed='move';el.classList.add('is-dragging');
+    }));
+    dialog.querySelectorAll('[data-menu-item]').forEach(el=>el.addEventListener('dragend',()=>el.classList.remove('is-dragging')));
+    dialog.querySelectorAll('[data-menu-list]').forEach(listEl=>{
+      listEl.addEventListener('dragover',dragEvent=>{dragEvent.preventDefault();listEl.classList.add('is-drop-target')});
+      listEl.addEventListener('dragleave',dragEvent=>{if(!listEl.contains(dragEvent.relatedTarget))listEl.classList.remove('is-drop-target')});
+      listEl.addEventListener('drop',dragEvent=>{
+        dragEvent.preventDefault();listEl.classList.remove('is-drop-target');
+        let payload;try{payload=JSON.parse(dragEvent.dataTransfer?.getData('text/plain')||'{}')}catch{return}
+        const {id,origin}=payload;if(!valid.has(id))return;
+        if(listEl.dataset.menuList==='available'){
+          if(origin==='side')side=side.filter(item=>item!==id);
+          if(origin==='bottom')bottom=bottom.filter(item=>item!==id);
+        }else{
+          const target=listEl.dataset.menuList,targetList=target==='side'?side:bottom;
+          if(target==='bottom'&&origin!=='bottom'&&bottom.length>=5){feedback='O menu do rodapé comporta até 5 atalhos.';renderEditor();return}
+          if(origin==='side')side=side.filter(item=>item!==id);
+          if(origin==='bottom')bottom=bottom.filter(item=>item!==id);
+          const targetItem=dragEvent.target.closest('[data-menu-item]'),beforeId=targetItem?.dataset.menuItem;
+          const insertAt=beforeId&&targetList.includes(beforeId)?targetList.indexOf(beforeId):targetList.length;
+          targetList.splice(insertAt,0,id);
+        }
+        feedback='';renderEditor();
+      });
+    });
+    dialog.querySelector('[data-menu-save]').onclick=()=>{
+      if(!side.length){feedback='Mantenha pelo menos um serviço no menu lateral.';renderEditor();return}
+      if(!bottom.length){feedback='Mantenha pelo menos um atalho no menu do rodapé.';renderEditor();return}
+      if(bottom.length>5){feedback='O menu do rodapé comporta no máximo 5 atalhos.';renderEditor();return}
+      try{localStorage.setItem(sideKey,JSON.stringify(side));localStorage.setItem(bottomKey,JSON.stringify(bottom))}
+      catch{feedback='Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
+      dialog.close();nav();toast('Menus personalizados com sucesso.');
+    };
+  };
+  renderEditor();
+  showTrackedDialog($('#recordDialog'));
+});async function changeActiveCity(cityId){
   if(!cityId||cityId===state.activeCityId)return;
   const selector=$('#citySwitcher');if(selector)selector.disabled=true;
   closeDrawer();
