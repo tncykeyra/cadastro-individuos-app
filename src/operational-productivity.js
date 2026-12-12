@@ -130,7 +130,8 @@ export async function renderOperationalProductivity(client,{cityId,userId,toast=
     if(metricStep){
       const form=root.querySelector('#productivityForm');
       if(!form)return;
-      const input=form.elements['metric_'+metricStep.dataset.metric];
+      const metricKey=metricStep.dataset.metricStep;
+      const input=form.elements['metric_'+metricKey];
       if(!input)return;
       const current=Math.max(0,Math.trunc(Number(input.value)||0));
       const delta=Number(metricStep.dataset.delta);
