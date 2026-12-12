@@ -11,6 +11,17 @@
 .productivity-field input,.productivity-field textarea,.productivity-team-row input{width:100%;min-width:0;border:1px solid var(--border,#cbd2d5);border-radius:9px;padding:11px;background:var(--input-bg,#fff);color:var(--text,#20272b);font:inherit}
 .productivity-team-row{display:grid;grid-template-columns:minmax(145px,.65fr) minmax(320px,2.35fr) auto;align-items:end;gap:12px;padding:12px;border:1px solid var(--border,#dce1e3);border-radius:12px;margin:10px 0}.productivity-team-row .productivity-name-field{min-width:0}.productivity-team-row .productivity-name-field input{min-height:46px;padding:12px 14px;font-size:1rem}.productivity-team-row .productivity-re-field input{min-height:46px}
 .productivity-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.productivity-metric-card{min-width:0;padding:14px;border:1px solid var(--border,#dce1e3);border-radius:12px;background:var(--surface,#fff)}
+.productivity-metric-title{display:block;line-height:1.35}
+.productivity-metric-description{display:block;color:var(--muted,#68747a);font-size:.76rem;line-height:1.4;margin-top:5px;min-height:2.2em}
+.productivity-counter{display:grid;grid-template-columns:44px minmax(72px,1fr) 44px;align-items:center;gap:8px;margin:12px 0}
+.productivity-counter .productivity-field{margin:0}
+.productivity-counter .productivity-field input{text-align:center;font-size:1.1rem;font-weight:750;min-height:44px}
+.productivity-counter-button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--border,#cbd2d5);border-radius:10px;background:var(--surface-muted,#f1f3f4);color:var(--text,#20272b);font-size:1.55rem;font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
+.productivity-counter-button:active{transform:scale(.96);background:var(--accent-soft,#e8edef)}
+.productivity-counter-button:focus-visible{outline:2px solid var(--accent,#59666d);outline-offset:2px}
+.productivity-metric-card .productivity-field input{min-height:42px}
+.productivity-metric-card .productivity-field:last-child input{font-size:.82rem}
 .productivity-metric{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--border,#dce1e3);border-radius:11px;min-width:0}
 .productivity-metric strong,.productivity-metric small{display:block}.productivity-metric small{font-size:.72rem;color:var(--muted,#68747a);margin-top:3px}
 .productivity-stepper{display:flex;align-items:center;gap:8px;flex-shrink:0}
