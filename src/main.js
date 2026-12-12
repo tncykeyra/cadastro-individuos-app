@@ -170,7 +170,7 @@ function nav(){
   const viewer=state.profile?.role==='viewer'||state.cityRole==='viewer';const allowed=!!state.session&&['operator','admin','master','viewer'].includes(state.profile?.role)&&!(state.cityContextReady&&!state.cities.length);document.body.classList.toggle('readonly-viewer',viewer);
   const admin=isAdmin(),master=isMasterAdmin();
   const defaultSideItems=allowed?(viewer?[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico']]:[]),...(admin?[['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa']]):[];
-  const availableBottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),['patrolMap','Mapa']]):[];
+  const availableBottomItems=allowed?(viewer?[['people','Indivíduos'],['vehicles','Veículos'],['patrolMap','Mapa']]:[['dashboard','Painel da cidade'],['people','Indivíduos'],['vehicles','Veículos'],['warrants','Mandados'],['vehicleInterest','Veículos de interesse'],...(canUseFiscalization()?[['fiscalization','Fiscalização'],['productivity','Produtividade Operacional']]:[]),['smart','Cadastro Inteligente'],...(admin?[['review','Revisão Inteligente'],['maintenance','Manutenção Inteligente'],['history','Histórico'],['team','Usuários']]:[]),...(master?[['cities','Cidades e acessos']]:[]),['patrolMap','Mapa']]):[];
   const bottomPreferenceKey='cadastro-bottom-menu-v1:'+String(state.session?.user?.id||'anonymous');
   const sidePreferenceKey='cadastro-side-menu-v1:'+String(state.session?.user?.id||'anonymous');
   let savedBottomItems=[],savedSideItems=[];
@@ -4021,7 +4021,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=193',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=194',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});
