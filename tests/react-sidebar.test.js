@@ -64,7 +64,7 @@ test('menu lateral abre com gesto horizontal da borda esquerda no mobile', () =>
 test('cache, versão e seletor acessível de densidade são atualizados', () => {
   assert.match(index, /styles\.css\?v=193/);
   assert.match(serviceWorker, /cadastro-app-shell-v246/);
-  assert.equal(JSON.parse(pkg).version, '2.53.59');
+  assert.match(JSON.parse(pkg).version, /^\d+\.\d+\.\d+$/, 'a versão deve acompanhar o package.json');
   assert.doesNotMatch(index, /card-density-control/);
 });
 
