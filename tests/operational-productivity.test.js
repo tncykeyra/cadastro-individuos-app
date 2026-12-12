@@ -26,3 +26,15 @@ test('ações dos relatórios usam delegação compatível com os botões conver
  assert.match(source,/event\.target\.closest\('\[data-open-report\]'\)/);
  assert.doesNotMatch(source,/querySelector\('\[data-new-report\]'\)\.addEventListener/);
 });
+
+
+test('formulário apresenta campos RSO, talão BOe por indicador e tipos de entorpecentes',async()=>{
+ const source=await readFile(new URL('../src/operational-productivity.js',import.meta.url),'utf8');
+ assert.match(source,/Nº do RSO/);
+ assert.match(source,/talhao_\${key}/);
+ assert.match(source,/drug_type_marijuana/);
+ assert.match(source,/drug_type_cocaine/);
+ assert.match(source,/drug_type_crack/);
+ assert.match(source,/Registrar produtividade/);
+ assert.match(source,/metrics\.drugs_grams=drugTypes\.reduce/);
+});
