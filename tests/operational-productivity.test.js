@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { totalPoints, formatProductivityWhatsApp } from '../src/operational-productivity.js';
 
 test('calcula pontuação ponderada de todos os indicadores',()=>{
@@ -16,4 +17,12 @@ test('gera texto de WhatsApp com RSO, equipe, entorpecentes e total',()=>{
  assert.match(message,/Entorpecentes: 12,5 g/);
  assert.match(message,/PONTUAÇÃO TOTAL: 250 pontos/);
  assert.match(message,/Apreensão registrada/);
+});
+
+test('ações dos relatórios usam delegação compatível com os botões convertidos em React',async()=>{
+ const source=await readFile(new URL('../src/operational-productivity.js',import.meta.url),'utf8');
+ assert.match(source,/root\.addEventListener\('click',[\s\S]*?event\.target\.closest\('\[data-new-report\]'\)/);
+ assert.match(source,/event\.target\.closest\('\[data-continue-report\]'\)/);
+ assert.match(source,/event\.target\.closest\('\[data-open-report\]'\)/);
+ assert.doesNotMatch(source,/querySelector\('\[data-new-report\]'\)\.addEventListener/);
 });
