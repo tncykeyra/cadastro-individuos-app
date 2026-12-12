@@ -67,3 +67,12 @@ test('cache, versão e seletor acessível de densidade são atualizados', () => 
   assert.equal(JSON.parse(pkg).version, '2.53.59');
   assert.doesNotMatch(index, /card-density-control/);
 });
+
+
+test('personalização do menu inferior fica no menu lateral e não no cabeçalho', () => {
+  assert.match(component, /id="bottomMenuSettingsButton"/);
+  assert.match(component, /showCustomize/);
+  assert.match(main, /showCustomize:allowed&&!viewer/);
+  assert.doesNotMatch(main, /bottomSettingsButton=\$\('#bottomMenuSettingsButton'\)/);
+  assert.match(main, /event\.target\.closest\('#bottomMenuSettingsButton'\)/);
+});
