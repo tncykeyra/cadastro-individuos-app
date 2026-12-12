@@ -25,7 +25,7 @@ jobs:
           fi
       - name: Aplicar migration no banco remoto
         run: |
-          jq -n --rawfile query supabase/migrations/20261212150000_operational_productivity_reports.sql '{query: $query}' > /tmp/supabase-query.json
+          jq -n --rawfile query supabase/migrations/20261212160000_operational_productivity_expiry_cron.sql '{query: $query}' > /tmp/supabase-query.json
           curl --fail-with-body --silent --show-error \
             --request POST \
             --url "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
