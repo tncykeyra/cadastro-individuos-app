@@ -31,10 +31,15 @@ export function formatProductivityWhatsApp(report) {
     const talhao=String(metrics[key+'_talhao']||'').trim();
     return `• ${label}: ${quantity}${talhao?' — Talão BOe: '+talhao:''}`;
   });
+  // Nunca utilizar drugs_grams no texto: esse campo é apenas um total legado
+  // e não representa a quantidade individual de cada substância.
   const drugNames={marijuana:'Maconha',cocaine:'Cocaína',crack:'Crack',other:String(metrics.drugs_other_type||'Outro')};
-  const drugs=['marijuana','cocaine','crack','other'].filter(key=>metrics.drugs_types?.[key]).map(key=>{
-    const grams=Number(metrics['drugs_'+key])||0;
-    return `• ${drugNames[key]}: ${grams.toLocaleString('pt-BR')} g`;
+  const drugKeys=['marijuana','cocaine','crack','other'];
+  const drugs=drugKeys.filter(key=>metrics.drugs_types?.[key]).map(key=>{
+    const raw=metrics['drugs_'+key];
+    const grams=Number(raw);
+    const quantity=Number.isFinite(grams)&&grams>=0?grams:0;
+    return `• ${drugNames[key]}: ${quantity.toLocaleString('pt-BR',{maximumFractionDigits:2})} g`;
   });
   return [
     '*PRODUTIVIDADE OPERACIONAL*',
