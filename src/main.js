@@ -192,12 +192,9 @@ function nav(){
   if(menuToggle)menuToggle.setAttribute('aria-label',hasMasterActivity?'Abrir menu. Há atividades aguardando revisão.':'Abrir menu');
   const getNavItems=(items,sidebar=false)=>items.map(([id,name])=>{const alertCount=!sidebar?0:id==='people'&&admin?Number(state.pendingIdentityCount)||0:id==='warrants'&&admin?Number(state.pendingWarrantReviewCount)||0:id==='vehicles'&&admin?Number(state.pendingVehiclePlateCount)||0:id==='team'&&master?Number(state.masterActivityPendingCount)||0:0;const alertLabel=id==='team'?'Atividades pendentes para revisão do administrador master':id==='people'?'Sugestões de nome ou CPF pendentes':id==='vehicles'?'Sugestões de placa pendentes':'Revisões de mandados pendentes';const iconHtml=icon[id]||uiIcon('file');return {id,name,iconHtml,showAlert:alertCount>0,alertCount,alertLabel}});
   const renderItems=(items)=>getNavItems(items).map(({id,name,iconHtml})=>'<button class="nav-item '+(state.page===id?'active':'')+'" data-page="'+id+'"><span class="nav-icon">'+iconHtml+'</span><span>'+name+'</span></button>').join('');
-  const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems(sideItems,true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,onCityChange:changeActiveCity});
+  const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems(sideItems,true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,showCustomize:allowed&&!viewer,onCityChange:changeActiveCity});
   $('#bottomNav').innerHTML=renderItems(bottomItems);
   $('#pageTitle').textContent=state.selected?(state.page==='people'?'Detalhes do indivíduo':state.page==='vehicles'?'Detalhes do veículo':label[state.page]||'Mandados'):label[state.page]||'Indivíduos';
-  let bottomSettingsButton=$('#bottomMenuSettingsButton');
-  if(!bottomSettingsButton){bottomSettingsButton=document.createElement('button');bottomSettingsButton.id='bottomMenuSettingsButton';bottomSettingsButton.type='button';bottomSettingsButton.className='icon-button bottom-menu-settings-button';bottomSettingsButton.textContent='☷';bottomSettingsButton.title='Personalizar menu inferior';bottomSettingsButton.setAttribute('aria-label','Personalizar menu inferior');$('#pageTitle')?.after(bottomSettingsButton)}
-  bottomSettingsButton.hidden=!allowed||state.page!=='dashboard'||viewer;
   $('#signOut').hidden=!state.session;$('#drawerAccount').textContent=state.profile?.email||'';
 }
 
