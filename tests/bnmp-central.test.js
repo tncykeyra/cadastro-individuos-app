@@ -24,8 +24,8 @@ test('Central BNMP mantém CAPTCHA e pesquisa sob controle manual do operador', 
   assert.match(component, /não captura informações da sessão do BNMP/);
 });
 
-test('versão 2.53.85 gera APK Android assinado no workflow principal', () => {
-  assert.equal(packageJson.version, '2.53.85');
+test('versão 2.53.86 gera APK Android assinado no workflow principal', () => {
+  assert.equal(packageJson.version, '2.53.86');
   assert.match(workflow, /Compilar único APK assinado de lançamento/);
   assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
@@ -61,4 +61,11 @@ test('A remoção local usa RPC protegido e os cartões de usuário ficam legív
   assert.match(appSource, /data-revoke-city-operator/);
   assert.match(styles, /#mainContent \.team-panel \.user-account-row\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
   assert.match(styles, /@media\(max-width:620px\)[\s\S]*#mainContent \.team-panel \.user-account-row\{grid-template-columns:minmax\(0,1fr\)/);
+});
+
+test('Cartões de operadores usam largura flexível e impedem a quebra em colunas estreitas', () => {
+  assert.match(appSource, /city-operator-row" style="display:flex!important/);
+  assert.match(appSource, /city-operator-info" style="display:block;flex:1 1 0%;width:100%;min-width:0/);
+  assert.match(styles, /\.city-operator-row\{display:flex!important;flex-flow:row nowrap!important/);
+  assert.match(styles, /\.city-operator-row\{flex-direction:column!important/);
 });
