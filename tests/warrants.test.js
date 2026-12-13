@@ -75,7 +75,8 @@ test('não trata duas pessoas diferentes como duplicadas só pelo número do man
   assert.equal(result.records.length, 2);
   assert.equal(result.duplicateRows, 0);
 });
-\ntest('rejeita CSV sem colunas obrigatórias e aspas sem fechamento', () => {
+
+test('rejeita CSV sem colunas obrigatórias e aspas sem fechamento', () => {
   assert.throws(() => parseWarrantCsv('Nome;Situação\nPESSOA;Pendente'), /colunas de número do mandado e nome/i);
   assert.throws(() => parseWarrantCsv('Número;Nome\n123;"PESSOA'), /aspas sem fechamento/i);
 });
