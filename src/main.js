@@ -1728,7 +1728,7 @@ async function runWarrantCrosscheck(files){
 function exportWarrantCrosscheckCsv(){
   const rows=state.warrantCrosscheckReview?.matches||[];if(!rows.length)return;
   const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
-  const headers=['Nome na planilha','Nome da mãe','Nome do pai','Número do processo','UF','Situação','Data de nascimento','Arquivo de origem','Mandado já cadastrado por identidade','Cidade do mandado existente','Situação no app','Processo já cadastrado','Status da pessoa','Cidade do cadastro','Nome do cadastro','Dados coincidentes','Dados divergentes','Motivo'];
+  const headers=['Nome na planilha','Nome da mãe','Nome do pai','Número do processo','UF','Situação','Data de nascimento','Arquivo de origem','Mandado já cadastrado por identidade','Cidade do mandado existente','Situação no app','Número do processo no cadastro existente','Status da pessoa','Cidade do cadastro','Nome do cadastro','Dados coincidentes','Dados divergentes','Motivo'];
   const lines=[headers.map(quote).join(';')];
   for(const row of rows){
     const people=[...(row.candidates||[]).map(person=>({...person,comparison_status:'Sugerido'})),...(row.excluded_candidates||[]).map(person=>({...person,comparison_status:'Nome igual, dados divergentes'}))];
