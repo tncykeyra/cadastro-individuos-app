@@ -103,13 +103,14 @@ function resolveWarrantStateCode(value, fallback = '') {
 }
 
 export function parseNationwideWarrantCsv(text, fallbackState = '') {
-  if (String(text || '').length > MAX_CSV_CHARS) throw new Error('O CSV deve ter até 50 MB. Divida a planilha por estado e tente novamente.');
+  if (String(text || '').length > MAX_CSV_CHARS) throw new Error('O CSV deve ter até 50 MB. Divida a planilha em arquivos menores e tente novamente.');
   const parsed = parseRows(text, detectDelimiter(text));
   if (parsed.length < 2) throw new Error('O arquivo não contém linhas de dados.');
   const headers = parsed[0].map(normalizeHeader);
   const column = {
     process: findColumn(headers, ['processo', 'numero processo', 'numero do processo', 'numero do processo judicial'], h => h.includes('processo')),
     name: findColumn(headers, ['nome', 'nome completo', 'nome do procurado', 'nome da pessoa'], h => h === 'nome do investigado'),
+    cpf: findColumn(headers, ['cpf', 'cpf do procurado', 'cpf da pessoa'], h => h === 'documento cpf'),
     alias: findColumn(headers, ['alcunha', 'vulgo', 'apelido'], h => h.includes('alcunha')),
     mother: findColumn(headers, ['mae', 'nome da mae', 'nome mae'], h => h.includes('nome da mae')),
     father: findColumn(headers, ['pai', 'nome do pai', 'nome pai'], h => h.includes('nome do pai')),
@@ -135,6 +136,7 @@ export function parseNationwideWarrantCsv(text, fallbackState = '') {
     const processNumber = sourceReference || (/^(?:\d{7}\\s*-\\s*\d{2}\\s*\\.\\s*\d{4}\\s*\\.\\s*\d\\s*\\.\\s*\d{2}\\s*\\.\\s*\d{4}|\d{20})$/.test(numberValue) ? numberValue : '');
     records.push({
       full_name,
+      cpf_digits: value(row, column.cpf).replace(/\\D/g, '').slice(0, 11) || null,
       alias: value(row, column.alias),
       mother_name: value(row, column.mother),
       father_name: value(row, column.father),
@@ -198,6 +200,7 @@ export function findWarrantNameCandidates(rows, people, { threshold = 1, maxCand
       const motherValues = [extractLabeledParentName(notes, 'mother'), ...linkedWarrants.map(warrant => warrant.mother_name)];
       const fatherValues = [extractLabeledParentName(notes, 'father'), ...linkedWarrants.map(warrant => warrant.father_name)];
       const evidence = {
+        'CPF': compareEvidence(row.cpf_digits, [person.cpf_digits], value => String(value || '').replace(/\\D/g, '')),
         'nascimento': compareEvidence(row.birth_date, birthValues, normalizeCrosscheckBirthDate),
         'nome da mãe': compareEvidence(row.mother_name, motherValues),
         'nome do pai': compareEvidence(row.father_name, fatherValues)
@@ -221,7 +224,8 @@ export function findWarrantNameCandidates(rows, people, { threshold = 1, maxCand
       // and none of the available identity fields corroborates it.
       const parentMatch = evidence['nome da mãe'].status === 'match' || evidence['nome do pai'].status === 'match';
       const bothParentsConflict = evidence['nome da mãe'].status === 'conflict' && evidence['nome do pai'].status === 'conflict';
-      const strongIdentityConflict = (evidence.nascimento.status === 'conflict' && !parentMatch) ||
+      const strongIdentityConflict = evidence.CPF.status === 'conflict' ||
+        (evidence.nascimento.status === 'conflict' && !parentMatch) ||
         (bothParentsConflict && evidence.nascimento.status !== 'match');
       if (strongIdentityConflict && !includeConflicts) {
         excludedCandidates.push({ ...result, exclusion_reason: 'Divergência em ' + conflicts.join(' e ') });
@@ -247,54 +251,31 @@ export function inferWarrantStateFromFilename(filename) {
 
 
 export function findExistingWarrantRows(rows, warrants) {
-  const processIndex = new Map();
-  const identityIndex = new Map();
-  const normalizeBirthDate = value => {
-    const text = String(value || '').trim();
-    let match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) return match[1] + '-' + match[2] + '-' + match[3];
-    match = text.match(/^(\d{2})[\\/.-](\d{2})[\\/.-](\d{4})$/);
-    return match ? match[3] + '-' + match[2] + '-' + match[1] : '';
+  const normalizeCpf = value => {
+    const digits = String(value || '').replace(/\\D/g, '');
+    return digits.length === 11 ? digits : '';
   };
-  const identityKey = row => {
-    const name = normalizeWarrantName(row?.full_name);
-    const birth = normalizeBirthDate(row?.birth_date || row?.birthDate);
-    const mother = normalizeWarrantName(row?.mother_name);
-    const father = normalizeWarrantName(row?.father_name);
-    // Without a process number, only surface a cautious identity match when
-    // birth date and at least one parent are also available on both records.
-    if (!name || !birth || (!mother && !father)) return '';
-    return [name, birth, mother, father].join('|');
-  };
+  const identityName = row => normalizeWarrantName(row?.full_name);
+  const existingByName = new Map();
   for (const warrant of warrants || []) {
-    const process = normalizeWarrantProcessNumber(warrant?.process_number_digits || warrant?.process_number || '');
-    if (process) {
-      const list = processIndex.get(process) || [];
-      list.push(warrant);
-      processIndex.set(process, list);
-    }
-    const identity = identityKey({
-      full_name: warrant?.full_name,
-      birth_date: warrant?.birth_date,
-      mother_name: warrant?.mother_name,
-      father_name: warrant?.father_name
-    });
-    if (identity) {
-      const list = identityIndex.get(identity) || [];
-      list.push(warrant);
-      identityIndex.set(identity, list);
-    }
+    const name = identityName(warrant);
+    if (!name) continue;
+    const list = existingByName.get(name) || [];
+    list.push(warrant);
+    existingByName.set(name, list);
   }
   return (rows || []).map(row => {
-    const process = normalizeWarrantProcessNumber(row?.process_number || '');
-    const exact = process ? processIndex.get(process) || [] : [];
-    const identity = identityKey(row);
-    const identityMatches = !process && identity ? identityIndex.get(identity) || [] : [];
-    const matches = exact.length ? exact : identityMatches;
-    const matchType = exact.length ? 'process' : identityMatches.length ? 'identity' : '';
+    const name = identityName(row);
+    const cpf = normalizeCpf(row?.cpf_digits || row?.cpf);
+    const matches = (existingByName.get(name) || []).filter(warrant => {
+      const existingCpf = normalizeCpf(warrant?.cpf_digits);
+      // When both records contain a CPF, it must match. If either is missing,
+      // the exact normalized full name remains a review candidate, not proof.
+      return !cpf || !existingCpf || cpf === existingCpf;
+    });
     return {
       ...row,
-      existing_warrant_match_type: matchType,
+      existing_warrant_match_type: matches.length ? 'identity' : '',
       existing_warrant_count: matches.length,
       existing_warrants: matches.slice(0, 5).map(warrant => ({
         id: warrant.id,
@@ -302,7 +283,8 @@ export function findExistingWarrantRows(rows, warrants) {
         city_id: warrant.city_id || '',
         status: warrant.status || '',
         process_number_digits: warrant.process_number_digits || '',
-        warrant_number: warrant.warrant_number || ''
+        warrant_number: warrant.warrant_number || '',
+        cpf_digits: warrant.cpf_digits || ''
       }))
     };
   });
