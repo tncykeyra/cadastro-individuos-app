@@ -52,8 +52,12 @@ test('barreira de escrita cobre tabelas globais e preserva escrita do master em 
   assert.match(hardening, /execute format\([\s\S]*?before insert or update or delete on public\.%I/);
 });
 
-test('atalhos contextuais de inclusão não aparecem na lista e o menu combinado permanece disponível', () => {
-  assert.doesNotMatch(records, /react-record-add-button|react-record-floating-add|canAdd = false, onAdd/);
+test('botão de inclusão ao lado da exportação aparece apenas para perfis com permissão de escrita', () => {
+  assert.match(records, /canAdd = false, onAdd/);
+  assert.match(records, /canAdd && onAdd && <Button className="react-record-add-button"/);
+  assert.doesNotMatch(records, /react-record-floating-add/);
+  assert.match(main, /canAdd:!isReadOnlyViewer\(\)/);
+  assert.match(main, /onAdd:\(\)=>void showForm\(people\?'person':'vehicle'\)/);
   assert.match(main, /data-add-menu-toggle/);
   assert.match(main, /data-add="person"/);
   assert.match(main, /data-add="vehicle"/);
