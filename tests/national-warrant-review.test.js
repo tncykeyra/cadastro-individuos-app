@@ -74,7 +74,7 @@ test('não considera o mesmo processo duplicidade quando os nomes das pessoas s�
   const result = findExistingWarrantRows(rows, warrants);
   assert.equal(result[0].existing_warrant_match_type, 'identity');
   assert.equal(result[0].existing_warrants[0].id, 'w1');
-  assert.equal(result[1].existing_warrant_match_type, 'identity');
+  assert.equal(result[1].existing_warrant_match_type, '');
 });
 
 test('usa nome e CPF quando ambos estão disponíveis e não confunde homônimos', async () => {
@@ -93,7 +93,7 @@ test('usa nome e CPF quando ambos estão disponíveis e não confunde homônimos
 });
 
 test('aceita planilha regional sem coluna de estado ou sigla UF', () => {
-  const result = parseNationwideWarrantCsv('Nome;Número do processo;CPF\\nJoão Silva;0000001-12.2024.8.26.0001;529.982.247-25');
+  const result = parseNationwideWarrantCsv('Nome;Número do processo;CPF\nJoão Silva;0000001-12.2024.8.26.0001;529.982.247-25');
   assert.equal(result.records.length, 1);
   assert.equal(result.records[0].state, 'UF não identificada');
   assert.equal(result.records[0].cpf_digits, '52998224725');
@@ -109,7 +109,7 @@ test('sinaliza a mesma pessoa pelo nome mesmo sem nascimento ou filiação', asy
     { id: 'w1', full_name: 'João da Silva', birth_date: '1980-02-03', mother_name: 'Maria da Silva', father_name: 'José da Silva', status: 'pending' }
   ]);
   assert.equal(result[0].existing_warrant_match_type, 'identity');
-  assert.equal(result[1].existing_warrant_match_type, '');
+  assert.equal(result[1].existing_warrant_match_type, 'identity');
 });
 
 
