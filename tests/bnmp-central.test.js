@@ -24,8 +24,8 @@ test('Central BNMP mantém CAPTCHA e pesquisa sob controle manual do operador', 
   assert.match(component, /não captura informações da sessão do BNMP/);
 });
 
-test('versão 2.53.84 gera APK Android assinado no workflow principal', () => {
-  assert.equal(packageJson.version, '2.53.84');
+test('versão 2.53.85 gera APK Android assinado no workflow principal', () => {
+  assert.equal(packageJson.version, '2.53.85');
   assert.match(workflow, /Compilar único APK assinado de lançamento/);
   assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
@@ -36,7 +36,7 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
   assert.match(appSource, /data-revoke-city-operator/);
   assert.match(appSource, /revoke-city-operator/);
   assert.match(styles, /\.user-account-row\{grid-template-columns:minmax\(0,1fr\) auto/);
-  assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
+  assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);\n  assert.match(userAdminFunction, /admin_remove_city_operator/);
   assert.match(userAdminFunction, /authorized_email_city_audit/);
 });
 
@@ -53,4 +53,11 @@ test('Administrador local só pode remover operador e não pode remover administ
   assert.match(userAdminFunction, /targetCityRole === 'admin'/);
   assert.match(userAdminFunction, /membership\?\.role === 'admin'/);
   assert.match(userAdminFunction, /membership\?\.role === 'operator'/);
+});
+
+test('A remoção local usa RPC protegido e os cartões de usuário ficam legíveis em telas estreitas', () => {
+  assert.match(userAdminFunction, /caller\.rpc\('admin_remove_city_operator'/);
+  assert.match(appSource, /data-revoke-city-operator/);
+  assert.match(styles, /#mainContent \.team-panel \.user-account-row\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
+  assert.match(styles, /@media\(max-width:620px\)[\s\S]*#mainContent \.team-panel \.user-account-row\{grid-template-columns:minmax\(0,1fr\)/);
 });
