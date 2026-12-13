@@ -533,8 +533,11 @@ async function renderPeopleWorkspace(contentHtml,view='list',recordId=null,detai
     }
   }catch(error){
     console.error('Falha ao carregar o workspace React de indivíduos.',error);
-    frame(contentHtml||('<div class="error-box">Não foi possível abrir a ficha React do indivíduo. Seus dados permanecem preservados. <button class="button secondary" type="button" data-back>Voltar para indivíduos</button></div>'));
-    toast('A ficha React não pôde ser carregada. Tente atualizar o aplicativo.');
+    if(popup)toast('A ficha do indivíduo não pôde ser exibida. Tente novamente.');
+    else{
+      frame(contentHtml||('<div class="error-box">Não foi possível abrir a ficha React do indivíduo. Seus dados permanecem preservados. <button class="button secondary" type="button" data-back>Voltar para indivíduos</button></div>'));
+      toast('A ficha React não pôde ser carregada. Tente atualizar o aplicativo.');
+    }
   }
 }
 async function renderWarrantWorkspace(contentHtml,stats,admin){
