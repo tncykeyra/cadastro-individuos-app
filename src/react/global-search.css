@@ -31,3 +31,15 @@
 .global-search-add-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .global-search-add-menu button:hover,.global-search-add-menu button:focus-visible{background:var(--surface-secondary,#f3f5f6);outline:0}
 @media(max-width:600px){.global-search-add-fab{width:54px;height:54px;font-size:30px}}
+
+
+/* Na tela Mapa, manter ações rápidas no canto superior direito, abaixo do status GPS.
+   A faixa inferior fica livre para o nome do logradouro e os dados do endereço. */
+.global-search-actions-map{top:calc(env(safe-area-inset-top) + 54px);right:max(12px,env(safe-area-inset-right));bottom:auto;left:auto;z-index:710;flex-direction:column;align-items:center;gap:8px}
+.global-search-actions-map .global-search-fab,.global-search-actions-map .global-search-add-fab{width:52px;height:52px}
+.global-search-panel-map{top:calc(env(safe-area-inset-top) + 170px);right:max(12px,env(safe-area-inset-right));bottom:auto;max-height:calc(100dvh - 190px)}
+@media(max-width:600px){
+ .global-search-actions-map{top:calc(env(safe-area-inset-top) + 52px);right:max(10px,env(safe-area-inset-right));gap:8px}
+ .global-search-actions-map .global-search-fab,.global-search-actions-map .global-search-add-fab{width:48px;height:48px}
+ .global-search-panel-map{top:calc(env(safe-area-inset-top) + 160px);right:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100dvh - 180px)}
+}
