@@ -2172,7 +2172,7 @@ async function saveWarrantRecord(values,file=null){
 async function attachWarrantPdfToExisting(warrantId,values,file){
   if(!canManageWarrantIntake())throw new Error('Seu perfil não tem permissão para anexar PDFs de mandados.');
   if(!warrantId||!file)throw new Error('Selecione o PDF que será anexado ao mandado.');
-  if((file.type!=='application/pdf'&&!/\\.pdf$/i.test(file.name))||file.size<1||file.size>20*1024*1024)throw new Error('Selecione um PDF válido de até 20 MB.');
+  if((file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))||file.size<1||file.size>20*1024*1024)throw new Error('Selecione um PDF válido de até 20 MB.');
   const userId=state.session.user.id,path=userId+'/'+crypto.randomUUID()+'/'+crypto.randomUUID()+'.pdf',contentSha256=await sha256Hex(file);
   const {error:uploadError}=await state.client.storage.from('warrant-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
   if(uploadError)throw uploadError;
