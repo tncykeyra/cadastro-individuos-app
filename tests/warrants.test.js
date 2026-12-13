@@ -53,7 +53,7 @@ test('importa CSV, mantém apenas pendentes e identifica duplicidades', () => {
   const csv = [
     'Número do Mandado;Nome;Situação',
     '123456/2026;PESSOA TESTE;Pendente',
-    '123456/2026;OUTRA PESSOA;Pendente',
+    '123456/2026;PESSOA TESTE;Pendente',
     '987654/2026;PESSOA BAIXADA;Baixado'
   ].join('\n');
 
@@ -64,7 +64,18 @@ test('importa CSV, mantém apenas pendentes e identifica duplicidades', () => {
   assert.equal(result.skippedNotPending, 1);
 });
 
-test('rejeita CSV sem colunas obrigatórias e aspas sem fechamento', () => {
+
+test('não trata duas pessoas diferentes como duplicadas só pelo número do mandado', () => {
+  const csv = [
+    'Número do Mandado;Nome;Situação',
+    '123456/2026;PESSOA UM;Pendente',
+    '123456/2026;PESSOA DOIS;Pendente'
+  ].join('\\n');
+  const result = parseWarrantCsv(csv);
+  assert.equal(result.records.length, 2);
+  assert.equal(result.duplicateRows, 0);
+});
+\ntest('rejeita CSV sem colunas obrigatórias e aspas sem fechamento', () => {
   assert.throws(() => parseWarrantCsv('Nome;Situação\nPESSOA;Pendente'), /colunas de número do mandado e nome/i);
   assert.throws(() => parseWarrantCsv('Número;Nome\n123;"PESSOA'), /aspas sem fechamento/i);
 });
