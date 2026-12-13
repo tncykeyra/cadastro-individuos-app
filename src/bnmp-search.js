@@ -66,6 +66,7 @@ export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, t
       }
       if (name) {
         const safeName = name.replace(/[%_]/g, ' ').replace(/\s+/g, ' ').trim();
+        const response = await client.from('people').select('id,full_name,cpf_digits,rg,birthday,city_id').eq('city_id', cityId).is('archived_at', null).ilike('full_name', '%'+safeName+'%').limit(20);
         if (response.error) throw response.error;
         for (const person of response.data || []) {
           if (person.city_id === cityId) byId.set(person.id, person);
