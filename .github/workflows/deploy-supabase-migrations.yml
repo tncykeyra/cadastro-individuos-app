@@ -29,7 +29,8 @@ jobs:
           for migration in \
             supabase/migrations/20261212150000_operational_productivity_reports.sql \
             supabase/migrations/20261212160000_operational_productivity_expiry_cron.sql \
-            supabase/migrations/20261213120000_warrant_identity_and_regional_crosscheck.sql; do
+            supabase/migrations/20261213120000_warrant_identity_and_regional_crosscheck.sql \\
+            supabase/migrations/20261213130000_attach_pdf_to_existing_warrant.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \
