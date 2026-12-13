@@ -1568,14 +1568,14 @@ async function loadWarrantBadgeCounts(personIds){
   for(const row of matches||[])if(active.has(row.warrant_id))counts[row.person_id]=(counts[row.person_id]||0)+1;
   return counts;
 }
-async function personWarrantAlertMarkup(personId){
+async function personWarrantAlertMarkup(personId,personData=null){
   const {data:matches,error}=await state.client.from('arrest_warrant_matches').select('id,warrant_id,match_basis,confidence,review_status').eq('person_id',personId).eq('review_status','confirmed');
   if(error)throw error;const ids=[...new Set((matches||[]).map(row=>row.warrant_id))];if(!ids.length)return '';
   const {data:warrants,error:we}=await state.client.from('arrest_warrants').select(warrantSelect).in('id',ids).order('created_at',{ascending:false});
   if(we)throw we;if(!warrants?.length)return '';
   const documentsByWarrant=new Map(),{data:documents,error:documentError}=await state.client.from('arrest_warrant_documents').select('id,warrant_id,storage_path,file_name').in('warrant_id',warrants.map(w=>w.id));
   if(!documentError)for(const doc of documents||[]){const group=documentsByWarrant.get(doc.warrant_id)||[];group.push(doc);documentsByWarrant.set(doc.warrant_id,group)}
-  return '<section class="warrant-person-alert" aria-label="Avisos de mandados de prisão"><div class="warrant-section-title"><span class="warrant-alert-icon" aria-hidden="true">'+uiIcon('scale')+'</span><div><h2>Aviso de mandado de prisão</h2><p>Registro interno para conferência. Confirme a situação na fonte oficial.</p></div><button class="button secondary small" type="button" data-page="warrants">Ver mandados</button></div><div class="warrant-alert-list">'+warrants.map(w=>{const docs=documentsByWarrant.get(w.id)||[],pdfButtons=docs.map((doc,index)=>'<button class="button secondary small" type="button" data-warrant-doc="'+esc(doc.id)+'" data-warrant-path="'+esc(doc.storage_path)+'" aria-label="Abrir PDF do mandado'+(doc.file_name?' '+esc(doc.file_name):'')+'">📄 '+(docs.length>1?'PDF '+(index+1):'Ver PDF do mandado')+'</button>').join('');return '<article class="warrant-alert-item"><div><strong>'+esc(formatPersonName(w.full_name||'Registro vinculado'))+'</strong><div class="warrant-meta">'+esc(warrantNumberLine(w.warrant_number))+(w.source_agency?' · '+esc(w.source_agency):' · BNMP')+(w.source_reference?' · Processo: '+esc(w.source_reference):'')+'</div><p class="warrant-status '+(w.status==='discharge_reported'?'reported':w.status==='pending'?'pending':'closed')+'">'+esc(warrantStatusLabel(w.status))+'</p>'+(w.status==='discharge_reported'?'<div class="warrant-meta">Baixa informada em '+esc(warrantDate(w.discharge_reported_date))+' · Referência: '+esc(w.discharge_reference||'—')+'</div>':'')+'</div><div class="warrant-alert-actions">'+(w.status==='pending'?'<button class="button secondary small" type="button" data-warrant-discharge="'+w.id+'">Mandado baixado</button>':w.status==='discharge_reported'&&isAdmin()?'<button class="button small" type="button" data-warrant-confirm-discharge="'+w.id+'" data-warrant-confirm-date="'+esc(w.discharge_reported_date||'')+'" data-warrant-confirm-reference="'+esc(w.discharge_reported_reference||w.discharge_reference||'')+'">Revisar baixa</button>':'')+pdfButtons+'</div></article>'}).join('')+'</div></section>';
+  return '<section class="warrant-person-alert" aria-label="Avisos de mandados de prisão"><div class="warrant-section-title"><span class="warrant-alert-icon" aria-hidden="true">'+uiIcon('scale')+'</span><div><h2>Aviso de mandado de prisão</h2><p>Registro interno para conferência. Confirme a situação na fonte oficial.</p></div><button class="button secondary small" type="button" data-page="warrants">Ver mandados</button></div><div class="warrant-alert-list">'+warrants.map(w=>{const docs=documentsByWarrant.get(w.id)||[],pdfButtons=docs.map((doc,index)=>'<button class="button secondary small" type="button" data-warrant-doc="'+esc(doc.id)+'" data-warrant-path="'+esc(doc.storage_path)+'" aria-label="Abrir PDF do mandado'+(doc.file_name?' '+esc(doc.file_name):'')+'">📄 '+(docs.length>1?'PDF '+(index+1):'Ver PDF do mandado')+'</button>').join(''),attachButton=isAdmin()&&!docs.length?'<button class="button secondary small" type="button" data-warrant-attach="'+esc(w.id)+'" data-person-id="'+esc(personId)+'">＋ Anexar PDF e completar dados</button>':'';return '<article class="warrant-alert-item"><div><strong>'+esc(formatPersonName(w.full_name||'Registro vinculado'))+'</strong><div class="warrant-meta">'+esc(warrantNumberLine(w.warrant_number))+(w.source_agency?' · '+esc(w.source_agency):' · BNMP')+(w.source_reference?' · Processo: '+esc(w.source_reference):'')+'</div><p class="warrant-status '+(w.status==='discharge_reported'?'reported':w.status==='pending'?'pending':'closed')+'">'+esc(warrantStatusLabel(w.status))+'</p>'+(w.status==='discharge_reported'?'<div class="warrant-meta">Baixa informada em '+esc(warrantDate(w.discharge_reported_date))+' · Referência: '+esc(w.discharge_reference||'—')+'</div>':'')+'</div><div class="warrant-alert-actions">'+attachButton+(w.status==='pending'?'<button class="button secondary small" type="button" data-warrant-discharge="'+w.id+'">Mandado baixado</button>':w.status==='discharge_reported'&&isAdmin()?'<button class="button small" type="button" data-warrant-confirm-discharge="'+w.id+'" data-warrant-confirm-date="'+esc(w.discharge_reported_date||'')+'" data-warrant-confirm-reference="'+esc(w.discharge_reported_reference||w.discharge_reference||'')+'">Revisar baixa</button>':'')+pdfButtons+'</div></article>'}).join('')+'</div></section>';
 }
 function warrantCandidateMarkup(match,warrant,person){
   if(!warrant||!person)return '';
@@ -1749,9 +1749,10 @@ function exportWarrantCrosscheckCsv(){
   anchor.href=url;anchor.download='cruzamento-mandados-'+new Date().toISOString().slice(0,10)+'.csv';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-async function openWarrantIntakeForPerson(person){
-  if(!isAdmin())throw new Error('A inclusão inicial de mandados ainda está restrita ao perfil administrador.');
-  if(!person?.id||!person?.full_name)throw new Error('Não foi possível identificar o indivíduo selecionado.');
+async function openWarrantIntakeForPerson(person,warrantId=null){
+  if(!isAdmin())throw new Error('A inclusão e a anexação de PDFs de mandados estão restritas ao perfil administrador.');
+  if(!person?.id&&warrantId)throw new Error('Não foi possível identificar o indivíduo selecionado.');
+  if(!person?.id)throw new Error('Não foi possível identificar o indivíduo selecionado.');
   if($('#recordDialog')?.open)$('#recordDialog').close();
   state.page='warrants';state.selected=null;state.warrantTab='include';state.warrantQuery='';
   saveLastView();
@@ -1762,9 +1763,16 @@ async function openWarrantIntakeForPerson(person){
   details.open=true;
   const values={full_name:person.full_name,cpf:person.cpf_digits||'',person_rg:person.rg||'',birth_date:person.birthday||'',person_address_primary:person.address_primary||''};
   for(const [name,value] of Object.entries(values)){const input=form.elements.namedItem(name);if(input)input.value=String(value||'')}
+  form.dataset.personId=warrantId?'':String(person.id);
+  form.dataset.attachWarrantId=warrantId?String(warrantId):'';
+  let notice=form.querySelector('[data-warrant-person-prefill]');
+  if(!notice){notice=document.createElement('p');notice.className='warrant-caution';notice.dataset.warrantPersonPrefill='true';form.prepend(notice)}
+  notice.textContent=warrantId
+    ?'Anexação ao mandado já cadastrado. Selecione o PDF, use “Preencher sugestões pelo PDF”, confira os campos e salve para anexar o documento ao mesmo mandado.'
+    :'Inclusão iniciada pela ficha de '+person.full_name+'. Os dados do indivíduo já foram preenchidos. Informe o que souber; o número do mandado pode ser completado posteriormente.';
   form.scrollIntoView({behavior:'smooth',block:'center'});
   form.querySelector('[name="warrant_number"]')?.focus({preventScroll:true});
-  toast('Dados do indivíduo carregados. Complete as informações disponíveis e salve o mandado; o PDF pode ser anexado posteriormente.');
+  toast(warrantId?'Tela de inclusão preparada para anexar o PDF ao mandado existente.':'Dados do indivíduo carregados para inclusão do mandado.');
 }
 async function renderWarrants(){
   const admin=isAdmin();if(!admin&&!['operator','admin'].includes(state.profile?.role)){state.page='people';await loadPage();return}
@@ -2095,7 +2103,7 @@ async function saveWarrantRecord(values,file=null){
   if(cpf&&(!/^\d{11}$/.test(cpf)||!isValidCpf(cpf)))throw new Error('Confira o CPF informado.');
   if(file&&(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name)))throw new Error('Selecione um arquivo PDF válido.');
   if(file&&file.size>20*1024*1024)throw new Error('Cada PDF deve ter até 20 MB.');
-  const sourceKind=file?'pdf':(String(number).startsWith('PENDENTE-')?'manual_pending_pdf':String(values.source_kind||'manual'));
+  const sourceKind=file?'pdf':String(values.source_kind||'manual');
   const payload={warrant_number:number,full_name:name,cpf_digits:cpf||null,birth_date:values.birth_date||null,source_agency:sourceAgency,source_kind:sourceKind,source_reference:sourceReference,alias:String(values.alias||'').trim(),mother_name:String(values.mother_name||'').trim(),father_name:String(values.father_name||'').trim(),person_rg:rg,person_address_primary:address,person_filiation:filiation,person_process_information:processInformation,status:'pending'};
   const userId=state.session.user.id,path=file?userId+'/'+crypto.randomUUID()+'/'+crypto.randomUUID()+'.pdf':null,contentSha256=file?await sha256Hex(file):null;
   if(file){const {error}=await state.client.storage.from('warrant-documents').upload(path,file,{contentType:'application/pdf',upsert:false});if(error)throw error}
@@ -2118,30 +2126,64 @@ async function saveWarrantRecord(values,file=null){
   }
   const warrantId=intake?.warrant_id;if(!warrantId)throw new Error('O servidor não confirmou a gravação do mandado.');
   let reviewMessage='';
-  const {data:matchCount,error:matchError}=await state.client.rpc('admin_suggest_arrest_warrant_matches_with_rg',{p_warrant_id:warrantId,p_rg:rg||null});
-  if(matchError){reviewMessage=' As correspondências não puderam ser verificadas; revise manualmente antes de criar um indivíduo.'}
-  else{
-    const {data:existingMatches,error:existingError}=await state.client.from('arrest_warrant_matches').select('id').eq('warrant_id',warrantId).in('review_status',['candidate','confirmed']).limit(1);
-    if(existingError){reviewMessage=' A revisão de possíveis duplicidades ficou pendente.'}
-    else if((matchCount||0)>0||(existingMatches||[]).length){reviewMessage=' Possíveis cadastros existentes aguardam revisão; nenhum indivíduo novo foi criado.'}
+  if(values.person_id){
+    const {error:linkError}=await state.client.from('arrest_warrant_matches').insert({
+      warrant_id:warrantId,person_id:values.person_id,match_basis:'manual_review',confidence:100,
+      review_status:'confirmed',reviewed_by:userId,reviewed_at:new Date().toISOString()
+    });
+    if(linkError)reviewMessage=' O mandado foi criado, mas o vínculo com o indivíduo não foi confirmado: '+msg(linkError);
+    else reviewMessage=' O mandado foi vinculado diretamente ao indivíduo selecionado na ficha.';
+  }else{
+    const {data:matchCount,error:matchError}=await state.client.rpc('admin_suggest_arrest_warrant_matches_with_rg',{p_warrant_id:warrantId,p_rg:rg||null});
+    if(matchError){reviewMessage=' As correspondências não puderam ser verificadas; revise manualmente antes de criar um indivíduo.'}
     else{
-      const {error:proposalError}=await state.client.rpc('admin_create_arrest_warrant_person_proposal',{
-        p_warrant_id:warrantId,p_full_name:name,p_rg:rg,p_cpf_digits:cpf||null,p_birth_date:values.birth_date||null,
-        p_address_primary:address,p_filiation:filiation,p_process_information:processInformation
-      });
-      if(proposalError)reviewMessage=' Não foi possível criar a proposta de indivíduo: '+msg(proposalError);
-      else reviewMessage=' Nenhum cadastro compatível foi encontrado; a proposta de indivíduo está aguardando aprovação administrativa.';
+      const {data:existingMatches,error:existingError}=await state.client.from('arrest_warrant_matches').select('id').eq('warrant_id',warrantId).in('review_status',['candidate','confirmed']).limit(1);
+      if(existingError){reviewMessage=' A revisão de possíveis duplicidades ficou pendente.'}
+      else if((matchCount||0)>0||(existingMatches||[]).length){reviewMessage=' Possíveis cadastros existentes aguardam revisão; nenhum indivíduo novo foi criado.'}
+      else{
+        const {error:proposalError}=await state.client.rpc('admin_create_arrest_warrant_person_proposal',{
+          p_warrant_id:warrantId,p_full_name:name,p_rg:rg,p_cpf_digits:cpf||null,p_birth_date:values.birth_date||null,
+          p_address_primary:address,p_filiation:filiation,p_process_information:processInformation
+        });
+        if(proposalError)reviewMessage=' Não foi possível criar a proposta de indivíduo: '+msg(proposalError);
+        else reviewMessage=' Nenhum cadastro compatível foi encontrado; a proposta de indivíduo está aguardando aprovação administrativa.';
+      }
     }
   }
   let documentWarning='';
   if(path){try{const {data:document,error:documentError}=await state.client.from('arrest_warrant_documents').select('id').eq('warrant_id',warrantId).eq('storage_path',path).order('created_at',{ascending:false}).limit(1).maybeSingle();if(documentError)throw documentError;if(document?.id)await migrateNewWarrantPdf({documentId:document.id})}catch{documentWarning=' O PDF foi salvo no Supabase; a cópia privada para o Drive será tentada novamente.'}}
   return{id:warrantId,reviewMessage,documentSaved:true,documentWarning};
 }
+async function attachWarrantPdfToExisting(warrantId,values,file){
+  if(!isAdmin())throw new Error('Apenas administradores podem anexar PDFs de mandados.');
+  if(!warrantId||!file)throw new Error('Selecione o PDF que será anexado ao mandado.');
+  if((file.type!=='application/pdf'&&!/\\.pdf$/i.test(file.name))||file.size<1||file.size>20*1024*1024)throw new Error('Selecione um PDF válido de até 20 MB.');
+  const userId=state.session.user.id,path=userId+'/'+crypto.randomUUID()+'/'+crypto.randomUUID()+'.pdf',contentSha256=await sha256Hex(file);
+  const {error:uploadError}=await state.client.storage.from('warrant-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
+  if(uploadError)throw uploadError;
+  let documentId;
+  try{
+    const payload={full_name:values.full_name,cpf:values.cpf,birth_date:values.birth_date,alias:values.alias,mother_name:values.mother_name,father_name:values.father_name,source_agency:values.source_agency,source_reference:values.source_reference};
+    const {data,error}=await state.client.rpc('admin_attach_arrest_warrant_pdf',{
+      p_warrant_id:warrantId,p_payload:payload,p_storage_path:path,p_document_name:file.name.slice(0,220),
+      p_file_size_bytes:file.size,p_content_sha256:contentSha256
+    });
+    if(error)throw error;documentId=data;
+  }catch(error){await state.client.storage.from('warrant-documents').remove([path]);throw error}
+  let documentWarning='';
+  try{if(documentId)await migrateNewWarrantPdf({documentId})}catch{documentWarning=' O PDF foi salvo no Supabase; a cópia privada para o Drive será tentada novamente.'}
+  return{documentSaved:true,documentWarning};
+}
 async function saveWarrantManual(event){
   event.preventDefault();if(!isAdmin())throw new Error('Apenas administradores podem incluir mandados.');
   const form=event.target,values=Object.fromEntries(new FormData(form).entries()),file=form.querySelector('input[name="document"]')?.files?.[0]||null;
-  const result=await saveWarrantRecord(values,file);
-  form.reset();warrantSearchResults.clear();toast(result.duplicatePending?'Possível duplicidade preservada para revisão administrativa.':('Mandado salvo.'+result.reviewMessage+result.documentWarning));await refreshWarrantReviewBadge();await renderWarrants();
+  values.person_id=form.dataset.personId||'';
+  const result=form.dataset.attachWarrantId
+    ? await attachWarrantPdfToExisting(form.dataset.attachWarrantId,values,file)
+    : await saveWarrantRecord(values,file);
+  form.reset();delete form.dataset.personId;delete form.dataset.attachWarrantId;warrantSearchResults.clear();
+  toast(result.duplicatePending?'Possível duplicidade preservada para revisão administrativa.':('Mandado salvo.'+result.reviewMessage+result.documentWarning));
+  await refreshWarrantReviewBadge();await renderWarrants();
 }
 function openWarrantQueueDb(){
   if(!('indexedDB' in window))return Promise.reject(new Error('Armazenamento local indisponível neste navegador.'));
@@ -3804,7 +3846,7 @@ if(isAdmin()){
 }else try{
   const {data:pendingSuggestion,error:suggestionError}=await state.client.from('person_identity_change_proposals').select('id,created_at').eq('person_id',id).eq('requested_by',state.session.user.id).eq('status','pending').maybeSingle();
   if(!suggestionError&&pendingSuggestion)identitySuggestionMarkup='<section class="identity-suggestion-sent" role="status" aria-live="polite"><span class="identity-suggestion-sent-icon" aria-hidden="true">!</span><span><strong>Sugestão enviada ao administrador</strong><small>A alteração de nome/CPF está aguardando revisão e aprovação.</small></span></section>'
-}catch{}const relationshipMarkup=await relationshipPromise;let warrantAlertMarkup='';try{warrantAlertMarkup=await personWarrantAlertMarkup(id)}catch{}const crossCityAlertMarkup='<section class="cross-city-person-alert cross-city-checking" data-cross-city-alert-slot role="status" aria-live="polite"><span class="cross-city-check-spinner" aria-hidden="true"></span><span>Verificando cadastros em outras cidades…</span></section>';nav();await renderPeopleWorkspace('<button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button><div class="detail-hero"><div>'+carouselMarkup(photos,{portrait:true,label:'Foto do indivíduo',autoRotate:true})+'</div><div><div class="detail-title"><div class="detail-name-copy"><h1>'+esc(formatPersonName(p.full_name))+'</h1><button class="copy-info-button" type="button" data-copy-info="'+esc(formatPersonName(p.full_name||''))+'" data-copy-label="Nome" title="Copiar nome" aria-label="Copiar nome">⧉</button></div><div class="detail-actions"><button class="button small people-share-button" type="button" data-record-pdf="people:'+id+'" title="Compartilhar ficha do indivíduo" aria-label="Compartilhar ficha do indivíduo">'+shareIcon()+'<span class="people-share-button-label">Compartilhar</span></button><button class="button" data-edit-person="'+id+'">✎ Editar</button>'+(isAdmin()?'<button class="button danger" data-delete-record="people:'+id+'">Excluir</button>':'')+'</div></div><p class="muted">Registro criado em '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</p>'+identitySuggestionMarkup+'</div></div>'+warrantAlertMarkup+crossCityAlertMarkup+'<div class="detail-sections">'+infoWithCopy('CPF',p.cpf_digits?formatCpf(p.cpf_digits):'—',p.cpf_digits)+infoWithCopy('RG',p.rg,p.rg)+info('Matrícula',p.registration)+info('Apelido/Vulgo',p.alias)+info('Aniversário',p.birthday?new Date(p.birthday+'T00:00:00').toLocaleDateString('pt-BR'):'')+personAddressInfo(p)+info('Anotações',p.notes,true)+info('Crimes',crimesDisplayText(p.occurrence_notes),true)+info('Referência da ocorrência',p.occurrence_reference,true)+'</div>'+relationshipMarkup+'<section class="person-relationships vehicle-relationships"><div class="section-heading association-section-heading"><h2>Veículos associados</h2><button class="button small" data-link-person="'+id+'">＋ Associar veículo</button></div><div class="list">'+(links?.length?links.map(l=>'<div class="list-row '+(!l.active?'inactive':'')+'" data-open-vehicle="'+l.vehicles?.id+'"><div class="vehicle-thumb">'+(l.vehicles?.photo_url?'<img class="linked-vehicle-photo" data-cache-photo-path="'+esc(l.vehicles.photo_cache_path||'')+'" loading="lazy" decoding="async" src="'+esc(l.vehicles.photo_url)+'" alt="Foto do veículo '+esc(l.vehicles.plate||'')+'">':carIcon())+'</div><div><div class="row-title">'+esc(l.vehicles?.plate||'Veículo removido')+'</div><div class="row-subtitle">'+esc([l.vehicles?.make,l.vehicles?.model,l.vehicles?.color].filter(Boolean).join(' · '))+(l.active?'':' · inativo')+'</div></div>'+(l.active?'<button class="more-button" data-unlink="'+l.id+'" title="Desativar vínculo">×</button>':'')+'</div>').join(''):'<div class="empty">Nenhum veículo associado.</div>')+'</div></section>', 'detail',id,{person:{...p,occurrence_notes:crimesDisplayText(p.occurrence_notes)},photos,vehicles:links||[],canDelete:isAdmin(),onEdit:id=>openRecordEditor('person',id).catch(error=>toast('Não foi possível abrir a edição do indivíduo: '+msg(error))),identityHtml:identitySuggestionMarkup,warrantHtml:warrantAlertMarkup,crossCityHtml:crossCityAlertMarkup,relationshipsHtml:relationshipMarkup,canAddWarrant:isAdmin(),onAddWarrant:person=>openWarrantIntakeForPerson(person)} ,popup);if(navigator.onLine)void loadCrossCityAlert(id,popup);if(saveView&&!popup)saveLastView();document.querySelectorAll('[data-identity-review]').forEach(button=>{button.onclick=async()=>{const approve=button.dataset.identityReview==='approve';if(approve&&!confirm('Aprovar a alteração de nome e/ou CPF deste indivíduo?'))return;button.disabled=true;try{const {error}=await state.client.rpc('admin_review_person_identity_change_proposal',{p_proposal_id:button.dataset.proposalId,p_approve:approve,p_review_note:approve?'':'Rejeitada pelo administrador.'});if(error)throw error;toast(approve?'Alterações de nome/CPF aprovadas.':'Sugestão rejeitada.');await openPerson(id,true)}catch(reviewError){toast(msg(reviewError));button.disabled=false}}})}catch(error){if(popup){toast('Não foi possível abrir os detalhes do indivíduo: '+msg(error));if($('#recordDialog')?.open)$('#recordDialog').close()}else{state.selected=null;nav();frame('<div class="error-box">Não foi possível abrir este cadastro: '+esc(msg(error))+'</div><button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button>')}}if(!popup)wireCarousels()}
+}catch{}const relationshipMarkup=await relationshipPromise;let warrantAlertMarkup='';try{warrantAlertMarkup=await personWarrantAlertMarkup(id,p)}catch{}const crossCityAlertMarkup='<section class="cross-city-person-alert cross-city-checking" data-cross-city-alert-slot role="status" aria-live="polite"><span class="cross-city-check-spinner" aria-hidden="true"></span><span>Verificando cadastros em outras cidades…</span></section>';nav();await renderPeopleWorkspace('<button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button><div class="detail-hero"><div>'+carouselMarkup(photos,{portrait:true,label:'Foto do indivíduo',autoRotate:true})+'</div><div><div class="detail-title"><div class="detail-name-copy"><h1>'+esc(formatPersonName(p.full_name))+'</h1><button class="copy-info-button" type="button" data-copy-info="'+esc(formatPersonName(p.full_name||''))+'" data-copy-label="Nome" title="Copiar nome" aria-label="Copiar nome">⧉</button></div><div class="detail-actions"><button class="button small people-share-button" type="button" data-record-pdf="people:'+id+'" title="Compartilhar ficha do indivíduo" aria-label="Compartilhar ficha do indivíduo">'+shareIcon()+'<span class="people-share-button-label">Compartilhar</span></button><button class="button" data-edit-person="'+id+'">✎ Editar</button>'+(isAdmin()?'<button class="button danger" data-delete-record="people:'+id+'">Excluir</button>':'')+'</div></div><p class="muted">Registro criado em '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</p>'+identitySuggestionMarkup+'</div></div>'+warrantAlertMarkup+crossCityAlertMarkup+'<div class="detail-sections">'+infoWithCopy('CPF',p.cpf_digits?formatCpf(p.cpf_digits):'—',p.cpf_digits)+infoWithCopy('RG',p.rg,p.rg)+info('Matrícula',p.registration)+info('Apelido/Vulgo',p.alias)+info('Aniversário',p.birthday?new Date(p.birthday+'T00:00:00').toLocaleDateString('pt-BR'):'')+personAddressInfo(p)+info('Anotações',p.notes,true)+info('Crimes',crimesDisplayText(p.occurrence_notes),true)+info('Referência da ocorrência',p.occurrence_reference,true)+'</div>'+relationshipMarkup+'<section class="person-relationships vehicle-relationships"><div class="section-heading association-section-heading"><h2>Veículos associados</h2><button class="button small" data-link-person="'+id+'">＋ Associar veículo</button></div><div class="list">'+(links?.length?links.map(l=>'<div class="list-row '+(!l.active?'inactive':'')+'" data-open-vehicle="'+l.vehicles?.id+'"><div class="vehicle-thumb">'+(l.vehicles?.photo_url?'<img class="linked-vehicle-photo" data-cache-photo-path="'+esc(l.vehicles.photo_cache_path||'')+'" loading="lazy" decoding="async" src="'+esc(l.vehicles.photo_url)+'" alt="Foto do veículo '+esc(l.vehicles.plate||'')+'">':carIcon())+'</div><div><div class="row-title">'+esc(l.vehicles?.plate||'Veículo removido')+'</div><div class="row-subtitle">'+esc([l.vehicles?.make,l.vehicles?.model,l.vehicles?.color].filter(Boolean).join(' · '))+(l.active?'':' · inativo')+'</div></div>'+(l.active?'<button class="more-button" data-unlink="'+l.id+'" title="Desativar vínculo">×</button>':'')+'</div>').join(''):'<div class="empty">Nenhum veículo associado.</div>')+'</div></section>', 'detail',id,{person:{...p,occurrence_notes:crimesDisplayText(p.occurrence_notes)},photos,vehicles:links||[],canDelete:isAdmin(),onEdit:id=>openRecordEditor('person',id).catch(error=>toast('Não foi possível abrir a edição do indivíduo: '+msg(error))),identityHtml:identitySuggestionMarkup,warrantHtml:warrantAlertMarkup,crossCityHtml:crossCityAlertMarkup,relationshipsHtml:relationshipMarkup,canAddWarrant:isAdmin(),onAddWarrant:person=>openWarrantIntakeForPerson(person)} ,popup);if(navigator.onLine)void loadCrossCityAlert(id,popup);if(saveView&&!popup)saveLastView();document.querySelectorAll('[data-identity-review]').forEach(button=>{button.onclick=async()=>{const approve=button.dataset.identityReview==='approve';if(approve&&!confirm('Aprovar a alteração de nome e/ou CPF deste indivíduo?'))return;button.disabled=true;try{const {error}=await state.client.rpc('admin_review_person_identity_change_proposal',{p_proposal_id:button.dataset.proposalId,p_approve:approve,p_review_note:approve?'':'Rejeitada pelo administrador.'});if(error)throw error;toast(approve?'Alterações de nome/CPF aprovadas.':'Sugestão rejeitada.');await openPerson(id,true)}catch(reviewError){toast(msg(reviewError));button.disabled=false}}})}catch(error){if(popup){toast('Não foi possível abrir os detalhes do indivíduo: '+msg(error));if($('#recordDialog')?.open)$('#recordDialog').close()}else{state.selected=null;nav();frame('<div class="error-box">Não foi possível abrir este cadastro: '+esc(msg(error))+'</div><button class="button secondary small" data-back>'+uiIcon('back')+' Voltar para indivíduos</button>')}}if(!popup)wireCarousels()}
 function crimesDisplayText(value){
   let text=String(value||'');
   text=text.replace(/\b(?:(?:n[º°.]?|n[uú]mero)\s*(?:do\s*)?)?(?:processo|proc\.?)\s*[:#-]?\s*[\d./-]{8,}/gi,'');
@@ -4226,6 +4268,8 @@ document.addEventListener('submit',async event=>{
 
 
 document.addEventListener('click',async event=>{
+  const attachWarrant=event.target.closest('[data-warrant-attach]');
+  if(attachWarrant){event.preventDefault();try{const {data:person,error}=await state.client.from('people').select('id,full_name,cpf_digits,rg,birthday,address_primary').eq('id',attachWarrant.dataset.personId).single();if(error)throw error;await openWarrantIntakeForPerson(person,attachWarrant.dataset.warrantAttach)}catch(error){toast(msg(error))}return}
   const add=event.target.closest('[data-person-relationship-add]');
   if(add){event.preventDefault();await showPersonRelationshipForm(add.dataset.personRelationshipAdd);return}
   if(event.target.closest('[data-person-relationship-search]')){
