@@ -17,6 +17,18 @@ function validCpf(value) {
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const formatCpf = value => { const v=digits(value); return v.length===11 ? v.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : (value || 'Não informado'); };
 
+async function copyBnmpValue(value) {
+  const text = String(value || '').trim();
+  if (!text) throw new Error('Não há dado para copiar.');
+  if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
+  const field = document.createElement('textarea');
+  field.value = text; field.setAttribute('readonly', '');
+  field.style.position = 'fixed'; field.style.opacity = '0';
+  document.body.appendChild(field); field.select();
+  const copied = document.execCommand('copy'); field.remove();
+  if (!copied) throw new Error('O navegador não permitiu copiar.');
+}
+
 export function renderBnmpSearch() {
   return `
     <section class="page-section bnmp-search-page">
@@ -55,6 +67,11 @@ export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, t
     if (!name && !cpf) { showError('Informe o nome, o CPF ou ambos.'); return; }
     if (cpf && !validCpf(cpf)) { showError('CPF inválido. Confira os 11 dígitos antes de continuar.'); cpfInput?.focus(); return; }
     if (name && name.length < 3) { showError('Informe pelo menos três caracteres no nome.'); nameInput?.focus(); return; }
+    // Abre o portal durante o gesto do operador para reduzir bloqueios de pop-up.
+    // CAPTCHA, confirmação e consulta protegida permanecem manuais.
+    let portalOpening;
+    try { portalOpening = Browser.open({ url: PORTAL_URL }); }
+    catch { portalOpening = Promise.resolve(window.open(PORTAL_URL, '_blank', 'noopener,noreferrer')); }
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true; submit.textContent = 'Validando cadastros…';
     try {
@@ -91,11 +108,13 @@ export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, t
         ${safeMatches.length ? safeMatches.map(person=>'<article class="bnmp-person-result"><div><strong>'+esc(person.full_name)+'</strong><p>CPF: '+esc(formatCpf(person.cpf_digits))+' · RG: '+esc(person.rg || 'Não informado')+'</p></div><button type="button" class="button secondary" data-bnmp-open-person="'+esc(person.id)+'">Abrir cadastro</button></article>').join('') : ''}
         ${!safeMatches.length && !needsReview ? '<div class="empty-state">Nenhum cadastro correspondente foi localizado nesta cidade.</div><button type="button" class="button" id="bnmpCreatePerson">Cadastrar novo indivíduo</button>' : ''}
         ${people.length && !safeMatches.length ? '<div class="bnmp-candidate-list"><h3>Cadastros que exigem conferência</h3>'+people.map(person=>'<p><strong>'+esc(person.full_name)+'</strong> — CPF '+esc(formatCpf(person.cpf_digits))+'</p>').join('')+'</div>' : ''}
-        <div class="bnmp-next-step"><strong>Próxima etapa:</strong> conclua a pesquisa no portal BNMP aberto em outra janela. O resultado e o PDF precisam ser conferidos e obtidos diretamente no portal.</div>`;
+        <div class="bnmp-next-step"><strong>Dados prontos para preencher o portal:</strong><p>O portal foi aberto. Use os botões abaixo para copiar cada dado e cole nos campos correspondentes. O CAPTCHA e a confirmação da pesquisa continuam manuais.</p><div class="form-actions"><button type="button" class="button secondary" id="bnmpCopyName" ${name ? '' : 'disabled'}>Copiar nome</button><button type="button" class="button secondary" id="bnmpCopyCpf" ${cpf ? '' : 'disabled'}>Copiar CPF</button></div><p class="form-hint" id="bnmpCopyStatus" aria-live="polite">A consulta oficial ainda não foi realizada ou confirmada pelo aplicativo.</p></div>`;
+      const copyStatus = result.querySelector('#bnmpCopyStatus');
+      result.querySelector('#bnmpCopyName')?.addEventListener('click', async () => { try { await copyBnmpValue(name); if (copyStatus) copyStatus.textContent = 'Nome copiado. Cole no campo de nome do portal BNMP.'; } catch (error) { if (copyStatus) copyStatus.textContent = error.message || 'Não foi possível copiar o nome.'; } });
+      result.querySelector('#bnmpCopyCpf')?.addEventListener('click', async () => { try { await copyBnmpValue(cpf); if (copyStatus) copyStatus.textContent = 'CPF copiado. Cole no campo de CPF do portal BNMP.'; } catch (error) { if (copyStatus) copyStatus.textContent = error.message || 'Não foi possível copiar o CPF.'; } });
       result.querySelectorAll('[data-bnmp-open-person]').forEach(button => button.addEventListener('click', () => onOpenPerson?.(button.dataset.bnmpOpenPerson)));
       result.querySelector('#bnmpCreatePerson')?.addEventListener('click', () => onCreatePerson?.({ full_name: name, cpf_digits: cpf }));
-      try { await Browser.open({ url: PORTAL_URL }); }
-      catch { window.open(PORTAL_URL, '_blank', 'noopener,noreferrer'); }
+      try { await portalOpening; } catch { /* O operador ainda pode abrir o portal pelo endereço oficial. */ }
       toast?.('Dados validados. Conclua a consulta e o CAPTCHA no portal oficial do BNMP.');
     } catch (error) {
       showError('Falha na validação local: '+(error?.message || 'erro desconhecido')+'. A consulta ao BNMP não foi considerada concluída.');
