@@ -43,3 +43,27 @@ test('inclusão inicial aceita número indisponível e identifica o registro com
   assert.match(main, /manual_pending_pdf/);
   assert.match(main, /Número não informado — aguardando PDF/);
 });
+
+test('operador pode iniciar mandado pela ficha e o vínculo é criado para o indivíduo selecionado', () => {
+  assert.match(main, /function canManageWarrantIntake\(\)/);
+  assert.match(main, /staff_create_arrest_warrant_for_person/);
+  assert.match(main, /review_status:'confirmed'/);
+  assert.match(main, /personWarrantQuickForm:submitPersonWarrantQuickForm/);
+  assert.match(detail, /canAddWarrant=false/);
+  assert.match(detail, /＋ Incluir mandado/);
+});
+
+test('PDF posterior é anexado ao mandado existente com OCR local, sem criar outro registro', () => {
+  assert.match(main, /function warrantAttachFormMarkup\(context\)/);
+  assert.match(main, /data-attach-warrant-id=/);
+  assert.match(main, /staff_attach_arrest_warrant_pdf/);
+  assert.match(main, /data-warrant-read-pdf/);
+  assert.match(main, /async function attachWarrantPdfToExisting/);
+  assert.match(main, /Anexar PDF ao mandado existente/);
+});
+
+test('perfis autorizados veem ação para completar mandado sem documento', () => {
+  assert.match(main, /attachButton=canManageWarrantIntake\(\)&&!docs\.length/);
+  assert.match(main, /data-warrant-attach=/);
+  assert.match(main, /openWarrantIntakeForPerson\(person,attachWarrant\.dataset\.warrantAttach\)/);
+});
