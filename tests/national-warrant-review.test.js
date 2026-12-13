@@ -62,19 +62,42 @@ test('recovers a row with an unmatched opening quote instead of aborting the CSV
 });
 
 
-test('identifica mandado já cadastrado pelo número de processo e preserva a informação do app', async () => {
+test('não considera o mesmo processo duplicidade quando os nomes das pessoas são diferentes', async () => {
   const { findExistingWarrantRows } = await import('../src/national-warrant-review.js');
   const rows = [
-    { full_name: 'João Silva', process_number: '0000001-12.2024.8.26.0001', birth_date: '1980-02-03', mother_name: 'Maria Silva', father_name: 'José Silva' },
-    { full_name: 'João Silva', process_number: '0000002-12.2024.8.26.0001', birth_date: '1980-02-03', mother_name: 'Maria Silva', father_name: 'José Silva' }
+    { full_name: 'João Silva', process_number: '0000001-12.2024.8.26.0001', cpf_digits: '52998224725' },
+    { full_name: 'Maria Souza', process_number: '0000001-12.2024.8.26.0001', cpf_digits: '11144477735' }
   ];
   const warrants = [
-    { id: 'w1', process_number_digits: '00000011220248260001', full_name: 'João Silva', birth_date: '1980-02-03', mother_name: 'Maria Silva', father_name: 'José Silva', city_id: 'c1', status: 'pending' }
+    { id: 'w1', process_number_digits: '00000011220248260001', full_name: 'João Silva', cpf_digits: '52998224725', city_id: 'c1', status: 'pending' }
   ];
   const result = findExistingWarrantRows(rows, warrants);
-  assert.equal(result[0].existing_warrant_match_type, 'process');
+  assert.equal(result[0].existing_warrant_match_type, 'identity');
   assert.equal(result[0].existing_warrants[0].id, 'w1');
   assert.equal(result[1].existing_warrant_match_type, '');
+});
+
+test('usa nome e CPF quando ambos estão disponíveis e não confunde homônimos', async () => {
+  const { findExistingWarrantRows } = await import('../src/national-warrant-review.js');
+  const warrants = [
+    { id: 'w1', full_name: 'João da Silva', cpf_digits: '52998224725', status: 'pending' }
+  ];
+  const result = findExistingWarrantRows([
+    { full_name: 'JOAO DA SILVA', cpf_digits: '52998224725' },
+    { full_name: 'João da Silva', cpf_digits: '11144477735' },
+    { full_name: 'João da Silva' }
+  ], warrants);
+  assert.equal(result[0].existing_warrant_match_type, 'identity');
+  assert.equal(result[1].existing_warrant_match_type, '');
+  assert.equal(result[2].existing_warrant_match_type, 'identity');
+});
+
+test('aceita planilha regional sem coluna de estado ou sigla UF', () => {
+  const result = parseNationwideWarrantCsv('Nome;Número do processo;CPF\\nJoão Silva;0000001-12.2024.8.26.0001;529.982.247-25');
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].state, 'UF não identificada');
+  assert.equal(result.records[0].cpf_digits, '52998224725');
+  assert.equal(result.rowsMissingState, 1);
 });
 
 test('sem processo, só sinaliza possível repetição quando nome, nascimento e filiação coincidem', async () => {
