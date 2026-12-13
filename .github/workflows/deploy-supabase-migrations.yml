@@ -31,7 +31,8 @@ jobs:
             supabase/migrations/20261212160000_operational_productivity_expiry_cron.sql \
             supabase/migrations/20261213120000_warrant_identity_and_regional_crosscheck.sql \
             supabase/migrations/20261213130000_attach_pdf_to_existing_warrant.sql \
-            supabase/migrations/20261213140000_operator_warrant_intake_from_person.sql \\\n            supabase/migrations/20261213170000_admin_remove_city_operator.sql; do
+            supabase/migrations/20261213140000_operator_warrant_intake_from_person.sql \
+            supabase/migrations/20261213170000_admin_remove_city_operator.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \
