@@ -57,3 +57,22 @@ test('atalho de inclusão fica ao lado da pesquisa global no rodapé', () => {
   assert.match(main, /onAddPerson:!isReadOnlyViewer/);
   assert.match(main, /onAddVehicle:!isReadOnlyViewer/);
 });
+
+test('pesquisa global usa as RPCs completas paginadas e não limita a 12 registros', () => {
+  assert.match(component, /search_people_page/);
+  assert.match(component, /search_vehicles_page/);
+  assert.match(component, /result_offset:\s*offset/);
+  assert.match(component, /result_limit:\s*SEARCH_PAGE_SIZE/);
+  assert.match(component, /SEARCH_PAGE_SIZE\s*=\s*50/);
+  assert.match(component, /MAX_GLOBAL_RESULTS\s*=\s*500/);
+  assert.match(component, /while\s*\(offset\s*<\s*MAX_GLOBAL_RESULTS\)/);
+  assert.doesNotMatch(component, /\.limit\(12\)/);
+  assert.doesNotMatch(component, /\.slice\(0,\s*12\)/);
+});
+
+test('pesquisa global preserva a ordem e recupera detalhes completos da cidade', () => {
+  assert.match(component, /\.eq\('city_id', cityId\)\.is\('archived_at', null\)\.in\('id', ids\)/);
+  assert.match(component, /byId\.get\(String\(result\.id\)\)/);
+  assert.match(component, /additional_addresses/);
+  assert.match(component, /truncated:\s*total\s*>\s*records\.length/);
+});

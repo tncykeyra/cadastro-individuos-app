@@ -67,6 +67,26 @@ jobs:
               text = text.replace('repositories {', 'repositories {\n        ' + mirror, 2)
               path.write_text(text)
           print('Espelho Maven Central configurado em', path)
+          # O classpath do Android Gradle Plugin é resolvido pelo bloco buildscript
+          # do build.gradle raiz, e não apenas pelos repositórios de plugins/dependências
+          # declarados em settings.gradle. Inclui dois espelhos Maven adicionais ali.
+          import re
+          root_gradle = Path('android/build.gradle')
+          if not root_gradle.exists():
+              raise SystemExit('android/build.gradle não encontrado para configurar classpath')
+          root_text = root_gradle.read_text()
+          match = re.search(r'buildscript\s*\{\s*repositories\s*\{', root_text)
+          if not match:
+              raise SystemExit('Bloco buildscript.repositories não encontrado em android/build.gradle')
+          mirror_lines = '''
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  maven { url 'https://repo1.maven.org/maven2/' }
+          '''
+          if 'maven-central.storage-download.googleapis.com' not in root_text:
+              insert_at = match.end()
+              root_text = root_text[:insert_at] + mirror_lines + root_text[insert_at:]
+              root_gradle.write_text(root_text)
+          print('Espelhos Maven configurados também em', root_gradle)
           PY
       - name: Aplicar ícone oficial do aplicativo no Android
         run: |

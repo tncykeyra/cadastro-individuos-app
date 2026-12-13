@@ -2,7 +2,40 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getCachedRecordPages, getPendingMutations } from '../offline.js';
 import './global-search.css';
 
-const PEOPLE_FIELDS = ['full_name','alias','cpf_digits','rg','registration','address_primary','address_secondary','notes','occurrence_notes','occurrence_reference'];
+const PEOPLE_FIELDS = ['full_name','alias','cpf_digits','rg','registration','address_primary','address_secondary','additional_addresses','notes','occurrence_notes','occurrence_reference'];
+const SEARCH_PAGE_SIZE = 50;
+const MAX_GLOBAL_RESULTS = 500;
+
+async function fetchAllCitySearchResults(client, entity, term, cityId) {
+  const rpc = entity === 'people' ? 'search_people_page' : 'search_vehicles_page';
+  const columns = entity === 'people'
+    ? 'id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,photo_path'
+    : 'id,plate,make,model,color,notes,photo_path';
+  const records = [];
+  let offset = 0;
+  let total = 0;
+  while (offset < MAX_GLOBAL_RESULTS) {
+    const { data, error } = await client.rpc(rpc, {
+      search_term: term,
+      target_city_id: cityId,
+      result_offset: offset,
+      result_limit: SEARCH_PAGE_SIZE
+    });
+    if (error) throw error;
+    const page = (data || []).filter(row => row?.id);
+    total = Number(data?.find(row => row?.total_count != null)?.total_count || total || 0);
+    if (!page.length) break;
+    const ids = page.map(row => row.id);
+    const { data: details, error: detailsError } = await client.from(entity)
+      .select(columns).eq('city_id', cityId).is('archived_at', null).in('id', ids);
+    if (detailsError) throw detailsError;
+    const byId = new Map((details || []).map(record => [String(record.id), record]));
+    for (const result of page) records.push({ ...(byId.get(String(result.id)) || {}), ...result });
+    offset += page.length;
+    if (offset >= total || page.length < SEARCH_PAGE_SIZE) break;
+  }
+  return { records, total, truncated: total > records.length };
+}
 const VEHICLE_FIELDS = ['plate','make','model','color','notes'];
 const fold = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 const digits = value => String(value ?? '').replace(/\D/g, '');
@@ -37,6 +70,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
   const [results, setResults] = useState({ people: [], vehicles: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [truncated, setTruncated] = useState(false);
   const inputRef = useRef(null);
   const requestRef = useRef(0);
   const term = query.trim();
@@ -59,6 +93,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
       setResults({ people: [], vehicles: [] });
       setLoading(false);
       setError('');
+      setTruncated(false);
       return undefined;
     }
     const requestId = ++requestRef.current;
@@ -68,20 +103,15 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
       const numericTerm = digits(term);
       try {
         let people = [], vehicles = [];
+        let wasTruncated = false;
         if (navigator.onLine && client) {
-          const pattern = '%' + safePattern(term) + '%';
-          const personFilters = ['full_name','alias','rg','registration','address_primary','address_secondary','notes','occurrence_notes','occurrence_reference'].map(field => field + '.ilike.' + pattern);
-          if (numericTerm.length >= 2) personFilters.push('cpf_digits.ilike.%' + numericTerm + '%');
-          else personFilters.push('cpf_digits.ilike.' + pattern);
-          const vehicleFilters = ['plate','make','model','color','notes'].map(field => field + '.ilike.' + pattern);
-          const [personResponse, vehicleResponse] = await Promise.all([
-            client.from('people').select('id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,photo_path').eq('city_id', cityId).is('archived_at', null).or(personFilters.join(',')).limit(12),
-            client.from('vehicles').select('id,plate,make,model,color,notes,photo_path').eq('city_id', cityId).is('archived_at', null).or(vehicleFilters.join(',')).limit(12)
+          const [peopleSearch, vehicleSearch] = await Promise.all([
+            fetchAllCitySearchResults(client, 'people', term, cityId),
+            fetchAllCitySearchResults(client, 'vehicles', term, cityId)
           ]);
-          if (personResponse.error) throw personResponse.error;
-          if (vehicleResponse.error) throw vehicleResponse.error;
-          people = (personResponse.data || []).map(record => ({ ...record, kind: 'person' }));
-          vehicles = (vehicleResponse.data || []).map(record => ({ ...record, kind: 'vehicle' }));
+          people = peopleSearch.records.map(record => ({ ...record, kind: 'person' }));
+          vehicles = vehicleSearch.records.map(record => ({ ...record, kind: 'vehicle' }));
+          wasTruncated = peopleSearch.truncated || vehicleSearch.truncated;
         } else {
           const [cachedPeople, cachedVehicles, pendingPeople, pendingVehicles] = await Promise.all([
             getCachedRecordPages({ userId, cityId, table: 'people' }),
@@ -95,13 +125,16 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
               const record = mutation.payload;
               if (record?.id) byId.set(String(record.id), { ...(byId.get(String(record.id)) || {}), ...record });
             }
-            return [...byId.values()].filter(record => (!record.city_id || String(record.city_id) === String(cityId)) && !record.archived_at && matchesRecord(record, fields, normalized, numericTerm)).slice(0, 12).map(record => ({ ...record, kind }));
+            return [...byId.values()]
+              .filter(record => (!record.city_id || String(record.city_id) === String(cityId)) && !record.archived_at && matchesRecord(record, fields, normalized, numericTerm))
+              .map(record => ({ ...record, kind }));
           };
-          people = collect(cachedPeople, pendingPeople, PEOPLE_FIELDS.concat('additional_addresses'), 'person');
+          people = collect(cachedPeople, pendingPeople, PEOPLE_FIELDS, 'person');
           vehicles = collect(cachedVehicles, pendingVehicles, VEHICLE_FIELDS, 'vehicle');
         }
         if (requestId === requestRef.current) {
           setResults({ people, vehicles });
+          setTruncated(wasTruncated);
           setLoading(false);
           if (onLoadPhotos) {
             const hydrate = async (entity, records) => {
@@ -163,6 +196,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
         {loading && <p className="global-search-empty">Pesquisando nos cadastros da cidade…</p>}
         {error && <p className="global-search-error">{error}</p>}
         {!loading && !error && term.length >= 2 && !hasResults && <p className="global-search-empty">Nenhum resultado encontrado nesta cidade.</p>}
+        {truncated && <p className="global-search-hint">Exibindo até {MAX_GLOBAL_RESULTS} resultados por categoria. Refine a pesquisa para localizar registros adicionais.</p>}
         {results.people.length > 0 && <section><h3>Indivíduos <span>{results.people.length}</span></h3>{results.people.map(item => <ResultItem key={'p-'+item.id} item={item} onSelect={selectResult}/>)}</section>}
         {results.vehicles.length > 0 && <section><h3>Veículos <span>{results.vehicles.length}</span></h3>{results.vehicles.map(item => <ResultItem key={'v-'+item.id} item={item} onSelect={selectResult}/>)}</section>}
       </div>
