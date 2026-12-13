@@ -75,11 +75,11 @@ export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, r
     pdfButton.disabled = true; pdfButton.textContent = 'Lendo documento…';
     if (pdfStatus) pdfStatus.textContent = 'Iniciando leitura local do PDF…';
     try {
-      const extracted = await readResultPdf(file, progress => { if (pdfStatus) pdfStatus.textContent = progress; });
+      const extracted = await readResultPdf(file, progress => { if (pdfStatus) pdfStatus.textContent = typeof progress === 'string' ? progress : 'Leitura local do PDF em andamento…'; });
       const fields = [
         ['Nome', extracted.full_name], ['CPF', extracted.cpf_digits], ['Número do mandado', extracted.warrant_number],
         ['Processo', extracted.process_reference], ['Nascimento', extracted.birth_date], ['RG', extracted.rg],
-        ['Endereço', extracted.address_primary], ['Filiação', extracted.filiation]
+        ['Endereço', extracted.address_primary], ['Filiação', extracted.filiation], ['Informações processuais', extracted.process_information]
       ].filter(([, value]) => value);
       extractedResult.innerHTML = '<div class="bnmp-result-head"><h3>Dados extraídos do documento</h3><span class="status-pill neutral">Conferência necessária</span></div>' +
         (fields.length ? '<dl class="bnmp-extracted-fields">' + fields.map(([label,value]) => '<div><dt><strong>'+esc(label)+'</strong></dt><dd>'+esc(value)+'</dd></div>').join('') + '</dl>' : '<p class="empty-state">Não foram identificados campos estruturados. Confira o texto extraído abaixo.</p>') +
