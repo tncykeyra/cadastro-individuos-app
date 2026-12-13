@@ -292,7 +292,21 @@ jobs:
       - name: Compilar único APK assinado de lançamento
         run: |
           cd android
-          ./gradlew assembleRelease --no-daemon
+          # Maven Central pode aplicar rate limit temporário (HTTP 429).
+          # Repetir a resolução de dependências evita falha de build por limitação transitória.
+          attempt=1
+          max_attempts=4
+          until ./gradlew assembleRelease --no-daemon --refresh-dependencies; do
+            status=$?
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Build Android falhou após $attempt tentativas."
+              exit "$status"
+            fi
+            delay=$((attempt * 30))
+            echo "Tentativa $attempt falhou. Nova tentativa em $delay segundos."
+            sleep "$delay"
+            attempt=$((attempt + 1))
+          done
       - name: Preparar APK para publicação permanente
         run: cp android/app/build/outputs/apk/release/app-release.apk "${{ steps.apk_file.outputs.file }}"
       - name: Validar assinatura e integridade do APK final
