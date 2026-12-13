@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getCachedRecordPages, getPendingMutations } from '../offline.js';
 import './global-search.css';
 
@@ -94,7 +94,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
               const record = mutation.payload;
               if (record?.id) byId.set(String(record.id), { ...(byId.get(String(record.id)) || {}), ...record });
             }
-            return [...byId.values()].filter(record => !record.archived_at && matchesRecord(record, fields, normalized, numericTerm)).slice(0, 12).map(record => ({ ...record, kind }));
+            return [...byId.values()].filter(record => (!record.city_id || String(record.city_id) === String(cityId)) && !record.archived_at && matchesRecord(record, fields, normalized, numericTerm)).slice(0, 12).map(record => ({ ...record, kind }));
           };
           people = collect(cachedPeople, pendingPeople, PEOPLE_FIELDS.concat('additional_addresses'), 'person');
           vehicles = collect(cachedVehicles, pendingVehicles, VEHICLE_FIELDS, 'vehicle');
