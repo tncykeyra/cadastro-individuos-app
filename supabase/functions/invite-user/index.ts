@@ -269,41 +269,58 @@ Deno.serve(async (request) => {
       return respond({ ok: true, authorized: true, email, role: 'operator', city_id: activeCityId, authorshipRecorded: !auditError, warning: auditError ? 'A autorização foi aplicada, mas a autoria não pôde ser registrada. Avise o administrador master.' : undefined });
     }
     if (payload.action === 'list_google_authorized') {
-      // A associação efetiva à cidade é a fonte principal. A allowlist legada
-      // continua sendo consultada para exibir convites ainda não ativados.
+      // A listagem combina vínculos ativos com autorizações ainda não ativadas.
+      // Uma falha em uma fonte não deve ocultar os dados válidos da outra.
       const [{ data: memberships, error: membershipsError }, { data: rows, error: rowsError }] = await Promise.all([
         admin.from('city_memberships').select('user_id, city_id, role, created_at')
           .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).limit(2000),
         admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles, display_name, created_at')
           .order('created_at', { ascending: false }).limit(1000),
       ]);
-      if (membershipsError || rowsError) return respond({ error: 'Não foi possível carregar os operadores autorizados.' }, 500);
+
+      // Se a consulta completa da allowlist falhar por diferença de esquema,
+      // tenta novamente somente com os campos essenciais.
+      let authorizedRows: any[] = rows ?? [];
+      let authorizationRowsError = rowsError;
+      if (rowsError) {
+        const fallback = await admin.from('authorized_emails')
+          .select('email, role, city_id, city_ids, city_roles, created_at')
+          .order('created_at', { ascending: false }).limit(1000);
+        authorizedRows = fallback.data ?? [];
+        authorizationRowsError = fallback.error;
+      }
+
       const userIds = [...new Set((memberships ?? []).map((item: any) => item.user_id).filter(Boolean))];
-      const [{ data: profiles, error: profilesError }, { data: activeCity, error: activeCityError }] = await Promise.all([
-        userIds.length
-          ? admin.from('profiles').select('id, email, display_name, role').in('id', userIds).limit(2000)
-          : Promise.resolve({ data: [], error: null }),
-        admin.from('cities').select('name').eq('id', activeCityId).maybeSingle(),
-      ]);
-      if (profilesError) return respond({ error: 'Não foi possível consultar os perfis dos operadores.' }, 500);
-      if (activeCityError || !activeCity) return respond({ error: 'Não foi possível confirmar a cidade ativa.' }, 503);
-      let cityAudit: any[] = [];
-      try {
-        cityAudit = await getCityAuthorizationAudit(admin, (rows ?? []).map((row: any) => row.email), [String(activeCityId)]);
-      } catch { /* A listagem principal não depende dos metadados de auditoria. */ }
+      const { data: profiles, error: profilesError } = userIds.length
+        ? await admin.from('profiles').select('id, email, display_name, role').in('id', userIds).limit(2000)
+        : { data: [], error: null };
       const profileById = new Map((profiles ?? []).map((item: any) => [item.id, item]));
       const visibleByEmail = new Map<string, any>();
+
+      // Primeiro, exibe contas efetivamente vinculadas à cidade.
       for (const membership of memberships ?? []) {
         const member = profileById.get(membership.user_id);
         const memberEmail = String(member?.email ?? '').trim().toLowerCase();
         if (!memberEmail || member?.role !== 'operator') continue;
         visibleByEmail.set(memberEmail, {
           email: memberEmail, role: 'operator', display_name: member?.display_name ?? '',
-          created_at: membership.created_at,
-          city_authorizations: cityAudit.filter((item: any) => String(item.email ?? '').trim().toLowerCase() === memberEmail),
+          created_at: membership.created_at, city_authorizations: [],
         });
       }
-      for (const row of rows ?? []) {
+
+      // Depois, inclui autorizações da cidade cujo primeiro acesso ainda não
+      // foi concluído. A lista permanece disponível mesmo se a consulta de
+      // memberships ou profiles estiver temporariamente indisponível.
+      let cityAudit: any[] = [];
+      try {
+        cityAudit = await getCityAuthorizationAudit(
+          admin,
+          authorizedRows.map((row: any) => row.email),
+          [String(activeCityId)],
+        );
+      } catch { /* A lista de acessos não depende dos dados de autoria. */ }
+
+      for (const row of authorizedRows) {
         const emailKey = String(row.email ?? '').trim().toLowerCase();
         const auditForCity = cityAudit.find((item: any) =>
           String(item.email ?? '').trim().toLowerCase() === emailKey &&
@@ -319,11 +336,13 @@ Deno.serve(async (request) => {
         if (emailKey && row.role === 'operator' && belongsToCity && !visibleByEmail.has(emailKey)) {
           visibleByEmail.set(emailKey, {
             email: emailKey, role: 'operator', display_name: row.display_name ?? '',
-            created_at: row.created_at,
-            city_authorizations: cityAudit.filter((item: any) => String(item.email ?? '').trim().toLowerCase() === emailKey),
+            created_at: row.created_at, city_authorizations: cityAudit.filter((item: any) =>
+              String(item.email ?? '').trim().toLowerCase() === emailKey
+            ),
           });
         }
       }
+
       const isMarceloAgudosAdmin =
         String(user.email ?? profile?.email ?? '').trim().toLowerCase() === 'malquatt@gmail.com' &&
         String(activeCity.name ?? '').trim().toLowerCase() === 'agudos';
@@ -334,7 +353,14 @@ Deno.serve(async (request) => {
       ]);
       const result = [...visibleByEmail.values()]
         .filter((entry: any) => !isMarceloAgudosAdmin || !excludedForMarcelo.has(entry.email));
-      return respond({ ok: true, emails: result });
+
+      if (!result.length && membershipsError && authorizationRowsError && profilesError) {
+        return respond({ error: 'Não foi possível consultar os operadores de Agudos. Atualize a página e tente novamente.' }, 503);
+      }
+      return respond({ ok: true, emails: result, sources: {
+        memberships: !membershipsError,
+        authorizations: !authorizationRowsError,
+      } });
     }
     if (payload.action === 'revoke-google' || payload.action === 'revoke-city-operator') {
       const targetEmail = String(payload.email ?? '').trim().toLowerCase();
