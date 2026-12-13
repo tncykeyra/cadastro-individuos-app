@@ -75,7 +75,7 @@ jobs:
           if not root_gradle.exists():
               raise SystemExit('android/build.gradle não encontrado para configurar classpath')
           root_text = root_gradle.read_text()
-          match = re.search(r'buildscript\\s*\\{\\s*repositories\\s*\\{', root_text)
+          match = re.search(r'buildscript\s*\{\s*repositories\s*\{', root_text)
           if not match:
               raise SystemExit('Bloco buildscript.repositories não encontrado em android/build.gradle')
           mirror_lines = '''
