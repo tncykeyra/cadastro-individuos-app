@@ -5,6 +5,9 @@ import { readFile } from 'node:fs/promises';
 const component = await readFile(new URL('../src/bnmp-search.js', import.meta.url), 'utf8');
 const workflow = await readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const appSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const styles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
+const userAdminFunction = await readFile(new URL('../supabase/functions/invite-user/index.ts', import.meta.url), 'utf8');
 
 test('Central BNMP abre o portal oficial no PWA e no navegador integrado do APK', () => {
   assert.match(component, /https:\/\/portalbnmp\.cnj\.jus\.br\/#\/pesquisa-peca/);
@@ -26,4 +29,13 @@ test('versão 2.53.83 gera APK Android assinado no workflow principal', () => {
   assert.match(workflow, /Compilar único APK assinado de lançamento/);
   assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
+});
+
+test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoção local', () => {
+  assert.match(appSource, /city-operator-email/);
+  assert.match(appSource, /data-revoke-city-operator/);
+  assert.match(appSource, /revoke-city-operator/);
+  assert.match(styles, /\.user-account-row\{grid-template-columns:minmax\(0,1fr\) auto/);
+  assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
+  assert.match(userAdminFunction, /authorized_email_city_audit/);
 });
