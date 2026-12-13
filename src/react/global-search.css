@@ -33,13 +33,13 @@
 @media(max-width:600px){.global-search-add-fab{width:54px;height:54px;font-size:30px}}
 
 
-/* Na tela Mapa, manter ações rápidas no canto superior direito, abaixo do status GPS.
-   A faixa inferior fica livre para o nome do logradouro e os dados do endereço. */
-.global-search-actions-map{top:calc(env(safe-area-inset-top) + 54px);right:max(12px,env(safe-area-inset-right));bottom:auto;left:auto;z-index:710;flex-direction:column;align-items:center;gap:8px}
+/* Na tela Mapa, as ações ficam no canto inferior direito, imediatamente
+   acima do controle "GPS seguindo". O rodapé com o nome da rua permanece livre. */
+.global-search-actions-map{top:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(164px + env(safe-area-inset-bottom));left:auto;z-index:710;flex-direction:column-reverse;align-items:center;gap:8px}
 .global-search-actions-map .global-search-fab,.global-search-actions-map .global-search-add-fab{width:52px;height:52px}
-.global-search-panel-map{top:calc(env(safe-area-inset-top) + 170px);right:max(12px,env(safe-area-inset-right));bottom:auto;max-height:calc(100dvh - 190px)}
+.global-search-panel-map{top:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(288px + env(safe-area-inset-bottom));max-height:min(60dvh,560px)}
 @media(max-width:600px){
- .global-search-actions-map{top:calc(env(safe-area-inset-top) + 52px);right:max(10px,env(safe-area-inset-right));gap:8px}
+ .global-search-actions-map{right:max(10px,env(safe-area-inset-right));bottom:calc(224px + env(safe-area-inset-bottom));gap:8px}
  .global-search-actions-map .global-search-fab,.global-search-actions-map .global-search-add-fab{width:48px;height:48px}
- .global-search-panel-map{top:calc(env(safe-area-inset-top) + 160px);right:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100dvh - 180px)}
+ .global-search-panel-map{right:10px;bottom:calc(340px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));max-height:min(55dvh,520px)}
 }
