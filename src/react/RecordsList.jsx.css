@@ -154,3 +154,11 @@
 @keyframes react-record-search-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.react-record-search-loader i{animation:none;border-right-color:transparent}}
 
+
+/* Ações de inclusão: atalho no cabeçalho e botão flutuante contextual. */
+.react-records-actions{align-items:center}
+.react-record-add-button{white-space:nowrap}
+.react-record-floating-add{position:fixed!important;right:max(22px,env(safe-area-inset-right));bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px));z-index:30;width:58px;min-width:58px;height:58px;min-height:58px;border-radius:50%!important;padding:0!important;display:grid;place-items:center;font-size:32px;line-height:1;box-shadow:0 8px 24px #0003}
+.react-record-floating-add span{display:block;transform:translateY(-1px)}
+@media(max-width:700px){.react-records-actions{grid-template-columns:1fr 1fr;align-items:stretch}.react-records-actions .ui-button{min-width:0;white-space:normal}.react-record-floating-add{right:max(16px,env(safe-area-inset-right));bottom:max(20px,calc(env(safe-area-inset-bottom) + 14px));width:56px;min-width:56px;height:56px;min-height:56px}}
+@media(prefers-reduced-motion:no-preference){.react-record-floating-add{transition:transform .16s,box-shadow .16s}.react-record-floating-add:active{transform:scale(.94)}}
