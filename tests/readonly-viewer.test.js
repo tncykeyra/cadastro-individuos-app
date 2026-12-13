@@ -56,8 +56,8 @@ test('ações de inclusão e edição ficam ocultas no perfil de consulta', () =
   assert.match(records, /onAddPerson && <button type="button" role="menuitem"/);
   assert.match(records, /onAddVehicle && <button type="button" role="menuitem"/);
   assert.match(records, /react-record-add-trigger/);
-  assert.match(main, /onAddPerson:isReadOnlyViewer\(\)\?undefined:()=>void showForm\('person'\)/);
-  assert.match(main, /onAddVehicle:isReadOnlyViewer\(\)\?undefined:()=>void showForm\('vehicle'\)/);
+  assert.match(main, /onAddPerson:isReadOnlyViewer\(\)\?undefined:\(\)=>void showForm\('person'\)/);
+  assert.match(main, /onAddVehicle:isReadOnlyViewer\(\)\?undefined:\(\)=>void showForm\('vehicle'\)/);
   assert.match(person, /!readOnly && <Button type="button" data-edit-person/);
   assert.match(vehicle, /!readOnly && <Button type="button" className="vehicle-detail-action vehicle-edit-action"/);
   assert.match(vehicle, /!readOnly && <Button type="button" className="vehicle-detail-action vehicle-associate-action"/);
