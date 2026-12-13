@@ -2054,18 +2054,6 @@ async function stageDuplicateWarrantSubmission(payload,matchedWarrantId,reason,f
   if(error){if(path)await state.client.storage.from('warrant-documents').remove([path]);throw error}
   return{id,duplicatePending:true,reviewMessage:' Este mandado foi preservado e enviado para aprovação administrativa como possível duplicidade.',documentSaved:true,documentWarning:''};
 }
-async function findWarrantDuplicateTarget(payload){
-  const processNumber=normalizeWarrantProcessNumber(payload.source_reference||'');
-  if(processNumber){
-    const {data,error}=await state.client.from('arrest_warrants').select('id').eq('city_id',state.activeCityId).eq('process_number_digits',processNumber).limit(1);
-    if(error)throw error;if(data?.[0])return{warrantId:data[0].id,reason:'process_number'};
-  }
-  if(isSpecificWarrantNumber(payload.warrant_number)){
-    const {data,error}=await state.client.from('arrest_warrants').select('id').eq('city_id',state.activeCityId).eq('source_agency',payload.source_agency).eq('warrant_number',payload.warrant_number).limit(1);
-    if(error)throw error;if(data?.[0])return{warrantId:data[0].id,reason:'agency_warrant_number'};
-  }
-  return null;
-}
 async function saveWarrantRecord(values,file=null){
   if(!isAdmin())throw new Error('Apenas administradores podem incluir mandados.');
   const name=formatPersonName(values.full_name),cpf=String(values.cpf||values.cpf_digits||'').replace(/\D/g,'');
