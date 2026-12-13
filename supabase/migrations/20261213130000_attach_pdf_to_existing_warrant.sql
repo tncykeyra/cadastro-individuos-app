@@ -57,7 +57,11 @@ begin
   end if;
 
   update public.arrest_warrants
-     set full_name = coalesce(nullif(btrim(p_payload->>'full_name'), ''), full_name),
+     set warrant_number = case
+           when warrant_number like 'PENDENTE-%' and nullif(upper(btrim(p_payload->>'warrant_number')), '') is not null
+           then upper(btrim(p_payload->>'warrant_number'))
+           else warrant_number end,
+         full_name = coalesce(nullif(btrim(p_payload->>'full_name'), ''), full_name),
          cpf_digits = coalesce(v_cpf, cpf_digits),
          birth_date = coalesce(nullif(p_payload->>'birth_date','')::date, birth_date),
          alias = coalesce(nullif(btrim(p_payload->>'alias'), ''), alias),
