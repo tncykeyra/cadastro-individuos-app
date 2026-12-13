@@ -2925,3 +2925,16 @@ body.readonly-viewer .record-edit-actions {
 /* Navegação inferior: manter todos os rótulos em uma única linha, sem cortar Produtividade. */
 .bottom-nav .nav-item{flex:1 1 0;min-width:0;max-width:none;padding:6px 2px;font-size:clamp(.55rem,2.7vw,.74rem);white-space:nowrap;overflow:visible;}
 .bottom-nav .nav-item>span:last-child{display:block;white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.025em;}
+
+
+/* Acesso rápido para novos cadastros, junto à pesquisa */
+.search-control-with-add{position:relative;display:flex;align-items:center;gap:8px;overflow:visible}
+.search-control-with-add .floating-add-trigger{flex:0 0 42px;width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent,#50595e);color:#fff;border:0;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.search-control-with-add .floating-add-trigger .app-icon{width:21px;height:21px}
+.search-control-with-add .search{min-width:0;flex:1}
+.search-control-with-add .search-button{flex:0 0 auto}
+.floating-add-menu{position:absolute;z-index:40;left:0;top:calc(100% + 8px);min-width:210px;padding:6px;border:1px solid var(--border,#d5dadd);border-radius:13px;background:var(--surface,#fff);box-shadow:0 8px 28px rgba(0,0,0,.18)}
+.floating-add-menu[hidden]{display:none}
+.floating-add-menu button{width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border:0;border-radius:9px;background:transparent;color:var(--text,#20272b);text-align:left;font:inherit;cursor:pointer}
+.floating-add-menu button:hover,.floating-add-menu button:focus-visible{background:var(--surface-muted,#eef1f2);outline:none}
+.floating-add-menu .app-icon{width:19px;height:19px;flex:0 0 19px}
