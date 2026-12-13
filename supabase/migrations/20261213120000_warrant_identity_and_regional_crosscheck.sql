@@ -104,6 +104,8 @@ begin
     select w.id into v_warrant_id
       from public.arrest_warrants w
      where w.city_id = v_city_id
+       and upper(btrim(w.source_agency)) = v_agency
+       and upper(btrim(w.warrant_number)) = v_number
        and public.normalize_arrest_warrant_name(w.full_name)
            = public.normalize_arrest_warrant_name(v_name)
        and (
