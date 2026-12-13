@@ -35,7 +35,7 @@ test('ficha modal oferece inclusão de mandado quando não existe vínculo exibi
   assert.match(detail, /Nenhum mandado vinculado neste cadastro/);
   assert.match(detail, /onAddWarrant\?\.\(person\)/);
   assert.match(main, /async function openWarrantIntakeForPerson\(person\)/);
-  assert.match(main, /Dados do indivíduo carregados/);
+  assert.match(main, /Os dados pessoais serão aproveitados do cadastro selecionado/);
 });
 
 test('inclusão inicial aceita número indisponível e identifica o registro como pendente de PDF', () => {
