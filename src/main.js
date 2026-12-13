@@ -3921,6 +3921,9 @@ async function renderCities(){
   state.client.from('city_memberships').select('user_id,city_id,role,is_master,created_at').order('created_at',{ascending:true})
  ]);
  if(cityError)throw cityError;if(profileError)throw profileError;if(memberError)throw memberError;
+ let authorizedEmails=[];
+ try{const authorization=await invokeUserAdmin({action:'list_google_authorized'});authorizedEmails=authorization.emails||[]}
+ catch(error){console.warn('Não foi possível carregar os e-mails autorizados para a visão de cidades:',msg(error))}
  const root=$('#mainContent');
  if(citiesReactRoot){citiesReactRoot.unmount();citiesReactRoot=null}
  if(warrantReactRoot){warrantReactRoot.unmount();warrantReactRoot=null}if(vehicleReactRoot){vehicleReactRoot.unmount();vehicleReactRoot=null}if(peopleReactRoot){peopleReactRoot.unmount();peopleReactRoot=null}
@@ -3933,7 +3936,7 @@ async function renderCities(){
   onAssign:async(userId,cityRoles)=>{const {error}=await state.client.rpc('master_replace_user_city_roles',{p_user_id:userId,p_city_roles:cityRoles});if(error)throw error;toast('Perfis de acesso atualizados por cidade.');await renderCities()},
   onRemove:async(userId,cityId)=>{if(!confirm('Remover o acesso deste usuário à cidade?'))return;const {error}=await state.client.rpc('remove_city_user',{p_user_id:userId,p_city_id:cityId});if(error)throw error;toast('Acesso removido.');await renderCities()},
  };
- flushSync(()=>citiesReactRoot.render(React.createElement(CitiesWorkspace,{cityCatalog:cities||[],profiles:profiles||[],members:members||[],...callbacks})));
+ flushSync(()=>citiesReactRoot.render(React.createElement(CitiesWorkspace,{cityCatalog:cities||[],profiles:profiles||[],members:members||[],authorizedEmails,...callbacks})));
  root.focus({preventScroll:true});
 }
 async function renderCitiesClassic(){
