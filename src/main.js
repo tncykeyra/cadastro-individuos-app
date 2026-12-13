@@ -474,7 +474,12 @@ function syncGlobalSearch(){
     userId:state.session?.user?.id,
     visible,
     onOpenPerson:id=>{void openPerson(id)},
-    onOpenVehicle:id=>{void openVehicle(id)}
+    onOpenVehicle:id=>{void openVehicle(id)},
+    onLoadPhotos:async(entity,records)=>{
+      const hydrated=records.map(record=>({...record}));
+      await loadRecordCovers(entity,hydrated);
+      return hydrated;
+    }
   }));
 }
 function releaseLegacyPageRoot(){if(legacyPageRoot){legacyPageRoot.unmount();legacyPageRoot=null}}
