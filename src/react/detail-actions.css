@@ -185,3 +185,16 @@
   .warrant-attach-existing .warrant-actions { flex-direction: column; }
   .warrant-attach-existing .warrant-actions .button { width: 100%; }
 }
+
+
+.warrant-person-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 18px 0;
+}
+.warrant-person-actions .button { min-height: 42px; }
+@media (max-width: 640px) {
+  .warrant-person-actions { justify-content: stretch; }
+  .warrant-person-actions .button { width: 100%; }
+}
