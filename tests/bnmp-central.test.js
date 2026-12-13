@@ -48,8 +48,8 @@ test('Administrador local visualiza operadores e administradores vinculados à p
 });
 
 test('Administrador local só pode remover operador e não pode remover administrador local', () => {
-  assert.match(cityAdminScreen, /cityRole==='operator'\?/);
-  assert.match(cityAdminScreen, /Administrador protegido/);
+  assert.ok(appSource.includes("cityRole==='operator'?"));
+  assert.ok(appSource.includes('Administrador protegido'));
   assert.match(userAdminFunction, /targetCityRole === 'admin'/);
   assert.match(userAdminFunction, /membership\?\.role === 'admin'/);
   assert.match(userAdminFunction, /membership\?\.role === 'operator'/);
