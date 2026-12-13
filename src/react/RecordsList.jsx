@@ -141,7 +141,7 @@ function Pagination({ page, pageSize, total, onChange }) {
 export default function RecordsList({
   entity, records = [], relatedRecords = [], total = 0, page = 0, pageSize = 30,
   query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onExport,
-  onOpen, onPageChange, onPageSizeChange, onLetterChange, onLetterPrefetch, onPhotoVisible,
+  onOpen, onPageChange, onPageSizeChange, onLetterChange, onLetterPrefetch, onPhotoVisible, canAdd = false, onAdd,
 }) {
   const people = entity === 'people';
   const [density, setDensity] = useState(getCardDensity);
@@ -175,6 +175,7 @@ export default function RecordsList({
         </div>
         <div className="react-records-actions">
           <CardDensityControl value={density} onChange={changeDensity} />
+          {canAdd && onAdd && <Button className="react-record-add-button" onClick={onAdd}>＋ Adicionar {people ? 'indivíduo' : 'veículo'}</Button>}
           {onExport && <Button variant="secondary" onClick={onExport}>Exportar planilha</Button>}
         </div>
       </header>
@@ -253,6 +254,7 @@ export default function RecordsList({
         <h2>{people ? 'Veículos relacionados à pesquisa' : 'Indivíduos relacionados à pesquisa'}</h2>
         <div className="react-record-grid">{relatedRecords.map(record => <RecordCard key={record.id} entity={people ? 'vehicles' : 'people'} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
       </section>}
+      {canAdd && onAdd && <Button className="react-record-floating-add" iconOnly aria-label={'Adicionar ' + (people ? 'indivíduo' : 'veículo')} title={'Adicionar ' + (people ? 'indivíduo' : 'veículo')} onClick={onAdd}><span aria-hidden="true">＋</span></Button>}
     </section>
   );
 }
