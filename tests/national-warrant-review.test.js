@@ -74,7 +74,7 @@ test('não considera o mesmo processo duplicidade quando os nomes das pessoas s�
   const result = findExistingWarrantRows(rows, warrants);
   assert.equal(result[0].existing_warrant_match_type, 'identity');
   assert.equal(result[0].existing_warrants[0].id, 'w1');
-  assert.equal(result[1].existing_warrant_match_type, '');
+  assert.equal(result[1].existing_warrant_match_type, 'identity');
 });
 
 test('usa nome e CPF quando ambos estão disponíveis e não confunde homônimos', async () => {
@@ -100,7 +100,7 @@ test('aceita planilha regional sem coluna de estado ou sigla UF', () => {
   assert.equal(result.rowsMissingState, 1);
 });
 
-test('sem processo, só sinaliza possível repetição quando nome, nascimento e filiação coincidem', async () => {
+test('sinaliza a mesma pessoa pelo nome mesmo sem nascimento ou filiação', async () => {
   const { findExistingWarrantRows } = await import('../src/national-warrant-review.js');
   const result = findExistingWarrantRows([
     { full_name: 'João da Silva', birth_date: '03/02/1980', mother_name: 'Maria da Silva', father_name: 'José da Silva' },
@@ -129,6 +129,16 @@ test('não aceita sigla de estado inválida como UF', () => {
   assert.equal(result.rowsMissingState, 1);
 });
 
+
+
+test('exclui candidato com CPF divergente mesmo quando o nome completo coincide', () => {
+  const rows=[{full_name:'João Carlos da Silva',cpf_digits:'52998224725'}];
+  const people=[{id:'cpf-divergente',full_name:'João Carlos da Silva',cpf_digits:'11144477735'}];
+  const result=findWarrantNameCandidates(rows,people)[0];
+  assert.equal(result.candidates.length,0);
+  assert.equal(result.excluded_candidates[0].id,'cpf-divergente');
+  assert.match(result.excluded_candidates[0].exclusion_reason,/CPF/);
+});
 
 test('afunila homônimos com nascimento e filiação das anotações ou de mandados confirmados', () => {
   const rows=[{
