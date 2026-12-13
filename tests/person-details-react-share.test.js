@@ -68,3 +68,13 @@ test('perfis autorizados veem ação para completar mandado sem documento', () =
   assert.match(main, /data-warrant-attach=/);
   assert.match(main, /openWarrantIntakeForPerson\(person,attachWarrant\.dataset\.warrantAttach\)/);
 });
+
+test('ao abrir o formulário de mandado na ficha modal, desmonta a raiz React anterior', () => {
+  const dialog = main.slice(main.indexOf('function renderRecordDialog(markup)'), main.indexOf('const photoUrls='));
+  assert.match(dialog, /if\(personDetailPopupRoot\)\{personDetailPopupRoot\.unmount\(\);personDetailPopupRoot=null\}/);
+  assert.ok(dialog.indexOf('personDetailPopupRoot.unmount()') < dialog.indexOf('recordDialogReactRoot=createRoot(dialog)'));
+});
+
+test('showTrackedDialog não tenta abrir novamente um diálogo que já está aberto', () => {
+  assert.match(main, /function showTrackedDialog\(dialog\)\{if\(!dialog\|\|dialog\.open\)return;/);
+});
