@@ -87,6 +87,7 @@ grant execute on function public.staff_create_arrest_warrant_for_person(uuid, te
 
 -- A operator can upload only into their own private storage folder.
 drop policy if exists warrant_documents_storage_admin_insert on storage.objects;
+drop policy if exists warrant_documents_storage_staff_insert on storage.objects;
 create policy warrant_documents_storage_staff_insert
   on storage.objects for insert to authenticated
   with check (
