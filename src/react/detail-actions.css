@@ -161,3 +161,27 @@
   .warrant-person-empty { align-items: stretch; flex-direction: column; }
   .warrant-person-empty .button { width: 100%; }
 }
+
+
+.person-warrant-quick-dialog {
+  width: min(620px, calc(100vw - 28px));
+  max-width: 100%;
+  padding: 22px;
+}
+.person-warrant-quick-dialog h2 { margin: 0 38px 10px 0; }
+.person-warrant-quick-dialog .warrant-form-grid { margin-top: 16px; }
+.warrant-attach-existing {
+  max-width: 920px;
+  margin: 0 auto 24px;
+}
+.warrant-attach-existing .warrant-form {
+  padding: 16px;
+  border: 1px solid var(--border, #d7dce2);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+@media (max-width: 640px) {
+  .person-warrant-quick-dialog { padding: 16px; }
+  .warrant-attach-existing .warrant-actions { flex-direction: column; }
+  .warrant-attach-existing .warrant-actions .button { width: 100%; }
+}
