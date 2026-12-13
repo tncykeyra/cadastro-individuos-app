@@ -41,7 +41,7 @@ function Info({label,value,wide=false,copy}) {
   </section>;
 }
 
-export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',onEdit,onShare}) {
+export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,modal=false,canAddWarrant=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',onEdit,onShare,onAddWarrant,onClose}) {
   const [sharing,setSharing] = useState(false);
   const sharePerson = async () => {
     if (sharing || typeof onShare !== 'function') return;
@@ -51,7 +51,7 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
   };
   const name = person?.full_name || 'Nome não informado';
   const addresses = [person?.address_primary,person?.address_secondary,...(Array.isArray(person?.additional_addresses)?person.additional_addresses:[])].map(value=>String(value||'').trim()).filter(Boolean);
-  return <div className="people-react-shell is-detail">
+  return <div className={'people-react-shell is-detail'+(modal?' person-detail-modal':'')}>{modal && <button type="button" className="person-detail-modal-close" onClick={onClose} aria-label="Fechar detalhes">×</button>}
     <header className="people-react-hero">
       <div className="people-react-heading">
         <span className="people-react-eyebrow">CONSULTA INDIVIDUAL</span>
@@ -62,7 +62,7 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
     </header>
     <div className="people-react-content">
       <section className="person-native-detail">
-        <Button variant="secondary" size="small" type="button" data-back>← Voltar para indivíduos</Button>
+        {!modal && <Button variant="secondary" size="small" type="button" data-back>← Voltar para indivíduos</Button>}
         <div className="detail-hero">
           <div><Gallery photos={photos}/></div>
           <div>
@@ -81,7 +81,7 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
             {identityHtml && <div dangerouslySetInnerHTML={{__html:identityHtml}}/>}
           </div>
         </div>
-        {warrantHtml && <div dangerouslySetInnerHTML={{__html:warrantHtml}}/>}
+        {warrantHtml ? <div dangerouslySetInnerHTML={{__html:warrantHtml}}/> : (canAddWarrant && <section className="warrant-person-empty"><div><strong>Nenhum mandado vinculado neste cadastro</strong><p>Se houver informações disponíveis, inclua o registro inicial. O PDF poderá ser anexado depois, pela tela de inclusão de mandados.</p></div><Button type="button" onClick={()=>onAddWarrant?.(person)}>＋ Incluir mandado</Button></section>)}
         {crossCityHtml && <div dangerouslySetInnerHTML={{__html:crossCityHtml}}/>}
         <div className="detail-sections">
           <Info label="CPF" value={person.cpf_digits?cpf(person.cpf_digits):'—'} copy={person.cpf_digits}/>
