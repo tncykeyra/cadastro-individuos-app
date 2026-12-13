@@ -35,7 +35,7 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
   assert.match(appSource, /class="city-user-email"/);
   assert.match(appSource, /data-revoke-city-operator/);
   assert.match(appSource, /revoke-city-operator/);
-  assert.match(styles, /\.city-user-card/);
+  assert.match(styles, /\.user-account-row\\{grid-template-columns:minmax\\(0,1fr\\) auto/);
   assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
   assert.match(userAdminFunction, /admin_remove_city_operator/);
   assert.match(userAdminFunction, /authorized_email_city_audit/);
@@ -63,9 +63,10 @@ test('A remoção local usa RPC protegido e os cartões de usuário ficam legív
   assert.match(styles, /@media\(max-width:620px\)[\s\S]*#mainContent \.team-panel \.user-account-row\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
-test('Cartões de operadores usam largura flexível e impedem a quebra em colunas estreitas', () => {
+test('Cartões de usuários usam estrutura responsiva e permitem leitura do e-mail', () => {
   assert.match(appSource, /class="city-user-card"/);
   assert.match(appSource, /class="city-user-details"/);
-  assert.match(styles, /\.city-user-card/);
-  assert.match(styles, /city-user-email/);
+  assert.match(appSource, /class="city-user-email"/);
+  assert.match(styles, /\.user-account-row\\{grid-template-columns:minmax\\(0,1fr\\) auto/);
+  assert.match(styles, /@media\\(max-width:620px\\)[\\s\\S]*\\.user-account-row\\{grid-template-columns:minmax\\(0,1fr\\)/);
 });
