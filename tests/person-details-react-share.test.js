@@ -34,14 +34,15 @@ test('ficha modal oferece inclusão de mandado quando não existe vínculo exibi
   assert.match(detail, /canAddWarrant=false/);
   assert.match(detail, /Nenhum mandado vinculado neste cadastro/);
   assert.match(detail, /onAddWarrant\?\.\(person\)/);
-  assert.match(main, /async function openWarrantIntakeForPerson\(person\)/);
+  assert.match(main, /async function openWarrantIntakeForPerson\(person,warrantId=null\)/);
   assert.match(main, /Os dados pessoais serão aproveitados do cadastro selecionado/);
 });
 
-test('inclusão inicial aceita número indisponível e identifica o registro como pendente de PDF', () => {
-  assert.match(main, /PENDENTE-\$\{crypto\.randomUUID\(\)\.slice\(0,8\)\.toUpperCase\(\)\}/);
-  assert.match(main, /manual_pending_pdf/);
+test('inclusão inicial aceita número indisponível e identifica o registro como pendente de PDF', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261213140000_operator_warrant_intake_from_person.sql', import.meta.url), 'utf8');
+  assert.match(migration, /v_number := 'PENDENTE-'/);
   assert.match(main, /Número não informado — aguardando PDF/);
+  assert.match(migration, /source_kind, source_reference, status, created_by, updated_by/);
 });
 
 test('operador pode iniciar mandado pela ficha e o vínculo é criado para o indivíduo selecionado', () => {
