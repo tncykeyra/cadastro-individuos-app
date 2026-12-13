@@ -153,3 +153,14 @@
 .react-record-search-loader i{display:block;width:13px;height:13px;border:2px solid color-mix(in srgb,var(--brand,#50595e) 22%,transparent);border-top-color:var(--brand,#50595e);border-right-color:var(--brand,#50595e);border-radius:50%;animation:react-record-search-spin .65s linear infinite}
 @keyframes react-record-search-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.react-record-search-loader i{animation:none;border-right-color:transparent}}
+
+
+/* Botão + de inclusão rápida ao lado da pesquisa, disponível nas duas listagens. */
+.react-records-search-row{display:flex;align-items:center;gap:9px;min-width:0}
+.react-records-search-row>.react-records-search{flex:1 1 auto;min-width:0}
+.react-record-add{position:relative;flex:0 0 48px;display:grid;place-items:center}
+.react-record-add-trigger.ui-button{display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:29px;font-weight:400;line-height:1;box-shadow:0 3px 10px #00000018}
+.react-record-add-menu{position:absolute;z-index:30;top:calc(100% + 8px);right:0;display:grid;gap:3px;width:max-content;min-width:190px;padding:6px;border:1px solid var(--line,#dfe3e5);border-radius:12px;background:var(--surface,#fff);box-shadow:0 12px 30px #00000020}
+.react-record-add-menu button{display:block;width:100%;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink,#20272b);font:inherit;text-align:left;cursor:pointer}
+.react-record-add-menu button:hover,.react-record-add-menu button:focus-visible{background:var(--soft,#eef0f1);outline:0}
+@media(max-width:480px){.react-records-search-row{gap:7px}.react-record-add{flex-basis:44px}.react-record-add-trigger.ui-button{width:44px;height:44px;min-height:44px;font-size:27px}}
