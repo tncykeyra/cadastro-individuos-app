@@ -1,6 +1,7 @@
-.global-search-fab{position:fixed;z-index:80;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--brand,#50595e);color:#fff;box-shadow:0 5px 20px #0003;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.global-search-actions{position:fixed;z-index:80;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px}
+.global-search-fab{position:relative;z-index:80;right:auto;bottom:auto;width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--brand,#50595e);color:#fff;box-shadow:0 5px 20px #0003;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .global-search-fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.global-search-fab:focus-visible,.global-search-close:focus-visible,.global-search-result:focus-visible{outline:3px solid color-mix(in srgb,var(--brand,#50595e) 35%,transparent);outline-offset:3px}
+.global-search-fab:focus-visible,.global-search-add-fab:focus-visible,.global-search-add-menu button:focus-visible,.global-search-close:focus-visible,.global-search-result:focus-visible{outline:3px solid color-mix(in srgb,var(--brand,#50595e) 35%,transparent);outline-offset:3px}
 .global-search-panel{position:fixed;z-index:81;right:max(14px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 28px));max-height:min(72dvh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line,#d7dde0);border-radius:18px;background:var(--surface,#fff);color:var(--ink,#20272b);box-shadow:0 14px 48px #0003}
 .global-search-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px 12px;border-bottom:1px solid var(--line,#d7dde0)}
 .global-search-heading strong{display:block;font-size:16px}.global-search-heading small{display:block;margin-top:3px;color:var(--muted,#68747a);font-size:12px}
@@ -21,5 +22,12 @@
 .global-search-result-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}.global-search-result-copy strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.global-search-result-copy small{font-size:11px;color:var(--muted,#68747a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .global-search-result-type{flex:none;color:var(--muted,#68747a);font-size:10px}
 .global-search-empty,.global-search-error{padding:13px 8px;margin:0;color:var(--muted,#68747a);font-size:13px}.global-search-error{color:var(--danger,#b42318)}
-@media(max-width:600px){.global-search-fab{right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:54px;height:54px}.global-search-panel{right:10px;bottom:calc(140px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(65dvh,600px)}}
+@media(max-width:600px){.global-search-actions{right:16px;bottom:calc(76px + env(safe-area-inset-bottom));gap:9px}.global-search-fab{width:54px;height:54px}.global-search-panel{right:10px;bottom:calc(140px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(65dvh,600px)}}
 @media(prefers-reduced-motion:reduce){.global-search-fab{transition:none}}
+
+.global-search-add-wrap{position:relative;display:grid;place-items:center}
+.global-search-add-fab{display:grid;place-items:center;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:var(--surface,#fff);color:var(--ink,#20272b);font:400 32px/1 Arial,sans-serif;box-shadow:0 5px 20px #0003;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.global-search-add-menu{position:absolute;right:0;bottom:calc(100% + 10px);display:grid;gap:3px;width:max-content;min-width:196px;padding:6px;border:1px solid var(--line,#d7dde0);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#20272b);box-shadow:0 12px 30px #0003}
+.global-search-add-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.global-search-add-menu button:hover,.global-search-add-menu button:focus-visible{background:var(--surface-secondary,#f3f5f6);outline:0}
+@media(max-width:600px){.global-search-add-fab{width:54px;height:54px;font-size:30px}}
