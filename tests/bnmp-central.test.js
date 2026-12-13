@@ -24,6 +24,6 @@ test('Central BNMP mantém CAPTCHA e pesquisa sob controle manual do operador', 
 test('versão 2.53.76 gera APK Android assinado no workflow principal', () => {
   assert.equal(packageJson.version, '2.53.76');
   assert.match(workflow, /Compilar único APK assinado de lançamento/);
-  assert.match(workflow, /apksigner verify/);
+  assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
 });
