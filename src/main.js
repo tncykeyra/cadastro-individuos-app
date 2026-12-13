@@ -1817,12 +1817,13 @@ async function warrantReadCsv(file){
 }
 function warrantDuplicateKeys(record){
   const name=normalizeWarrantName(record.full_name||'');
-  const cpf=String(record.cpf_digits||'').replace(/\D/g,'');
-  if(!name)return [];
-  return cpf?['identity:'+name+'|'+cpf,'name:'+name]:['name:'+name];
+  const number=String(record.warrant_number||'').trim().toLocaleUpperCase('pt-BR');
+  const agency=String(record.source_agency||'BNMP').trim().toLocaleUpperCase('pt-BR');
+  if(!name||!isSpecificWarrantNumber(number))return [];
+  return ['identity:'+agency+'|'+number+'|'+name];
 }
 async function findWarrantDuplicateTargets(records){
-  const targets=new Map(),wantedNames=new Set((records||[]).map(record=>normalizeWarrantName(record.full_name||'')).filter(Boolean));
+  const targets=new Map(),wantedKeys=new Set((records||[]).flatMap(record=>warrantDuplicateKeys(record)));
   const rows=[];let offset=0;
   for(;;){
     const {data,error}=await state.client.from('arrest_warrants').select('id,city_id,full_name,cpf_digits,warrant_number,source_agency').eq('city_id',state.activeCityId).order('id',{ascending:true}).range(offset,offset+499);
@@ -1830,17 +1831,18 @@ async function findWarrantDuplicateTargets(records){
     rows.push(...(data||[]));if((data||[]).length<500)break;offset+=500;
   }
   for(const row of rows){
-    const name=normalizeWarrantName(row.full_name||'');
-    if(!wantedNames.has(name))continue;
-    const key='name:'+name,list=targets.get(key)||[];
+    const key=warrantDuplicateKeys(row)[0];
+    if(!key||!wantedKeys.has(key))continue;
+    const list=targets.get(key)||[];
     list.push(row);targets.set(key,list);
   }
   return targets;
 }
 function warrantTargetForRecord(record,targets){
-  const name=normalizeWarrantName(record.full_name||''),cpf=String(record.cpf_digits||'').replace(/\D/g,'');
-  if(!name)return null;
-  const candidates=targets.get('name:'+name)||[];
+  const key=warrantDuplicateKeys(record)[0];
+  if(!key)return null;
+  const cpf=String(record.cpf_digits||'').replace(/\D/g,'');
+  const candidates=targets.get(key)||[];
   const target=candidates.find(row=>{
     const existingCpf=String(row.cpf_digits||'').replace(/\D/g,'');
     return !cpf||!existingCpf||cpf===existingCpf;
