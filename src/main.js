@@ -2188,7 +2188,7 @@ async function attachWarrantPdfToExisting(warrantId,values,file){
 }
 async function saveWarrantManual(event){
   event.preventDefault();const form=event.target;if(!canManageWarrantIntake()||(!form.dataset.attachWarrantId&&!isAdmin()))throw new Error('Seu perfil não tem permissão para esta inclusão.');
-  const form=event.target,values=Object.fromEntries(new FormData(form).entries()),file=form.querySelector('input[name="document"]')?.files?.[0]||null;
+  const values=Object.fromEntries(new FormData(form).entries()),file=form.querySelector('input[name="document"]')?.files?.[0]||null;
   values.person_id=form.dataset.personId||'';
   const result=form.dataset.attachWarrantId
     ? await attachWarrantPdfToExisting(form.dataset.attachWarrantId,values,file)
