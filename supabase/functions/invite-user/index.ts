@@ -402,10 +402,14 @@ Deno.serve(async (request) => {
           return respond({ error: 'O administrador local não pode remover outro administrador da cidade.' }, 403);
         }
         if (membership?.role === 'operator') {
-          const { error } = await admin.from('city_memberships').delete()
-            .eq('user_id', targetProfile.id).eq('city_id', String(activeCityId))
-            .eq('role', 'operator').eq('is_master', false);
-          if (error) return respond({ error: 'Não foi possível remover o operador desta cidade.' }, 500);
+          // A exclusão é executada por uma rotina SECURITY DEFINER que valida
+          // novamente a cidade ativa e o perfil antes de remover o vínculo.
+          const { error } = await caller.rpc('admin_remove_city_operator', {
+            p_user_id: targetProfile.id,
+          });
+          if (error) return respond({
+            error: error.message || 'Não foi possível remover o operador desta cidade.',
+          }, error.code === '42501' ? 403 : 500);
           removedMembership = true;
         }
       }
