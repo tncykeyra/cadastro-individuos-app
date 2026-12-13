@@ -24,8 +24,8 @@ test('Central BNMP mantém CAPTCHA e pesquisa sob controle manual do operador', 
   assert.match(component, /não captura informações da sessão do BNMP/);
 });
 
-test('versão 2.53.83 gera APK Android assinado no workflow principal', () => {
-  assert.equal(packageJson.version, '2.53.83');
+test('versão 2.53.84 gera APK Android assinado no workflow principal', () => {
+  assert.equal(packageJson.version, '2.53.84');
   assert.match(workflow, /Compilar único APK assinado de lançamento/);
   assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
@@ -38,4 +38,21 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
   assert.match(styles, /\.user-account-row\{grid-template-columns:minmax\(0,1fr\) auto/);
   assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
   assert.match(userAdminFunction, /authorized_email_city_audit/);
+});
+
+
+const cityAdminScreen = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const userAdminFunction = await readFile(new URL('../supabase/functions/invite-user/index.ts', import.meta.url), 'utf8');
+
+test('Administrador local visualiza operadores e administradores vinculados à própria cidade', () => {
+  assert.match(cityAdminScreen, /\['operator','admin'\]\.includes\(String\(item\.role\|\|'\)\)/);
+  assert.match(userAdminFunction, /\.in\('role', \['operator', 'admin'\]\)/);
+});
+
+test('Administrador local só pode remover operador e não pode remover administrador local', () => {
+  assert.match(cityAdminScreen, /cityRole==='operator'\?/);
+  assert.match(cityAdminScreen, /Administrador protegido/);
+  assert.match(userAdminFunction, /targetCityRole === 'admin'/);
+  assert.match(userAdminFunction, /membership\?\.role === 'admin'/);
+  assert.match(userAdminFunction, /membership\?\.role === 'operator'/);
 });
