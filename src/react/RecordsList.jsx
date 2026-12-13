@@ -140,13 +140,11 @@ function Pagination({ page, pageSize, total, onChange }) {
 
 export default function RecordsList({
   entity, records = [], relatedRecords = [], total = 0, page = 0, pageSize = 30,
-  query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onAddPerson, onAddVehicle, onExport,
+  query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onExport,
   onOpen, onPageChange, onPageSizeChange, onLetterChange, onLetterPrefetch, onPhotoVisible,
 }) {
   const people = entity === 'people';
   const [density, setDensity] = useState(getCardDensity);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const addMenuRef = useRef(null);
   const changeDensity = value => setDensity(saveCardDensity(value));
   const [searchValue, setSearchValue] = useState(query);
   const searchTimer = useRef(null);
@@ -216,13 +214,6 @@ export default function RecordsList({
             <span aria-hidden="true">⌕</span><span>Pesquisar</span>
           </Button>
         </label>
-        {(onAddPerson || onAddVehicle) && <div className="react-record-add" ref={addMenuRef}>
-          <Button className="react-record-add-trigger" type="button" aria-label="Adicionar cadastro" title="Adicionar indivíduo ou veículo" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>＋</Button>
-          {addMenuOpen && <div className="react-record-add-menu" role="menu" aria-label="Tipo de cadastro">
-            {onAddPerson && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddPerson(); }}>Adicionar indivíduo</button>}
-            {onAddVehicle && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddVehicle(); }}>Adicionar veículo</button>}
-          </div>}
-        </div>}
         </div>
         {people && <nav className="react-record-letters" aria-label="Filtrar indivíduos pela inicial">
           <Button size="small" variant={letter === 'all' ? 'primary' : 'secondary'} onClick={() => onLetterChange('all')}>Todas</Button>
