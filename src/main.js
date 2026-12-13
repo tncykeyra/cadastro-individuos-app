@@ -1385,17 +1385,17 @@ async function loadRecords(requestId=state.searchRequest){
      getPendingMutations({userId,table:'vehicles',cityId}),
     ]);
     const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
-    const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+    const term=fold(query),digits=String(query||'').replace(/\D/g,'');
     const byId=new Map();
     for(const record of cachedPages||[]){
      const fields=[record.plate,record.make,record.model,record.color,record.notes];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),record);
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
     }
     for(const mutation of pending||[]){
      const record=mutation.payload;if(!record?.id)continue;
      const merged={...(byId.get(String(record.id))||{}),...record};
      const fields=[merged.plate,merged.make,merged.model,merged.color,merged.notes];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
     }
     const all=[...byId.values()].sort((a,b)=>String(a.plate||'').localeCompare(String(b.plate||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
     const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
@@ -1448,17 +1448,17 @@ async function loadRecords(requestId=state.searchRequest){
      getPendingMutations({userId,table:'people',cityId}),
     ]);
     const fold=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
-    const term=fold(query),digits=String(query||'').replace(/\\D/g,'');
+    const term=fold(query),digits=String(query||'').replace(/\D/g,'');
     const byId=new Map();
     for(const record of cachedPages||[]){
      const fields=[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration,record.address_primary,record.address_secondary,record.notes,record.occurrence_notes,record.occurrence_reference,...(record.additional_addresses||[])];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),record);
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
     }
     for(const mutation of pending||[]){
      const record=mutation.payload;if(!record?.id)continue;
      const merged={...(byId.get(String(record.id))||{}),...record};
      const fields=[merged.full_name,merged.cpf_digits,merged.rg,merged.alias,merged.registration,merged.address_primary,merged.address_secondary,merged.notes,merged.occurrence_notes,merged.occurrence_reference,...(merged.additional_addresses||[])];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
     }
     const all=[...byId.values()].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
     const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
@@ -1654,7 +1654,7 @@ function warrantCrosscheckMarkup(){
   const uploadSection='<section class="warrant-crosscheck-card"><h2>Cruzar planilhas por cidades da região</h2><p>Envie a planilha CSV. O sistema cruza os nomes e CPFs com os indivíduos e mandados das cidades vinculadas ao seu acesso, independentemente do estado, da sigla UF ou do nome do arquivo.</p><label class="button secondary warrant-crosscheck-all-upload">Enviar planilha(s)<input type="file" accept=".csv,text/csv" data-warrant-crosscheck-csv multiple hidden></label><p class="warrant-caution">Não é necessário informar estado nem UF na planilha ou no nome do arquivo. O nome completo é normalizado e, quando houver CPF nos dois lados, ele também deve coincidir. Nascimento e filiação ajudam a conferir homônimos. A conferência não grava mandados nem altera cadastros. A ausência na planilha não baixa nem exclui mandado.</p></section>';
   const resultCards=(review?.matches||[]).slice(0,100).map(row=>{const existing=(row.existing_warrants||[]).map(item=>'<div class="warrant-crosscheck-person warrant-crosscheck-existing"><strong>'+(row.existing_warrant_match_type==='identity'?'Já consta nos mandados do app':'Possível correspondência')+'</strong><span>'+esc(item.city_name||'Cidade autorizada')+' · situação: '+esc(item.status||'não informada')+(row.existing_warrant_match_type==='identity'?' · nome/CPF compatíveis':' · conferir identidade')+'</span></div>').join('');const excluded=(row.excluded_candidates||[]).map(person=>'<div class="warrant-crosscheck-person warrant-crosscheck-excluded"><strong>'+esc(person.city_name||'Cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.exclusion_reason||person.reason)+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Conferir detalhe do indivíduo</button></div>').join('');return '<article class="warrant-crosscheck-result"><div class="warrant-crosscheck-data"><strong>'+esc(row.full_name)+'</strong><span><b>Filiação:</b> Mãe '+esc(row.mother_name||'não informada')+' · Pai '+esc(row.father_name||'não informado')+'</span><span><b>Processo:</b> '+esc(row.process_number||row.warrant_number||'não informado')+'</span><span><b>Estado:</b> '+esc(row.state)+' · <b>Situação:</b> '+esc(row.status)+'</span></div><div class="warrant-crosscheck-candidates">'+existing+(row.candidates||[]).map(person=>'<div class="warrant-crosscheck-person"><strong>Possível cadastro em '+esc(person.city_name||'cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.reason)+(person.birthday?' · Nascimento no cadastro: '+esc(new Date(person.birthday+'T00:00:00').toLocaleDateString('pt-BR')):' · Nascimento não informado no cadastro')+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Abrir detalhe do indivíduo</button></div>').join('')+(excluded?'<details class="warrant-crosscheck-excluded-list"><summary>'+Number(row.excluded_candidates.length).toLocaleString('pt-BR')+' nome(s) igual(is), mas com divergências — não sugeridos</summary>'+excluded+'</details>':'')+'</div></article>'}).join('');
   if(!review)return uploadSection;
-  return uploadSection+'<section class="warrant-crosscheck-card"><h2>Resultado consolidado</h2><p>'+esc(review.fileNames||'Planilha(s) selecionada(s)')+' · '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas analisadas · '+Number(review.matches?.length||0).toLocaleString('pt-BR')+' itens para revisar · '+Number(review.existingProcessMatches||0).toLocaleString('pt-BR')+' já constam pelo processo · '+Number(review.possibleExistingMatches||0).toLocaleString('pt-BR')+' possíveis repetições sem processo · '+Number(review.withoutCandidate||0).toLocaleString('pt-BR')+' sem pessoa correspondente · '+Number(review.dataConflictRows||0).toLocaleString('pt-BR')+' linhas com homônimos e dados divergentes separados · cidades consultadas: '+esc(review.cityNames||'autorizadas')+'</p>'+(review.running?'<div class="warrant-crosscheck-progress"><progress max="100" value="'+Number(review.progress||0)+'"></progress><span data-warrant-crosscheck-status>'+esc(review.progressLabel||'Preparando conferência…')+'</span><button class="button secondary small" type="button" data-warrant-crosscheck-cancel>Cancelar</button></div>':'')+(review.error?'<p class="warrant-caution">'+esc(review.error)+'</p>':'')+(review.matches?.length?'<div class="warrant-crosscheck-actions"><button type="button" class="button secondary" data-warrant-crosscheck-clear>Limpar resultado</button><button type="button" class="button secondary" data-warrant-crosscheck-export>Baixar correspondências CSV ('+review.matches.length.toLocaleString('pt-BR')+')</button></div><p class="muted">As sugestões acumulam as planilhas selecionadas nesta sessão. Exibindo até 100 na tela; o CSV contém todas. Nenhuma associação foi confirmada.</p><div class="warrant-crosscheck-results">'+resultCards+'</div>':'<p class="muted">'+(review.running?'O cruzamento está em andamento.':review.cancelled?'Conferência interrompida após '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas. Os resultados mostrados são parciais.':'Nenhuma sugestão alcançou o limite de similaridade. A lista original não foi alterada.')+'</p>')+'</section>';
+  return uploadSection+'<section class="warrant-crosscheck-card"><h2>Resultado consolidado</h2><p>'+esc(review.fileNames||'Planilha(s) selecionada(s)')+' · '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas analisadas · '+Number(review.matches?.length||0).toLocaleString('pt-BR')+' itens para revisar · '+Number(review.possibleExistingMatches||0).toLocaleString('pt-BR')+' já constam por identidade (nome/CPF) · '+Number(review.possibleExistingMatches||0).toLocaleString('pt-BR')+' possíveis repetições sem processo · '+Number(review.withoutCandidate||0).toLocaleString('pt-BR')+' sem pessoa correspondente · '+Number(review.dataConflictRows||0).toLocaleString('pt-BR')+' linhas com homônimos e dados divergentes separados · cidades consultadas: '+esc(review.cityNames||'autorizadas')+'</p>'+(review.running?'<div class="warrant-crosscheck-progress"><progress max="100" value="'+Number(review.progress||0)+'"></progress><span data-warrant-crosscheck-status>'+esc(review.progressLabel||'Preparando conferência…')+'</span><button class="button secondary small" type="button" data-warrant-crosscheck-cancel>Cancelar</button></div>':'')+(review.error?'<p class="warrant-caution">'+esc(review.error)+'</p>':'')+(review.matches?.length?'<div class="warrant-crosscheck-actions"><button type="button" class="button secondary" data-warrant-crosscheck-clear>Limpar resultado</button><button type="button" class="button secondary" data-warrant-crosscheck-export>Baixar correspondências CSV ('+review.matches.length.toLocaleString('pt-BR')+')</button></div><p class="muted">As sugestões acumulam as planilhas selecionadas nesta sessão. Exibindo até 100 na tela; o CSV contém todas. Nenhuma associação foi confirmada.</p><div class="warrant-crosscheck-results">'+resultCards+'</div>':'<p class="muted">'+(review.running?'O cruzamento está em andamento.':review.cancelled?'Conferência interrompida após '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas. Os resultados mostrados são parciais.':'Nenhuma sugestão alcançou o limite de similaridade. A lista original não foi alterada.')+'</p>')+'</section>';
 }
 
 async function runWarrantCrosscheck(files){
@@ -1733,7 +1733,7 @@ function exportWarrantCrosscheckCsv(){
   for(const row of rows){
     const people=[...(row.candidates||[]).map(person=>({...person,comparison_status:'Sugerido'})),...(row.excluded_candidates||[]).map(person=>({...person,comparison_status:'Nome igual, dados divergentes'}))];
     const candidates=people.length?people:[null],existing=row.existing_warrants?.length?row.existing_warrants:[null];
-    for(const person of candidates)for(const warrant of existing)lines.push([row.full_name,row.mother_name,row.father_name,row.process_number||row.warrant_number,row.state,row.status,row.birth_date,row.source_file,row.existing_warrant_match_type==='process'?'Sim':row.existing_warrant_match_type==='identity'?'Possível':'Não',warrant?.city_name,warrant?.status,warrant?.process_number_digits,person?.comparison_status,person?.city_name,person?.full_name,person?.evidence_matches?.join(', '),person?.evidence_conflicts?.join(', '),person?.reason||(row.existing_warrant_match_type==='identity'?'Pessoa, filiação e nascimento coincidem; confirme o processo':row.existing_warrant_match_type==='process'?'Número do processo já cadastrado':'')].map(quote).join(';'));
+    for(const person of candidates)for(const warrant of existing)lines.push([row.full_name,row.mother_name,row.father_name,row.process_number||row.warrant_number,row.state,row.status,row.birth_date,row.source_file,row.existing_warrant_match_type==='identity'?'Sim (nome/CPF)':'Não',warrant?.city_name,warrant?.status,warrant?.process_number_digits,person?.comparison_status,person?.city_name,person?.full_name,person?.evidence_matches?.join(', '),person?.evidence_conflicts?.join(', '),person?.reason||(row.existing_warrant_match_type==='identity'?'Nome compatível; CPF comparado quando disponível':'')].map(quote).join(';'));
   }
   const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');
   anchor.href=url;anchor.download='cruzamento-mandados-'+new Date().toISOString().slice(0,10)+'.csv';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1817,7 +1817,7 @@ async function warrantReadCsv(file){
 }
 function warrantDuplicateKeys(record){
   const name=normalizeWarrantName(record.full_name||'');
-  const cpf=String(record.cpf_digits||'').replace(/\\D/g,'');
+  const cpf=String(record.cpf_digits||'').replace(/\D/g,'');
   if(!name)return [];
   return cpf?['identity:'+name+'|'+cpf,'name:'+name]:['name:'+name];
 }
@@ -1838,11 +1838,11 @@ async function findWarrantDuplicateTargets(records){
   return targets;
 }
 function warrantTargetForRecord(record,targets){
-  const name=normalizeWarrantName(record.full_name||''),cpf=String(record.cpf_digits||'').replace(/\\D/g,'');
+  const name=normalizeWarrantName(record.full_name||''),cpf=String(record.cpf_digits||'').replace(/\D/g,'');
   if(!name)return null;
   const candidates=targets.get('name:'+name)||[];
   const target=candidates.find(row=>{
-    const existingCpf=String(row.cpf_digits||'').replace(/\\D/g,'');
+    const existingCpf=String(row.cpf_digits||'').replace(/\D/g,'');
     return !cpf||!existingCpf||cpf===existingCpf;
   });
   return target?{warrantId:target.id,reason:'person_identity'}:null;
