@@ -11,7 +11,7 @@ const [person, vehicle, styles, main] = await Promise.all([
 
 test('ficha do indivíduo possui botão compartilhar com ícone SVG acessível', () => {
   assert.match(person, /className="people-share-button"/);
-  assert.match(person, /onShare\}\)/);
+  assert.match(person, /onShare,onAddWarrant,onClose\}\)/);
   assert.match(person, /const sharePerson = async/);
   assert.match(person, /await onShare\(person\.id\)/);
   assert.match(person, /onClick=\{sharePerson\}/);
