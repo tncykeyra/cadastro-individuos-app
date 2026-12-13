@@ -74,8 +74,8 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
           else personFilters.push('cpf_digits.ilike.' + pattern);
           const vehicleFilters = ['plate','make','model','color','notes'].map(field => field + '.ilike.' + pattern);
           const [personResponse, vehicleResponse] = await Promise.all([
-            client.from('people').select('id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,photo_path,photo_position').eq('city_id', cityId).is('archived_at', null).or(personFilters.join(',')).limit(12),
-            client.from('vehicles').select('id,plate,make,model,color,notes,photo_path,photo_position').eq('city_id', cityId).is('archived_at', null).or(vehicleFilters.join(',')).limit(12)
+            client.from('people').select('id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,photo_path').eq('city_id', cityId).is('archived_at', null).or(personFilters.join(',')).limit(12),
+            client.from('vehicles').select('id,plate,make,model,color,notes,photo_path').eq('city_id', cityId).is('archived_at', null).or(vehicleFilters.join(',')).limit(12)
           ]);
           if (personResponse.error) throw personResponse.error;
           if (vehicleResponse.error) throw vehicleResponse.error;
