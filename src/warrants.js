@@ -187,15 +187,21 @@ export function parseWarrantCsv(text) {
       source_reference,
       status: 'pending'
     };
-    const uniqueKey = isSpecificWarrantNumber(warrant_number) ? source_agency + '|' + warrant_number : '';
-    if (uniqueKey && seen.has(uniqueKey)) {
+    const uniqueKey = isSpecificWarrantNumber(warrant_number)
+      ? source_agency + '|' + warrant_number + '|' + normalizeWarrantName(full_name)
+      : '';
+    const sameWarrantRows = uniqueKey ? (seen.get(uniqueKey) || []) : [];
+    const samePerson = sameWarrantRows.some(existing =>
+      !cpf_digits || !existing.cpf_digits || cpf_digits === existing.cpf_digits
+    );
+    if (uniqueKey && samePerson) {
       duplicateRows++;
       duplicateRecords.push({ record, duplicate_reason: 'csv_duplicate', matched_key: uniqueKey });
       continue;
     }
-    // Um mesmo processo pode ter vários investigados/réus. O número do processo
-    // é informação de contexto e nunca deve eliminar uma pessoa diferente.
-    if (uniqueKey) seen.set(uniqueKey, record);
+    // O processo não identifica uma pessoa. O número do mandado só é
+    // considerado repetido quando também coincide o nome e o CPF disponível.
+    if (uniqueKey) seen.set(uniqueKey, [...sameWarrantRows, record]);
     records.push(record);
   }
   return {
