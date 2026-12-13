@@ -12,7 +12,7 @@ import { checkNativeAppUpdate, startNativeAppUpdateChecks } from './native-updat
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
 import { parseNationwideWarrantCsv, findWarrantNameCandidates, findExistingWarrantRows, inferWarrantStateFromFilename } from './national-warrant-review.js';
-import { parseWarrantCsv, normalizeWarrantProcessNumber, isSpecificWarrantNumber, extractWarrantSuggestions, extractWarrantPersonSuggestions, formatWarrantOcrProgress, resolveWarrantBatchValues } from './warrants.js';
+import { parseWarrantCsv, normalizeWarrantProcessNumber, normalizeWarrantName, isSpecificWarrantNumber, extractWarrantSuggestions, extractWarrantPersonSuggestions, formatWarrantOcrProgress, resolveWarrantBatchValues } from './warrants.js';
 
 
 import { renderIntelligentEntry, parseIntelligentText, parseIntelligentBundle, inspectRecords, getSmartPersonSearchTerms, duplicateReviewPairKey } from './intelligent-tools.js';
@@ -1619,17 +1619,16 @@ function warrantDuplicateSubmissionMarkup(submission,original){
     concurrent_insert:'Inclusão simultânea'
   }[submission.duplicate_reason]||'Possível duplicidade';
   const exactPdf=submission.duplicate_reason==='pdf_exact_hash';
-  const processDuplicate=submission.duplicate_reason==='process_number';
   const pdf=submission.storage_path
     ?'<button class="button secondary small" type="button" data-warrant-doc data-warrant-path="'+esc(submission.storage_path)+'">Ver PDF recebido</button>'
     :(exactPdf?'<p class="warrant-caution">O PDF idêntico já está armazenado; uma segunda cópia não foi criada.</p>':'');
-  const distinctAction=exactPdf||processDuplicate?'':'<button class="button secondary" type="button" data-warrant-duplicate-review="'+esc(submission.id)+'" data-warrant-duplicate-decision="register_distinct">É distinto — registrar</button>';
-  const distinctNotice=processDuplicate?'<p class="warrant-caution">O número do processo já está cadastrado. Para evitar duplicidade, este mandado não pode ser registrado novamente. Confirme a duplicidade para anexar o PDF ao registro existente ou rejeite a submissão.</p>':'';
+  const distinctAction=exactPdf?'':'<button class="button secondary" type="button" data-warrant-duplicate-review="'+esc(submission.id)+'" data-warrant-duplicate-decision="register_distinct">Não é duplicidade — cadastrar pessoa para revisão</button>';
+  const distinctNotice=submission.duplicate_reason==='process_number'?'<p class="warrant-caution">O mesmo processo pode envolver pessoas diferentes. A comparação deve considerar o nome e o CPF, não o número do processo isoladamente.</p>':'';
   return '<article class="warrant-duplicate-review"><div class="warrant-review-heading"><div><span class="warrant-review-tag">Possível duplicidade</span><h3>'+esc(formatPersonName(p.full_name||'Mandado recebido'))+'</h3><p>'+esc(reason)+'</p></div></div><div class="warrant-duplicate-facts"><span>Mandado: <strong>'+esc(p.warrant_number||'—')+'</strong></span><span>Órgão: <strong>'+esc(p.source_agency||'BNMP')+'</strong></span><span>CPF: <strong>'+esc(p.cpf_digits?formatCpf(p.cpf_digits):'Não informado')+'</strong></span><span>Processo: <strong>'+esc(p.source_reference||'Não informado')+'</strong></span></div><p class="warrant-caution">'+(original?'Possível original: <strong>'+esc(formatPersonName(original.full_name))+'</strong> · Mandado '+esc(original.warrant_number)+'. Confira antes de decidir.':'O mandado associado não está disponível; os dados recebidos permanecem preservados.')+'</p>'+distinctNotice+pdf+'<div class="warrant-actions"><button class="button" type="button" data-warrant-duplicate-review="'+esc(submission.id)+'" data-warrant-duplicate-decision="approve">Confirmar duplicidade</button>'+distinctAction+'<button class="button secondary" type="button" data-warrant-duplicate-review="'+esc(submission.id)+'" data-warrant-duplicate-decision="reject">Rejeitar</button></div></article>';
 }
 async function reviewWarrantDuplicate(submissionId,decision){
   if(!isAdmin())throw new Error('Apenas administradores podem revisar possíveis duplicidades.');
-  const labels={approve:'confirmar a duplicidade',register_distinct:'registrar como mandado distinto',reject:'rejeitar a submissão'};
+  const labels={approve:'confirmar a duplicidade',register_distinct:'informar que não é duplicidade e cadastrar a pessoa para revisão',reject:'descartar a submissão'};
   if(!labels[decision])throw new Error('Decisão inválida.');
   if(!confirm('Deseja '+labels[decision]+'? Esta decisão será registrada.'))return;
   const {data,error}=await state.client.rpc('admin_review_arrest_warrant_duplicate',{p_submission_id:submissionId,p_decision:decision,p_notes:''});
@@ -1647,13 +1646,13 @@ async function reviewWarrantDuplicate(submissionId,decision){
       });
     }
   }
-  toast(decision==='approve'?'Duplicidade confirmada; um único registro ativo foi mantido.':decision==='register_distinct'?'Mandado distinto registrado para conferência de vínculo.':'Submissão rejeitada e mantida no histórico.');
+  toast(decision==='approve'?'Duplicidade confirmada; um único registro ativo foi mantido.':decision==='register_distinct'?'Mandado de outra pessoa registrado; o vínculo e a inclusão do indivíduo foram encaminhados para revisão.':'Submissão descartada e mantida no histórico.');
   await refreshWarrantReviewBadge();await renderWarrants();
 }
 function warrantCrosscheckMarkup(){
   const review=state.warrantCrosscheckReview;
-  const uploadSection='<section class="warrant-crosscheck-card"><h2>Cruzar planilhas BNMP</h2><p>Selecione os arquivos CSV de todos os estados de uma vez. O app identifica o estado pela sigla ou pelo nome completo, na planilha ou no nome do arquivo e reúne as correspondências em um único resultado.</p><label class="button secondary warrant-crosscheck-all-upload">Enviar planilhas de todos os estados<input type="file" accept=".csv,text/csv" data-warrant-crosscheck-csv multiple hidden></label><p class="warrant-caution">Se a planilha não trouxer a coluna de estado, o nome do estado no arquivo também serve (por exemplo, acre.csv, mandados_Acre.csv ou mandados_AC.csv). A comparação exige o nome completo igual (ignorando maiúsculas, acentos e espaços). Nascimento e filiação das anotações e de mandados confirmados ajudam a afunilar; divergências fortes ficam separadas. A conferência não grava mandados nem altera cadastros. A ausência numa planilha não baixa nem exclui mandado.</p></section>';
-  const resultCards=(review?.matches||[]).slice(0,100).map(row=>{const existing=(row.existing_warrants||[]).map(item=>'<div class="warrant-crosscheck-person warrant-crosscheck-existing"><strong>'+(row.existing_warrant_match_type==='process'?'Já consta nos mandados do app':'Possível repetição — confira o processo')+'</strong><span>'+esc(item.city_name||'Cidade autorizada')+' · situação: '+esc(item.status||'não informada')+(row.existing_warrant_match_type==='process'?' · número do processo já cadastrado':' · pessoa, filiação e nascimento coincidem')+'</span></div>').join('');const excluded=(row.excluded_candidates||[]).map(person=>'<div class="warrant-crosscheck-person warrant-crosscheck-excluded"><strong>'+esc(person.city_name||'Cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.exclusion_reason||person.reason)+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Conferir detalhe do indivíduo</button></div>').join('');return '<article class="warrant-crosscheck-result"><div class="warrant-crosscheck-data"><strong>'+esc(row.full_name)+'</strong><span><b>Filiação:</b> Mãe '+esc(row.mother_name||'não informada')+' · Pai '+esc(row.father_name||'não informado')+'</span><span><b>Processo:</b> '+esc(row.process_number||row.warrant_number||'não informado')+'</span><span><b>Estado:</b> '+esc(row.state)+' · <b>Situação:</b> '+esc(row.status)+'</span></div><div class="warrant-crosscheck-candidates">'+existing+(row.candidates||[]).map(person=>'<div class="warrant-crosscheck-person"><strong>Possível cadastro em '+esc(person.city_name||'cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.reason)+(person.birthday?' · Nascimento no cadastro: '+esc(new Date(person.birthday+'T00:00:00').toLocaleDateString('pt-BR')):' · Nascimento não informado no cadastro')+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Abrir detalhe do indivíduo</button></div>').join('')+(excluded?'<details class="warrant-crosscheck-excluded-list"><summary>'+Number(row.excluded_candidates.length).toLocaleString('pt-BR')+' nome(s) igual(is), mas com divergências — não sugeridos</summary>'+excluded+'</details>':'')+'</div></article>'}).join('');
+  const uploadSection='<section class="warrant-crosscheck-card"><h2>Cruzar planilhas por cidades da região</h2><p>Envie a planilha CSV. O sistema cruza os nomes e CPFs com os indivíduos e mandados das cidades vinculadas ao seu acesso, independentemente do estado, da sigla UF ou do nome do arquivo.</p><label class="button secondary warrant-crosscheck-all-upload">Enviar planilha(s)<input type="file" accept=".csv,text/csv" data-warrant-crosscheck-csv multiple hidden></label><p class="warrant-caution">Não é necessário informar estado nem UF na planilha ou no nome do arquivo. O nome completo é normalizado e, quando houver CPF nos dois lados, ele também deve coincidir. Nascimento e filiação ajudam a conferir homônimos. A conferência não grava mandados nem altera cadastros. A ausência na planilha não baixa nem exclui mandado.</p></section>';
+  const resultCards=(review?.matches||[]).slice(0,100).map(row=>{const existing=(row.existing_warrants||[]).map(item=>'<div class="warrant-crosscheck-person warrant-crosscheck-existing"><strong>'+(row.existing_warrant_match_type==='identity'?'Já consta nos mandados do app':'Possível correspondência')+'</strong><span>'+esc(item.city_name||'Cidade autorizada')+' · situação: '+esc(item.status||'não informada')+(row.existing_warrant_match_type==='identity'?' · nome/CPF compatíveis':' · conferir identidade')+'</span></div>').join('');const excluded=(row.excluded_candidates||[]).map(person=>'<div class="warrant-crosscheck-person warrant-crosscheck-excluded"><strong>'+esc(person.city_name||'Cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.exclusion_reason||person.reason)+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Conferir detalhe do indivíduo</button></div>').join('');return '<article class="warrant-crosscheck-result"><div class="warrant-crosscheck-data"><strong>'+esc(row.full_name)+'</strong><span><b>Filiação:</b> Mãe '+esc(row.mother_name||'não informada')+' · Pai '+esc(row.father_name||'não informado')+'</span><span><b>Processo:</b> '+esc(row.process_number||row.warrant_number||'não informado')+'</span><span><b>Estado:</b> '+esc(row.state)+' · <b>Situação:</b> '+esc(row.status)+'</span></div><div class="warrant-crosscheck-candidates">'+existing+(row.candidates||[]).map(person=>'<div class="warrant-crosscheck-person"><strong>Possível cadastro em '+esc(person.city_name||'cidade autorizada')+': '+esc(formatPersonName(person.full_name))+'</strong><span>'+esc(person.reason)+(person.birthday?' · Nascimento no cadastro: '+esc(new Date(person.birthday+'T00:00:00').toLocaleDateString('pt-BR')):' · Nascimento não informado no cadastro')+'</span><button class="button secondary small warrant-crosscheck-open-person" type="button" data-crosscheck-open-person="'+esc(person.id)+'">↗ Abrir detalhe do indivíduo</button></div>').join('')+(excluded?'<details class="warrant-crosscheck-excluded-list"><summary>'+Number(row.excluded_candidates.length).toLocaleString('pt-BR')+' nome(s) igual(is), mas com divergências — não sugeridos</summary>'+excluded+'</details>':'')+'</div></article>'}).join('');
   if(!review)return uploadSection;
   return uploadSection+'<section class="warrant-crosscheck-card"><h2>Resultado consolidado</h2><p>'+esc(review.fileNames||'Planilha(s) selecionada(s)')+' · '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas analisadas · '+Number(review.matches?.length||0).toLocaleString('pt-BR')+' itens para revisar · '+Number(review.existingProcessMatches||0).toLocaleString('pt-BR')+' já constam pelo processo · '+Number(review.possibleExistingMatches||0).toLocaleString('pt-BR')+' possíveis repetições sem processo · '+Number(review.withoutCandidate||0).toLocaleString('pt-BR')+' sem pessoa correspondente · '+Number(review.dataConflictRows||0).toLocaleString('pt-BR')+' linhas com homônimos e dados divergentes separados · cidades consultadas: '+esc(review.cityNames||'autorizadas')+'</p>'+(review.running?'<div class="warrant-crosscheck-progress"><progress max="100" value="'+Number(review.progress||0)+'"></progress><span data-warrant-crosscheck-status>'+esc(review.progressLabel||'Preparando conferência…')+'</span><button class="button secondary small" type="button" data-warrant-crosscheck-cancel>Cancelar</button></div>':'')+(review.error?'<p class="warrant-caution">'+esc(review.error)+'</p>':'')+(review.matches?.length?'<div class="warrant-crosscheck-actions"><button type="button" class="button secondary" data-warrant-crosscheck-clear>Limpar resultado</button><button type="button" class="button secondary" data-warrant-crosscheck-export>Baixar correspondências CSV ('+review.matches.length.toLocaleString('pt-BR')+')</button></div><p class="muted">As sugestões acumulam as planilhas selecionadas nesta sessão. Exibindo até 100 na tela; o CSV contém todas. Nenhuma associação foi confirmada.</p><div class="warrant-crosscheck-results">'+resultCards+'</div>':'<p class="muted">'+(review.running?'O cruzamento está em andamento.':review.cancelled?'Conferência interrompida após '+Number(review.totalRows||0).toLocaleString('pt-BR')+' linhas. Os resultados mostrados são parciais.':'Nenhuma sugestão alcançou o limite de similaridade. A lista original não foi alterada.')+'</p>')+'</section>';
 }
@@ -1673,7 +1672,6 @@ async function runWarrantCrosscheck(files){
     if(file.size>50*1024*1024)throw new Error(file.name+' ultrapassa 50 MB. Divida a planilha e tente de novo.');
     const fileState=inferWarrantStateFromFilename(file.name);
     const parsed=parseNationwideWarrantCsv(await file.text(),fileState);
-    if(parsed.rowsMissingState)throw new Error('Não consegui identificar o estado em '+file.name+'. Inclua a sigla ou o nome completo do estado na planilha ou no nome do arquivo.');
     parsed.records.forEach(row=>row.source_file=file.name);
     parsedFiles.push(parsed);
   }
@@ -1685,7 +1683,7 @@ async function runWarrantCrosscheck(files){
   const warrants=[];let warrantOffset=0;
   for(;;){
     if(state.warrantCrosscheckCancelled)throw new Error('Conferência cancelada pelo usuário.');
-    const {data,error}=await state.client.from('arrest_warrants').select('id,city_id,process_number_digits,full_name,mother_name,father_name,birth_date,warrant_number,status').in('city_id',cityIds).order('id',{ascending:true}).range(warrantOffset,warrantOffset+499);
+    const {data,error}=await state.client.from('arrest_warrants').select('id,city_id,process_number_digits,full_name,cpf_digits,mother_name,father_name,birth_date,warrant_number,status').in('city_id',cityIds).order('id',{ascending:true}).range(warrantOffset,warrantOffset+499);
     if(error)throw new Error('Não foi possível verificar os mandados já cadastrados: '+error.message);
     warrants.push(...(data||[]));if((data||[]).length<500)break;warrantOffset+=500;
   }
@@ -1695,7 +1693,7 @@ async function runWarrantCrosscheck(files){
   let offset=0;
   for(;;){
     if(state.warrantCrosscheckCancelled)throw new Error('Conferência cancelada pelo usuário.');
-    const {data,error}=await state.client.from('people').select('id,full_name,birthday,city_id').in('city_id',cityIds).is('archived_at',null).order('id',{ascending:true}).range(offset,offset+499);
+    const {data,error}=await state.client.from('people').select('id,full_name,cpf_digits,birthday,city_id').in('city_id',cityIds).is('archived_at',null).order('id',{ascending:true}).range(offset,offset+499);
     if(error)throw error;
     people.push(...(data||[]));if((data||[]).length<500)break;offset+=500;
   }
@@ -1818,23 +1816,36 @@ async function warrantReadCsv(file){
   return parseWarrantCsv(text);
 }
 function warrantDuplicateKeys(record){
-  const keys=[];
-  const number=String(record.warrant_number||'').trim().toLocaleUpperCase('pt-BR');
-  if(isSpecificWarrantNumber(number))keys.push('number:'+String(record.source_agency||'BNMP').trim().toLocaleUpperCase('pt-BR')+'|'+number);
-  const processNumber=normalizeWarrantProcessNumber(record.source_reference||'');
-  if(processNumber)keys.unshift('process:'+processNumber);
-  return keys;
+  const name=normalizeWarrantName(record.full_name||'');
+  const cpf=String(record.cpf_digits||'').replace(/\\D/g,'');
+  if(!name)return [];
+  return cpf?['identity:'+name+'|'+cpf,'name:'+name]:['name:'+name];
 }
 async function findWarrantDuplicateTargets(records){
-  const targets=new Map(),rows=[],processNumbers=[...new Set((records||[]).map(record=>normalizeWarrantProcessNumber(record.source_reference||'')).filter(Boolean))],numbers=[...new Set((records||[]).map(record=>String(record.warrant_number||'').trim().toLocaleUpperCase('pt-BR')).filter(isSpecificWarrantNumber))];
-  for(let offset=0;offset<processNumbers.length;offset+=100){const chunk=processNumbers.slice(offset,offset+100),{data,error}=await state.client.from('arrest_warrants').select('id,city_id,process_number_digits,warrant_number,source_agency').eq('city_id',state.activeCityId).in('process_number_digits',chunk);if(error)throw error;rows.push(...(data||[]))}
-  for(let offset=0;offset<numbers.length;offset+=100){const chunk=numbers.slice(offset,offset+100),{data,error}=await state.client.from('arrest_warrants').select('id,city_id,process_number_digits,warrant_number,source_agency').eq('city_id',state.activeCityId).in('warrant_number',chunk);if(error)throw error;rows.push(...(data||[]))}
-  for(const row of rows){if(row.process_number_digits)targets.set('process:'+row.process_number_digits,row);targets.set('number:'+String(row.source_agency||'BNMP').trim().toLocaleUpperCase('pt-BR')+'|'+String(row.warrant_number||'').trim().toLocaleUpperCase('pt-BR'),row)}
+  const targets=new Map(),wantedNames=new Set((records||[]).map(record=>normalizeWarrantName(record.full_name||'')).filter(Boolean));
+  const rows=[];let offset=0;
+  for(;;){
+    const {data,error}=await state.client.from('arrest_warrants').select('id,city_id,full_name,cpf_digits,warrant_number,source_agency').eq('city_id',state.activeCityId).order('id',{ascending:true}).range(offset,offset+499);
+    if(error)throw error;
+    rows.push(...(data||[]));if((data||[]).length<500)break;offset+=500;
+  }
+  for(const row of rows){
+    const name=normalizeWarrantName(row.full_name||'');
+    if(!wantedNames.has(name))continue;
+    const key='name:'+name,list=targets.get(key)||[];
+    list.push(row);targets.set(key,list);
+  }
   return targets;
 }
 function warrantTargetForRecord(record,targets){
-  for(const key of warrantDuplicateKeys(record)){const target=targets.get(key);if(target)return{warrantId:target.id,reason:key.startsWith('process:')?'process_number':'agency_warrant_number'}}
-  return null;
+  const name=normalizeWarrantName(record.full_name||''),cpf=String(record.cpf_digits||'').replace(/\\D/g,'');
+  if(!name)return null;
+  const candidates=targets.get('name:'+name)||[];
+  const target=candidates.find(row=>{
+    const existingCpf=String(row.cpf_digits||'').replace(/\\D/g,'');
+    return !cpf||!existingCpf||cpf===existingCpf;
+  });
+  return target?{warrantId:target.id,reason:'person_identity'}:null;
 }
 async function warrantImportCsv(){
   if(!isAdmin()||!warrantImportPreview)throw new Error('Selecione uma planilha antes de importar.');
