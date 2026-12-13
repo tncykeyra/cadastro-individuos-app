@@ -193,14 +193,9 @@ export function parseWarrantCsv(text) {
       duplicateRecords.push({ record, duplicate_reason: 'csv_duplicate', matched_key: uniqueKey });
       continue;
     }
-    if (processNumber && seenProcessNumbers.has(processNumber)) {
-      duplicateRows++;
-      duplicateProcessRows++;
-      duplicateRecords.push({ record, duplicate_reason: 'csv_duplicate', matched_key: processNumber });
-      continue;
-    }
+    // Um mesmo processo pode ter vários investigados/réus. O número do processo
+    // é informação de contexto e nunca deve eliminar uma pessoa diferente.
     if (uniqueKey) seen.set(uniqueKey, record);
-    if (processNumber) seenProcessNumbers.add(processNumber);
     records.push(record);
   }
   return {
