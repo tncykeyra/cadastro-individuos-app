@@ -292,11 +292,37 @@ jobs:
       - name: Compilar único APK assinado de lançamento
         run: |
           cd android
-          # Maven Central pode aplicar rate limit temporário (HTTP 429).
-          # Repetir a resolução de dependências evita falha de build por limitação transitória.
+          # Coloca espelhos Maven independentes antes dos repositórios padrão.
+          # Isso evita que o build dependa exclusivamente do Maven Central quando houver HTTP 429.
+          cat > "$RUNNER_TEMP/gradle-mirrors.init.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven { url 'https://maven.aliyun.com/repository/central' }
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              maven { url 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+            settings.dependencyResolutionManagement.repositories {
+              maven { url 'https://maven.aliyun.com/repository/central' }
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              maven { url 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+          }
+          gradle.beforeProject { project ->
+            project.buildscript.repositories {
+              maven { url 'https://maven.aliyun.com/repository/central' }
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              maven { url 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+            project.repositories {
+              maven { url 'https://maven.aliyun.com/repository/central' }
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              maven { url 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+          }
+          GRADLE
           attempt=1
           max_attempts=4
-          until ./gradlew assembleRelease --no-daemon --refresh-dependencies; do
+          until ./gradlew assembleRelease --no-daemon --refresh-dependencies --init-script "$RUNNER_TEMP/gradle-mirrors.init.gradle"; do
             status=$?
             if [ "$attempt" -ge "$max_attempts" ]; then
               echo "Build Android falhou após $attempt tentativas."
