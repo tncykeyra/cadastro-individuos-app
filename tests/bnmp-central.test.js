@@ -36,7 +36,8 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
   assert.match(appSource, /data-revoke-city-operator/);
   assert.match(appSource, /revoke-city-operator/);
   assert.match(styles, /\.user-account-row\{grid-template-columns:minmax\(0,1fr\) auto/);
-  assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);\n  assert.match(userAdminFunction, /admin_remove_city_operator/);
+  assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
+  assert.match(userAdminFunction, /admin_remove_city_operator/);
   assert.match(userAdminFunction, /authorized_email_city_audit/);
 });
 
