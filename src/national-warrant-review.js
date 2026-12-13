@@ -136,7 +136,7 @@ export function parseNationwideWarrantCsv(text, fallbackState = '') {
     const processNumber = sourceReference || (/^(?:\d{7}\\s*-\\s*\d{2}\\s*\\.\\s*\d{4}\\s*\\.\\s*\d\\s*\\.\\s*\d{2}\\s*\\.\\s*\d{4}|\d{20})$/.test(numberValue) ? numberValue : '');
     records.push({
       full_name,
-      cpf_digits: value(row, column.cpf).replace(/\\D/g, '').slice(0, 11) || null,
+      cpf_digits: value(row, column.cpf).replace(/\D/g, '').slice(0, 11) || null,
       alias: value(row, column.alias),
       mother_name: value(row, column.mother),
       father_name: value(row, column.father),
@@ -200,7 +200,7 @@ export function findWarrantNameCandidates(rows, people, { threshold = 1, maxCand
       const motherValues = [extractLabeledParentName(notes, 'mother'), ...linkedWarrants.map(warrant => warrant.mother_name)];
       const fatherValues = [extractLabeledParentName(notes, 'father'), ...linkedWarrants.map(warrant => warrant.father_name)];
       const evidence = {
-        'CPF': compareEvidence(row.cpf_digits, [person.cpf_digits], value => String(value || '').replace(/\\D/g, '')),
+        'CPF': compareEvidence(row.cpf_digits, [person.cpf_digits], value => String(value || '').replace(/\D/g, '')),
         'nascimento': compareEvidence(row.birth_date, birthValues, normalizeCrosscheckBirthDate),
         'nome da mãe': compareEvidence(row.mother_name, motherValues),
         'nome do pai': compareEvidence(row.father_name, fatherValues)
@@ -252,7 +252,7 @@ export function inferWarrantStateFromFilename(filename) {
 
 export function findExistingWarrantRows(rows, warrants) {
   const normalizeCpf = value => {
-    const digits = String(value || '').replace(/\\D/g, '');
+    const digits = String(value || '').replace(/\D/g, '');
     return digits.length === 11 ? digits : '';
   };
   const identityName = row => normalizeWarrantName(row?.full_name);
