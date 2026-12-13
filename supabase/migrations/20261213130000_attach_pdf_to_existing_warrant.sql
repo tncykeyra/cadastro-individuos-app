@@ -1,7 +1,7 @@
 -- Permite anexar posteriormente o PDF OCR a um mandado já criado pela ficha individual.
 begin;
 
-create or replace function public.admin_attach_arrest_warrant_pdf(
+create or replace function public.staff_attach_arrest_warrant_pdf(
   p_warrant_id uuid,
   p_payload jsonb,
   p_storage_path text,
@@ -21,8 +21,8 @@ declare
   v_warrant public.arrest_warrants%rowtype;
   v_cpf text := nullif(regexp_replace(coalesce(p_payload->>'cpf',''), '[^0-9]', '', 'g'), '');
 begin
-  if v_user_id is null or public.is_admin() is not true then
-    raise exception 'Apenas administradores podem anexar documentos de mandado.';
+  if v_user_id is null or public.can_use_app() is not true then
+    raise exception 'Acesso não autorizado para anexar documentos de mandado.';
   end if;
   if p_warrant_id is null or p_storage_path is null or p_document_name is null
      or p_file_size_bytes is null or p_content_sha256 is null then
@@ -81,8 +81,8 @@ begin
 end;
 $function$;
 
-alter function public.admin_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) owner to postgres;
-revoke all on function public.admin_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) from public, anon;
-grant execute on function public.admin_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) to authenticated;
+alter function public.staff_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) owner to postgres;
+revoke all on function public.staff_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) from public, anon;
+grant execute on function public.staff_attach_arrest_warrant_pdf(uuid, jsonb, text, text, bigint, text) to authenticated;
 
 commit;
