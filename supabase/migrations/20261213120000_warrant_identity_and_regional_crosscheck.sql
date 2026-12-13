@@ -168,10 +168,10 @@ begin
   end if;
 
   insert into public.arrest_warrants
-    (warrant_number, full_name, cpf_digits, source_agency, source_kind,
+    (warrant_number, full_name, cpf_digits, birth_date, source_agency, source_kind,
      source_reference, status, created_by, updated_by)
   values
-    (v_number, v_name, v_cpf_digits, v_agency,
+    (v_number, v_name, v_cpf_digits, nullif(p_payload->>'birth_date','')::date, v_agency,
      coalesce(nullif(p_payload->>'source_kind',''),'manual'), v_reference,
      'pending', v_user_id, v_user_id)
   returning id into v_warrant_id;
