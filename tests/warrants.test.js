@@ -70,7 +70,7 @@ test('não trata duas pessoas diferentes como duplicadas só pelo número do man
     'Número do Mandado;Nome;Situação',
     '123456/2026;PESSOA UM;Pendente',
     '123456/2026;PESSOA DOIS;Pendente'
-  ].join('\\n');
+  ].join('\n');
   const result = parseWarrantCsv(csv);
   assert.equal(result.records.length, 2);
   assert.equal(result.duplicateRows, 0);
