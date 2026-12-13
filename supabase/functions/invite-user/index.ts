@@ -269,58 +269,110 @@ Deno.serve(async (request) => {
       return respond({ ok: true, authorized: true, email, role: 'operator', city_id: activeCityId, authorshipRecorded: !auditError, warning: auditError ? 'A autorização foi aplicada, mas a autoria não pôde ser registrada. Avise o administrador master.' : undefined });
     }
     if (payload.action === 'list_google_authorized') {
-      const { data: rows, error } = await admin.from('authorized_emails')
-        .select('email, role, city_id, city_ids, city_roles, display_name, created_at')
-        .order('created_at', { ascending: false }).limit(500);
-      if (error) return respond({ error: 'Não foi possível carregar os operadores autorizados.' }, 500);
-      // Use the city audit as the authoritative per-city role when available.
-      // Older authorizations may contain city_roles: [] while still using city_id/city_ids.
+      // A associação efetiva à cidade é a fonte principal. A allowlist legada
+      // continua sendo consultada para exibir convites ainda não ativados.
+      const [{ data: memberships, error: membershipsError }, { data: rows, error: rowsError }] = await Promise.all([
+        admin.from('city_memberships').select('user_id, city_id, role, created_at')
+          .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).limit(2000),
+        admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles, display_name, created_at')
+          .order('created_at', { ascending: false }).limit(1000),
+      ]);
+      if (membershipsError || rowsError) return respond({ error: 'Não foi possível carregar os operadores autorizados.' }, 500);
+      const userIds = [...new Set((memberships ?? []).map((item: any) => item.user_id).filter(Boolean))];
+      const [{ data: profiles, error: profilesError }, { data: activeCity, error: activeCityError }] = await Promise.all([
+        userIds.length
+          ? admin.from('profiles').select('id, email, display_name, role').in('id', userIds).limit(2000)
+          : Promise.resolve({ data: [], error: null }),
+        admin.from('cities').select('name').eq('id', activeCityId).maybeSingle(),
+      ]);
+      if (profilesError) return respond({ error: 'Não foi possível consultar os perfis dos operadores.' }, 500);
+      if (activeCityError || !activeCity) return respond({ error: 'Não foi possível confirmar a cidade ativa.' }, 503);
       let cityAudit: any[] = [];
       try {
-        cityAudit = await getCityAuthorizationAudit(admin, (rows ?? []).map(row => row.email), [String(activeCityId)]);
-      } catch {
-        // Keep legacy authorization visibility even if audit metadata is unavailable.
+        cityAudit = await getCityAuthorizationAudit(admin, (rows ?? []).map((row: any) => row.email), [String(activeCityId)]);
+      } catch { /* A listagem principal não depende dos metadados de auditoria. */ }
+      const profileById = new Map((profiles ?? []).map((item: any) => [item.id, item]));
+      const visibleByEmail = new Map<string, any>();
+      for (const membership of memberships ?? []) {
+        const member = profileById.get(membership.user_id);
+        const memberEmail = String(member?.email ?? '').trim().toLowerCase();
+        if (!memberEmail || member?.role !== 'operator') continue;
+        visibleByEmail.set(memberEmail, {
+          email: memberEmail, role: 'operator', display_name: member?.display_name ?? '',
+          created_at: membership.created_at,
+          city_authorizations: cityAudit.filter((item: any) => String(item.email ?? '').trim().toLowerCase() === memberEmail),
+        });
       }
-      const scoped = (rows ?? []).filter(row => {
+      for (const row of rows ?? []) {
         const emailKey = String(row.email ?? '').trim().toLowerCase();
         const auditForCity = cityAudit.find((item: any) =>
           String(item.email ?? '').trim().toLowerCase() === emailKey &&
           String(item.city_id ?? '') === String(activeCityId)
         );
-        if (auditForCity) return auditForCity.role === 'operator';
         const cityRoles = Array.isArray(row.city_roles) ? row.city_roles : [];
-        if (cityRoles.length) {
-          const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
-          return assignment?.role === 'operator';
-        }
+        const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
         const hasCity = String(row.city_id ?? '') === String(activeCityId) ||
           (Array.isArray(row.city_ids) && row.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
-        return hasCity && row.role === 'operator';
-      }).map(row => ({
-        email: String(row.email ?? '').trim().toLowerCase(),
-        role: 'operator',
-        created_at: row.created_at,
-        city_authorizations: cityAudit.filter((item: any) =>
-          String(item.email ?? '').trim().toLowerCase() === String(row.email ?? '').trim().toLowerCase()
-        ),
-      }));
-      const { data: activeCity, error: activeCityError } = await admin.from('cities')
-        .select('name').eq('id', activeCityId).maybeSingle();
-      if (activeCityError || !activeCity) {
-        return respond({ error: 'Não foi possível confirmar a cidade ativa para carregar os operadores.' }, 503);
+        const belongsToCity = auditForCity
+          ? auditForCity.role === 'operator'
+          : cityRoles.length ? assignment?.role === 'operator' : hasCity && row.role === 'operator';
+        if (emailKey && row.role === 'operator' && belongsToCity && !visibleByEmail.has(emailKey)) {
+          visibleByEmail.set(emailKey, {
+            email: emailKey, role: 'operator', display_name: row.display_name ?? '',
+            created_at: row.created_at,
+            city_authorizations: cityAudit.filter((item: any) => String(item.email ?? '').trim().toLowerCase() === emailKey),
+          });
+        }
       }
       const isMarceloAgudosAdmin =
-        String(profile?.email ?? '').trim().toLowerCase() === 'malquatt@gmail.com' &&
+        String(user.email ?? profile?.email ?? '').trim().toLowerCase() === 'malquatt@gmail.com' &&
         String(activeCity.name ?? '').trim().toLowerCase() === 'agudos';
       const excludedForMarcelo = new Set([
         'ederfblpdavi@gmail.com',
         'tncykeyra@gmail.com',
         'servidormalalpta@gmail.com',
       ]);
-      const visibleEmails = isMarceloAgudosAdmin
-        ? scoped.filter((entry: any) => !excludedForMarcelo.has(String(entry.email ?? '').trim().toLowerCase()))
-        : scoped;
-      return respond({ ok: true, emails: visibleEmails });
+      const result = [...visibleByEmail.values()]
+        .filter((entry: any) => !isMarceloAgudosAdmin || !excludedForMarcelo.has(entry.email));
+      return respond({ ok: true, emails: result });
+    }
+    if (payload.action === 'revoke-google' || payload.action === 'revoke-city-operator') {
+      const targetEmail = String(payload.email ?? '').trim().toLowerCase();
+      if (!emailPattern.test(targetEmail)) return respond({ error: 'Informe um e-mail válido.' }, 400);
+      if (targetEmail === String(user.email ?? '').trim().toLowerCase()) {
+        return respond({ error: 'Você não pode remover o próprio acesso.' }, 400);
+      }
+      const { data: targetProfile, error: targetProfileError } = await admin.from('profiles')
+        .select('id, role').eq('email', targetEmail).maybeSingle();
+      if (targetProfileError) return respond({ error: 'Não foi possível consultar o operador.' }, 500);
+      if (!targetProfile?.id) return respond({ error: 'O operador não possui uma conta ativa vinculada.' }, 404);
+      const { data: membership, error: membershipError } = await admin.from('city_memberships')
+        .select('user_id, city_id').eq('user_id', targetProfile.id)
+        .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).maybeSingle();
+      if (membershipError) return respond({ error: 'Não foi possível consultar o vínculo do operador.' }, 500);
+      if (!membership) return respond({ error: 'Este usuário não está vinculado à sua cidade.' }, 404);
+      const { error: removeMembershipError } = await admin.from('city_memberships').delete()
+        .eq('user_id', targetProfile.id).eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false);
+      if (removeMembershipError) return respond({ error: 'Não foi possível remover o operador desta cidade.' }, 500);
+      const { data: authRow, error: authLookupError } = await admin.from('authorized_emails')
+        .select('email, city_id, city_ids, city_roles').eq('email', targetEmail).maybeSingle();
+      if (authLookupError) return respond({ error: 'O vínculo da cidade foi removido, mas não foi possível atualizar a autorização.' }, 500);
+      if (authRow) {
+        const remainingRoles = (Array.isArray(authRow.city_roles) ? authRow.city_roles : [])
+          .filter((entry: any) => String(entry?.city_id ?? '') !== String(activeCityId));
+        const remainingIds = (Array.isArray(authRow.city_ids) ? authRow.city_ids : [authRow.city_id])
+          .map((id: any) => String(id)).filter((id: string) => id && id !== String(activeCityId));
+        if (remainingIds.length) {
+          const { error: updateAuthError } = await admin.from('authorized_emails').update({
+            city_id: remainingIds[0], city_ids: remainingIds, city_roles: remainingRoles,
+          }).eq('email', targetEmail);
+          if (updateAuthError) return respond({ error: 'O vínculo foi removido, mas a autorização das demais cidades não pôde ser atualizada.' }, 500);
+        } else {
+          const { error: deleteAuthError } = await admin.from('authorized_emails').delete().eq('email', targetEmail);
+          if (deleteAuthError) return respond({ error: 'O vínculo foi removido, mas a autorização da cidade não pôde ser encerrada.' }, 500);
+        }
+      }
+      return respond({ ok: true, revoked: true, city_id: activeCityId, account_preserved: true });
     }
     return respond({ error: 'Administradores locais só podem autorizar operadores na própria cidade.' }, 403);
   }
