@@ -83,7 +83,7 @@ function ResultItem({ item, onSelect }) {
   </button>;
 }
 
-export default function GlobalSearch({ client, cityId, userId, visible, onOpenPerson, onOpenVehicle, onLoadPhotos, onAddPerson, onAddVehicle }) {
+export default function GlobalSearch({ client, cityId, userId, visible, mapMode = false, onOpenPerson, onOpenVehicle, onLoadPhotos, onAddPerson, onAddVehicle }) {
   const [open, setOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -195,7 +195,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
 
   if (!visible || !cityId || !userId) return null;
   return <>
-    <div className="global-search-actions" aria-label="Ações rápidas">
+    <div className={`global-search-actions${mapMode ? " global-search-actions-map" : ""}`} aria-label="Ações rápidas">
       {(onAddPerson || onAddVehicle) && <div className="global-search-add-wrap">
         <button type="button" className="global-search-add-fab" aria-label="Adicionar cadastro" title="Adicionar indivíduo ou veículo" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>＋</button>
         {addMenuOpen && <div className="global-search-add-menu" role="menu" aria-label="Tipo de cadastro">
@@ -207,7 +207,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
       </button>
     </div>
-    {open && <div className="global-search-panel" role="dialog" aria-modal="false" aria-label="Pesquisa global">
+    {open && <div className={`global-search-panel${mapMode ? " global-search-panel-map" : ""}`} role="dialog" aria-modal="false" aria-label="Pesquisa global">
       <div className="global-search-heading"><div><strong>Pesquisa global</strong><small>Somente registros da cidade vinculada</small></div><button type="button" className="global-search-close" aria-label="Fechar pesquisa" onClick={() => setOpen(false)}>×</button></div>
       <label className="global-search-input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input ref={inputRef} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Nome, CPF, RG, endereço, placa..." autoComplete="off" /><button type="button" aria-label="Limpar pesquisa" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>×</button></label>
       <div className="global-search-hint">Pesquise indivíduos, apelidos, anotações e veículos.</div>
