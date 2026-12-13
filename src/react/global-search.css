@@ -1,0 +1,23 @@
+.global-search-fab{position:fixed;z-index:80;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--brand,#50595e);color:#fff;box-shadow:0 5px 20px #0003;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.global-search-fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.global-search-fab:focus-visible,.global-search-close:focus-visible,.global-search-result:focus-visible{outline:3px solid color-mix(in srgb,var(--brand,#50595e) 35%,transparent);outline-offset:3px}
+.global-search-panel{position:fixed;z-index:81;right:max(14px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 28px));max-height:min(72dvh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line,#d7dde0);border-radius:18px;background:var(--surface,#fff);color:var(--ink,#20272b);box-shadow:0 14px 48px #0003}
+.global-search-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px 12px;border-bottom:1px solid var(--line,#d7dde0)}
+.global-search-heading strong{display:block;font-size:16px}.global-search-heading small{display:block;margin-top:3px;color:var(--muted,#68747a);font-size:12px}
+.global-search-close{width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:inherit;font-size:25px;cursor:pointer}
+.global-search-input-wrap{display:flex;align-items:center;gap:9px;margin:13px 14px 7px;padding:0 11px;min-height:48px;border:1px solid var(--line,#d7dde0);border-radius:12px;background:var(--surface-secondary,#f5f7f8)}
+.global-search-input-wrap svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.global-search-input-wrap input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;font:inherit;font-size:14px}
+.global-search-input-wrap button{border:0;background:transparent;color:var(--muted,#68747a);font-size:22px;cursor:pointer}
+.global-search-hint{padding:0 16px 10px;color:var(--muted,#68747a);font-size:11px}
+.global-search-results{overflow:auto;overscroll-behavior:contain;padding:0 10px 12px}
+.global-search-results section{margin-top:5px}.global-search-results h3{display:flex;align-items:center;gap:7px;margin:8px 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#68747a)}
+.global-search-results h3 span{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--surface-secondary,#eef1f2);font-size:11px}
+.global-search-result{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:9px 8px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.global-search-result:hover{background:var(--surface-secondary,#f3f5f6)}
+.global-search-result-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:var(--surface-secondary,#eef1f2);font-size:20px}
+.global-search-result-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}.global-search-result-copy strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.global-search-result-copy small{font-size:11px;color:var(--muted,#68747a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.global-search-result-type{flex:none;color:var(--muted,#68747a);font-size:10px}
+.global-search-empty,.global-search-error{padding:13px 8px;margin:0;color:var(--muted,#68747a);font-size:13px}.global-search-error{color:var(--danger,#b42318)}
+@media(max-width:600px){.global-search-fab{right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:54px;height:54px}.global-search-panel{right:10px;bottom:calc(140px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(65dvh,600px)}}
+@media(prefers-reduced-motion:reduce){.global-search-fab{transition:none}}

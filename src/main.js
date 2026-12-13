@@ -20,6 +20,7 @@ import { renderSystemTestsPanel, refreshSystemTestsPanel } from './system-tests-
 import { mountAssociationDialog } from './react/VehiclesWorkspace.jsx';
 import { renderSidebar } from './react/Sidebar.jsx';
 import IdentitySuggestionAlert from './react/IdentitySuggestionAlert.jsx';
+import GlobalSearch from './react/GlobalSearch.jsx';
 import './react/ui-system.css';
 import './operational-productivity.css';
 import './react/city-dashboard.css';
@@ -204,6 +205,7 @@ function nav(){
   $('#bottomNav').innerHTML=renderItems(bottomItems);
   $('#pageTitle').textContent=state.selected?(state.page==='people'?'Detalhes do indivíduo':state.page==='vehicles'?'Detalhes do veículo':label[state.page]||'Mandados'):label[state.page]||'Indivíduos';
   $('#signOut').hidden=!state.session;$('#drawerAccount').textContent=state.profile?.email||'';
+  syncGlobalSearch();
 }
 
 document.addEventListener('click',event=>{
@@ -457,6 +459,24 @@ function consumeWarrantPdfPickerResume(userId){try{const pending=JSON.parse(loca
 function saveLastView(){const userId=state.session?.user?.id;if(!userId)return;try{localStorage.setItem(lastViewKey(userId),JSON.stringify({page:state.page,selected:state.selected,listPage:state.listPage,letter:state.letter,query:state.query,searchInput:state.searchInput,listPageSize:state.listPageSize,warrantTab:state.warrantTab,warrantQuery:state.warrantQuery,teamPage:state.teamPage}))}catch{}}
 function getLastView(userId){try{const value=JSON.parse(localStorage.getItem(lastViewKey(userId))||'null');if(!value||!['dashboard','people','nearby','vehicles','warrants','vehicleInterest','team','history','smart','review','maintenance'].includes(value.page))return null;if(['team','history','review','maintenance'].includes(value.page)&&!isAdmin())return null;return {page:value.page,selected:typeof value.selected==='string'?value.selected:null,listPage:Math.max(0,Number(value.listPage)||0),letter:typeof value.letter==='string'?value.letter:'all',query:typeof value.query==='string'?value.query:'',searchInput:typeof value.searchInput==='string'?value.searchInput:'',listPageSize:Math.max(1,Math.min(50,Number(value.listPageSize)||30)),warrantTab:['list','include','review'].includes(value.warrantTab)?value.warrantTab:'list',warrantQuery:typeof value.warrantQuery==='string'?value.warrantQuery:'',teamPage:typeof value.teamPage==='string'?value.teamPage:'authorize'}}catch{return null}}
 let loadingProgressTimer=null,warrantReactRoot=null,vehicleReactRoot=null,peopleReactRoot=null,citiesReactRoot=null,legacyPageRoot=null;
+let globalSearchRoot=null,globalSearchHost=null;
+function syncGlobalSearch(){
+  const visible=Boolean(state.session&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId&&['people','warrants','vehicles','fiscalization','patrolMap'].includes(state.page));
+  if(!globalSearchHost){
+    globalSearchHost=document.createElement('div');
+    globalSearchHost.id='globalSearchReactRoot';
+    document.body.append(globalSearchHost);
+    globalSearchRoot=createRoot(globalSearchHost);
+  }
+  globalSearchRoot.render(React.createElement(GlobalSearch,{
+    client:state.client,
+    cityId:state.activeCityId,
+    userId:state.session?.user?.id,
+    visible,
+    onOpenPerson:id=>{void openPerson(id)},
+    onOpenVehicle:id=>{void openVehicle(id)}
+  }));
+}
 function releaseLegacyPageRoot(){if(legacyPageRoot){legacyPageRoot.unmount();legacyPageRoot=null}}
 function settleLoadedCardPhotos(root){root?.querySelectorAll?.('.card-photo-cover img,.card-photo-thumbnail img').forEach(image=>{const holder=image.closest('.card-photo-cover,.card-photo-thumbnail');if(!holder)return;const settle=()=>{holder.classList.remove('is-photo-loading');holder.classList.toggle('is-photo-error',image.naturalWidth<=0)};image.addEventListener('load',settle,{once:true});image.addEventListener('error',settle,{once:true});if(image.complete)settle()})}
 function frame(content){const root=$('#mainContent');if(citiesReactRoot){citiesReactRoot.unmount();citiesReactRoot=null}if(warrantReactRoot){warrantReactRoot.unmount();warrantReactRoot=null}if(vehicleReactRoot){vehicleReactRoot.unmount();vehicleReactRoot=null}if(peopleReactRoot){peopleReactRoot.unmount();peopleReactRoot=null}if(typeof cityDashboardRoot!=='undefined'&&cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}releaseLegacyPageRoot();if(loadingProgressTimer){clearInterval(loadingProgressTimer);loadingProgressTimer=null}legacyPageRoot=createRoot(root);flushSync(()=>legacyPageRoot.render(React.createElement(LegacyPageWorkspace,{contentHtml:content,pageTitle:label[state.page]||'Cadastro Criminal'})));settleLoadedCardPhotos(root);root.focus({preventScroll:true});}
