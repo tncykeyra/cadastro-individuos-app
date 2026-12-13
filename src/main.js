@@ -61,6 +61,9 @@ let identityAlertRoot=null,identityAlertHost=null;
 let recordDialogReactRoot=null;
 function renderRecordDialog(markup){
   const dialog=$('#recordDialog');
+  // O mesmo <dialog> pode hospedar a ficha React do indivíduo. Desmonta essa
+  // raiz antes de montar um formulário legado no mesmo contêiner.
+  if(personDetailPopupRoot){personDetailPopupRoot.unmount();personDetailPopupRoot=null}
   if(recordDialogReactRoot){recordDialogReactRoot.unmount();recordDialogReactRoot=null}
   recordDialogReactRoot=createRoot(dialog);
   flushSync(()=>recordDialogReactRoot.render(React.createElement(React.Fragment,null,...markupToReactNodes(markup))));
@@ -406,7 +409,7 @@ function scheduleMasterActivityRefresh(){
 }
 function captureAppView(){return{page:state.page,selected:state.selected,query:state.query,searchInput:state.searchInput,listPage:state.listPage,letter:state.letter}}
 function pushAppRoute(){state.routeStack.push(captureAppView());history.pushState({cadastroRoute:true},'',location.href)}
-function showTrackedDialog(dialog){if(!dialog.open&&!state.modalHistory){history.pushState({cadastroModal:true},'',location.href);state.modalHistory=true}dialog.showModal()}
+function showTrackedDialog(dialog){if(!dialog||dialog.open)return;if(!state.modalHistory){history.pushState({cadastroModal:true},'',location.href);state.modalHistory=true}dialog.showModal()}
 function openDrawer(){const drawer=$('#drawer'),button=$('#menuToggle'),backdrop=$('#drawerBackdrop');if(!drawer||drawer.hidden)return;if(drawer.classList.contains('open')){closeDrawer();return}history.pushState({cadastroDrawer:true},'',location.href);state.drawerHistory=true;drawer.classList.add('open');if(backdrop)backdrop.hidden=false;button?.setAttribute('aria-expanded','true')}
 function closeDrawer(){const drawer=$('#drawer');drawer?.classList.remove('open');const backdrop=$('#drawerBackdrop');if(backdrop)backdrop.hidden=true;$('#menuToggle')?.setAttribute('aria-expanded','false');if(state.drawerHistory){state.drawerHistory=false;state.ignoreNavigationPop=true;history.back()}}
 let mobileDrawerTouchStart=null;
