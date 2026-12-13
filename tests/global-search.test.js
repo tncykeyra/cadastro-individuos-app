@@ -42,7 +42,8 @@ test('resultados exibem miniaturas de indivíduos e veículos com fallback sem f
   assert.match(component, /photo_path/);
   assert.doesNotMatch(component, /select\([^\n]*photo_position/);
   assert.match(main, /onLoadPhotos:async/);
-  assert.match(main, /loadRecordCovers\(entity,hydrated\)/);
+  assert.match(main, /galleryPhotosForRecords\(entity,hydrated,\{coverOnly:true\}\)/);
+  assert.match(main, /record\.photo_url=cover\?\.url\|\|''/);
   assert.match(styles, /global-search-result-photo img/);
   assert.match(styles, /global-search-result-photo-fallback/);
 });
