@@ -304,7 +304,23 @@ Deno.serve(async (request) => {
           String(item.email ?? '').trim().toLowerCase() === String(row.email ?? '').trim().toLowerCase()
         ),
       }));
-      return respond({ ok: true, emails: scoped });
+      const { data: activeCity, error: activeCityError } = await admin.from('cities')
+        .select('name').eq('id', activeCityId).maybeSingle();
+      if (activeCityError || !activeCity) {
+        return respond({ error: 'Não foi possível confirmar a cidade ativa para carregar os operadores.' }, 503);
+      }
+      const isMarceloAgudosAdmin =
+        String(profile?.email ?? '').trim().toLowerCase() === 'malquatt@gmail.com' &&
+        String(activeCity.name ?? '').trim().toLowerCase() === 'agudos';
+      const excludedForMarcelo = new Set([
+        'ederfblpdavi@gmail.com',
+        'tncykeyra@gmail.com',
+        'servidormalalpta@gmail.com',
+      ]);
+      const visibleEmails = isMarceloAgudosAdmin
+        ? scoped.filter((entry: any) => !excludedForMarcelo.has(String(entry.email ?? '').trim().toLowerCase()))
+        : scoped;
+      return respond({ ok: true, emails: visibleEmails });
     }
     return respond({ error: 'Administradores locais só podem autorizar operadores na própria cidade.' }, 403);
   }
