@@ -477,6 +477,7 @@ function syncGlobalSearch(){
     cityId:state.activeCityId,
     userId:state.session?.user?.id,
     visible,
+    mapMode:state.page==='patrolMap',
     onOpenPerson:id=>{void openPerson(id)},
     onOpenVehicle:id=>{void openVehicle(id)},
     onAddPerson:!isReadOnlyViewer()?()=>void showForm('person'):undefined,
