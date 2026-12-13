@@ -949,3 +949,20 @@ main :where(pre,code,.info-value,.card-meta,.form-help,.error-message,.success-m
  .fiscalization-detail-actions .button{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.fiscalization-tabs *{scroll-behavior:auto}}
+
+
+/* Cartões de usuários: texto sempre ocupa a largura disponível no celular. */
+#mainContent .team-panel,
+#mainContent .team-panel .list{width:100%;max-width:100%;min-width:0}
+#mainContent .team-panel .user-account-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;min-width:0;box-sizing:border-box}
+#mainContent .team-panel .user-account-row .city-operator-info{display:block;grid-column:auto;min-width:0;width:100%;max-width:100%}
+#mainContent .team-panel .user-account-row .city-operator-email{display:block;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.35}
+#mainContent .team-panel .user-account-row .row-subtitle{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4}
+#mainContent .team-panel .user-account-row .button{grid-column:auto;justify-self:end;width:auto;max-width:100%;white-space:nowrap}
+#mainContent .team-panel .city-admin-protected-label{justify-self:end;text-align:right;max-width:180px}
+@media(max-width:620px){
+ #mainContent .team-panel .user-account-row{grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;padding:16px}
+ #mainContent .team-panel .user-account-row .city-operator-info{grid-column:1;min-width:0;width:100%}
+ #mainContent .team-panel .user-account-row .button{grid-column:1;justify-self:start;width:auto;min-width:170px;max-width:100%}
+ #mainContent .team-panel .city-admin-protected-label{grid-column:1;justify-self:start;text-align:left;max-width:100%}
+}
