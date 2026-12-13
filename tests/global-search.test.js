@@ -76,3 +76,12 @@ test('pesquisa global preserva a ordem e recupera detalhes completos da cidade',
   assert.match(component, /additional_addresses/);
   assert.match(component, /truncated:\s*total\s*>\s*records\.length/);
 });
+
+
+test('pesquisa global de veículos usa consulta direta quando a RPC não existe no schema cache', () => {
+  assert.match(component, /entity === 'vehicles' && error && \['PGRST202', '42883'\]\.includes\(error\.code\)/);
+  assert.match(component, /client\.from\('vehicles'\)/);
+  assert.match(component, /\.eq\('city_id', cityId\)\.is\('archived_at', null\)/);
+  assert.match(component, /'plate', 'make', 'model', 'color', 'notes'/);
+  assert.match(component, /fallback\.count/);
+});
