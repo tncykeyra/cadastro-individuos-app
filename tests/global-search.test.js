@@ -39,7 +39,8 @@ test('resultados exibem miniaturas de indivíduos e veículos com fallback sem f
   assert.match(component, /loading="lazy"/);
   assert.match(component, /onError=/);
   assert.match(component, /onLoadPhotos/);
-  assert.match(component, /photo_path,photo_position/);
+  assert.match(component, /photo_path/);
+  assert.doesNotMatch(component, /select\([^\n]*photo_position/);
   assert.match(main, /onLoadPhotos:async/);
   assert.match(main, /loadRecordCovers\(entity,hydrated\)/);
   assert.match(styles, /global-search-result-photo img/);
