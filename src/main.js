@@ -4008,7 +4008,7 @@ async function renderCitiesClassic(){
   const city=(state.cities||[]).find(item=>item.id===state.activeCityId);
   if(!city||state.cityRole!=='admin')throw new Error('Não foi possível confirmar a cidade administrada.');
   let emails=[],loadError='';
-  try{const result=await invokeUserAdmin({action:'list_google_authorized'});emails=(result.emails||[]).filter(item=>['operator','admin'].includes(String(item.role||'')))}
+  try{const result=await invokeUserAdmin({action:'list_google_authorized'});emails=(result.emails||[]).filter(item=>{const roles=Array.isArray(item.city_roles)?item.city_roles:[];const assignment=roles.find(entry=>String(entry?.city_id??'')===String(city.id));const hasCity=String(item.city_id??'')===String(city.id)||(Array.isArray(item.city_ids)&&item.city_ids.some(id=>String(id)===String(city.id)));const cityRole=assignment?.role||(hasCity?item.role:null);return ['operator','admin'].includes(String(cityRole||''))})}
   catch(error){loadError=msg(error)}
   const userRows=emails.map(item=>{
     const cityRole=String(item.role||'operator');
