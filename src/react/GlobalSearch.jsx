@@ -4,9 +4,9 @@ import './global-search.css';
 
 const PEOPLE_FIELDS = ['full_name','alias','cpf_digits','rg','registration','address_primary','address_secondary','notes','occurrence_notes','occurrence_reference'];
 const VEHICLE_FIELDS = ['plate','make','model','color','notes'];
-const fold = value => String(value ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR');
-const digits = value => String(value ?? '').replace(/\\D/g, '');
-const safePattern = value => String(value ?? '').replace(/[(),.*%_\\\\]/g, ' ').replace(/\\s+/g, ' ').trim();
+const fold = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+const digits = value => String(value ?? '').replace(/\D/g, '');
+const safePattern = value => String(value ?? '').replace(/[(),.*%_\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function matchesRecord(record, fields, term, numericTerm) {
   const values = fields.flatMap(field => {
