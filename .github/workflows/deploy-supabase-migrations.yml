@@ -32,7 +32,7 @@ jobs:
             supabase/migrations/20261213120000_warrant_identity_and_regional_crosscheck.sql \
             supabase/migrations/20261213130000_attach_pdf_to_existing_warrant.sql \
             supabase/migrations/20261213140000_operator_warrant_intake_from_person.sql \
-            supabase/migrations/20261213170000_admin_remove_city_operator.sql \\
+            supabase/migrations/20261213170000_admin_remove_city_operator.sql \
             supabase/migrations/20261213190000_activate_malquatt_city_roles.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
