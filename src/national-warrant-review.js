@@ -1,4 +1,5 @@
 import { normalizeWarrantName, normalizeWarrantProcessNumber, normalizeWarrantText } from './warrants.js';
+import { isValidCpf } from './ocr-domain.js';
 
 const MAX_CSV_CHARS = 50 * 1024 * 1024;
 const clean = (value, max = 240) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -134,9 +135,11 @@ export function parseNationwideWarrantCsv(text, fallbackState = '') {
     const sourceReference = value(row, column.process);
     const numberValue = value(row, column.warrant);
     const processNumber = sourceReference || (/^(?:\d{7}\\s*-\\s*\d{2}\\s*\\.\\s*\d{4}\\s*\\.\\s*\d\\s*\\.\\s*\d{2}\\s*\\.\\s*\d{4}|\d{20})$/.test(numberValue) ? numberValue : '');
+    const cpfCandidate = value(row, column.cpf).replace(/\D/g, '');
+    const cpf_digits = cpfCandidate.length === 11 && isValidCpf(cpfCandidate) ? cpfCandidate : null;
     records.push({
       full_name,
-      cpf_digits: value(row, column.cpf).replace(/\D/g, '').slice(0, 11) || null,
+      cpf_digits,
       alias: value(row, column.alias),
       mother_name: value(row, column.mother),
       father_name: value(row, column.father),
