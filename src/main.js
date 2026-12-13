@@ -477,7 +477,16 @@ function syncGlobalSearch(){
     onOpenVehicle:id=>{void openVehicle(id)},
     onLoadPhotos:async(entity,records)=>{
       const hydrated=records.map(record=>({...record}));
-      await loadRecordCovers(entity,hydrated);
+      // Reutiliza o carregador completo da galeria: ele consulta record_photos,
+      // tabelas legadas person_photos/vehicle_photos e o cache offline.
+      await galleryPhotosForRecords(entity,hydrated,{coverOnly:true});
+      for(const record of hydrated){
+        const cover=(record.photos||[]).find(photo=>photo.is_cover&&photo.url)
+          ||(record.photos||[]).find(photo=>photo.url)
+          ||null;
+        record.photo_url=cover?.url||'';
+        record.photo_position=cover?.crop_position||'50% 25%';
+      }
       return hydrated;
     }
   }));
