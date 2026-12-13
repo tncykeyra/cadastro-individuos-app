@@ -41,11 +41,9 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
 });
 
 
-const cityAdminScreen = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-const userAdminFunction = await readFile(new URL('../supabase/functions/invite-user/index.ts', import.meta.url), 'utf8');
 
 test('Administrador local visualiza operadores e administradores vinculados à própria cidade', () => {
-  assert.match(cityAdminScreen, /\['operator','admin'\]\.includes\(String\(item\.role\|\|'\)\)/);
+  assert.match(appSource, /\['operator','admin'\]\.includes\(String\(item\.role\|\|'\)\)/);
   assert.match(userAdminFunction, /\.in\('role', \['operator', 'admin'\]\)/);
 });
 
