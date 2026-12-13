@@ -303,7 +303,7 @@ Deno.serve(async (request) => {
         const memberEmail = String(member?.email ?? '').trim().toLowerCase();
         if (!memberEmail || !['operator', 'admin'].includes(String(membership.role)) || !['operator', 'admin'].includes(String(member?.role))) continue;
         visibleByEmail.set(memberEmail, {
-          email: memberEmail, role: membership.role, display_name: member?.display_name ?? '',
+          email: memberEmail, role: membership.role, city_id: String(activeCityId), display_name: member?.display_name ?? '',
           created_at: membership.created_at, city_authorizations: [],
         });
       }
@@ -330,11 +330,11 @@ Deno.serve(async (request) => {
         const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
         const hasCity = String(row.city_id ?? '') === String(activeCityId) ||
           (Array.isArray(row.city_ids) && row.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
-        const cityRole = auditForCity?.role || assignment?.role || (hasCity ? row.role : null);
+        const cityRole = assignment?.role || (hasCity ? row.role : null);
         const belongsToCity = ['operator', 'admin'].includes(String(cityRole));
         if (emailKey && ['operator', 'admin'].includes(String(cityRole)) && belongsToCity && !visibleByEmail.has(emailKey)) {
           visibleByEmail.set(emailKey, {
-            email: emailKey, role: cityRole, display_name: row.display_name ?? '',
+            email: emailKey, role: cityRole, city_id: String(activeCityId), display_name: row.display_name ?? '',
             created_at: row.created_at, city_authorizations: cityAudit.filter((item: any) =>
               String(item.email ?? '').trim().toLowerCase() === emailKey
             ),
@@ -345,7 +345,7 @@ Deno.serve(async (request) => {
       const result = [...visibleByEmail.values()];
 
       if (!result.length && membershipsError && authorizationRowsError && profilesError) {
-        return respond({ error: 'Não foi possível consultar os operadores de Agudos. Atualize a página e tente novamente.' }, 503);
+        return respond({ error: 'Não foi possível consultar os usuários desta cidade. Atualize a página e tente novamente.' }, 503);
       }
       return respond({ ok: true, emails: result, sources: {
         memberships: !membershipsError,
