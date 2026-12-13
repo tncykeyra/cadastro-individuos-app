@@ -51,7 +51,7 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
   };
   const name = person?.full_name || 'Nome não informado';
   const addresses = [person?.address_primary,person?.address_secondary,...(Array.isArray(person?.additional_addresses)?person.additional_addresses:[])].map(value=>String(value||'').trim()).filter(Boolean);
-  return <div className={'people-react-shell is-detail'+(modal?' person-detail-modal':'')}>{modal && <button type="button" className="person-detail-modal-close" onClick={onClose} aria-label="Fechar detalhes">×</button>}
+  return <div className={'people-react-shell is-detail'+(modal?' person-detail-modal':'')}>{modal && <button type="button" className="person-detail-modal-close" data-close-person-detail="" onClick={onClose} aria-label="Fechar detalhes">×</button>}
     <header className="people-react-hero">
       <div className="people-react-heading">
         <span className="people-react-eyebrow">CONSULTA INDIVIDUAL</span>

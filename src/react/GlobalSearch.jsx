@@ -21,16 +21,36 @@ async function fetchAllCitySearchResults(client, entity, term, cityId) {
       result_offset: offset,
       result_limit: SEARCH_PAGE_SIZE
     });
-    if (error) throw error;
-    const page = (data || []).filter(row => row?.id);
-    total = Number(data?.find(row => row?.total_count != null)?.total_count || total || 0);
+    let page;
+    if (entity === 'vehicles' && error && ['PGRST202', '42883'].includes(error.code)) {
+      // A RPC de veículos pode ainda não existir no banco remoto ou estar
+      // ausente do schema cache. Pesquisar diretamente na tabela, sempre
+      // limitada à cidade ativa e excluindo registros arquivados.
+      const pattern = '%' + safePattern(term) + '%';
+      const fallback = await client.from('vehicles')
+        .select(columns, { count: 'exact' })
+        .eq('city_id', cityId).is('archived_at', null)
+        .or(['plate', 'make', 'model', 'color', 'notes'].map(field => field + '.ilike.' + pattern).join(','))
+        .order('plate').order('id')
+        .range(offset, offset + SEARCH_PAGE_SIZE - 1);
+      if (fallback.error) throw fallback.error;
+      page = fallback.data || [];
+      total = Number(fallback.count || 0);
+      records.push(...page);
+    } else {
+      if (error) throw error;
+      page = (data || []).filter(row => row?.id);
+      total = Number(data?.find(row => row?.total_count != null)?.total_count || total || 0);
+      if (page.length) {
+        const ids = page.map(row => row.id);
+        const { data: details, error: detailsError } = await client.from(entity)
+          .select(columns).eq('city_id', cityId).is('archived_at', null).in('id', ids);
+        if (detailsError) throw detailsError;
+        const byId = new Map((details || []).map(record => [String(record.id), record]));
+        for (const result of page) records.push({ ...(byId.get(String(result.id)) || {}), ...result });
+      }
+    }
     if (!page.length) break;
-    const ids = page.map(row => row.id);
-    const { data: details, error: detailsError } = await client.from(entity)
-      .select(columns).eq('city_id', cityId).is('archived_at', null).in('id', ids);
-    if (detailsError) throw detailsError;
-    const byId = new Map((details || []).map(record => [String(record.id), record]));
-    for (const result of page) records.push({ ...(byId.get(String(result.id)) || {}), ...result });
     offset += page.length;
     if (offset >= total || page.length < SEARCH_PAGE_SIZE) break;
   }

@@ -78,3 +78,11 @@ test('ao abrir o formulário de mandado na ficha modal, desmonta a raiz React an
 test('showTrackedDialog não tenta abrir novamente um diálogo que já está aberto', () => {
   assert.match(main, /function showTrackedDialog\(dialog\)\{if\(!dialog\|\|dialog\.open\)return;/);
 });
+
+
+test('botão fechar da ficha aberta sobre Mandados fecha o diálogo nativo por listener independente do React', () => {
+  assert.match(detail, /data-close-person-detail/);
+  assert.match(main, /personDetailClickCloseHandler/);
+  assert.match(main, /event\.target\.closest\?\.\('\[data-close-person-detail\]'\)/);
+  assert.match(main, /if\(root\.open\)root\.close\(\)/);
+});

@@ -524,7 +524,19 @@ async function renderPeopleWorkspace(contentHtml,view='list',recordId=null,detai
       if(recordDialogReactRoot){recordDialogReactRoot.unmount();recordDialogReactRoot=null}
       if(personDetailPopupRoot){personDetailPopupRoot.unmount();personDetailPopupRoot=null}
       personDetailPopupRoot=createRoot(root);
-      flushSync(()=>personDetailPopupRoot.render(React.createElement(PersonDetail,{...detailData,modal:true,readOnly:isReadOnlyViewer(),onShare:id=>generateRecordPdf('people',id),onClose:()=>root.close()})));
+      flushSync(()=>personDetailPopupRoot.render(React.createElement(PersonDetail,{...detailData,modal:true,readOnly:isReadOnlyViewer(),onShare:id=>generateRecordPdf('people',id),onClose:()=>{if(root.open)root.close()}})));
+      // O botão de fechar também possui um listener nativo em fase de captura.
+      // Isso mantém o fechamento funcional mesmo se outro listener React ou
+      // delegado da tela interceptar o clique dentro do diálogo compartilhado.
+      if(!root.dataset.personDetailClickCloseHandler){
+        root.addEventListener('click',event=>{
+          if(!event.target.closest?.('[data-close-person-detail]'))return;
+          event.preventDefault();
+          event.stopPropagation();
+          if(root.open)root.close();
+        },true);
+        root.dataset.personDetailClickCloseHandler='true';
+      }
       if(!root.dataset.personDetailCloseHandler){root.addEventListener('close',()=>{if(personDetailPopupRoot){personDetailPopupRoot.unmount();personDetailPopupRoot=null}});root.dataset.personDetailCloseHandler='true'}
       showTrackedDialog(root);
     }else{
