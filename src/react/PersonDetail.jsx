@@ -81,7 +81,8 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
             {identityHtml && <div dangerouslySetInnerHTML={{__html:identityHtml}}/>}
           </div>
         </div>
-        {warrantHtml ? <div dangerouslySetInnerHTML={{__html:warrantHtml}}/> : (canAddWarrant && <section className="warrant-person-empty"><div><strong>Nenhum mandado vinculado neste cadastro</strong><p>Se houver informações disponíveis, inclua o registro inicial. O PDF poderá ser anexado depois, pela tela de inclusão de mandados.</p></div><Button type="button" onClick={()=>onAddWarrant?.(person)}>＋ Incluir mandado</Button></section>)}
+        {canAddWarrant && <section className="warrant-person-actions"><Button type="button" onClick={()=>onAddWarrant?.(person)}>＋ Adicionar mandado</Button></section>}
+        {warrantHtml ? <div dangerouslySetInnerHTML={{__html:warrantHtml}}/> : (canAddWarrant && <section className="warrant-person-empty"><div><strong>Nenhum mandado vinculado neste cadastro</strong><p>Se houver informações disponíveis, inclua o registro inicial. O PDF poderá ser anexado depois, pela tela de inclusão de mandados.</p></div></section>)}
         {crossCityHtml && <div dangerouslySetInnerHTML={{__html:crossCityHtml}}/>}
         <div className="detail-sections">
           <Info label="CPF" value={person.cpf_digits?cpf(person.cpf_digits):'—'} copy={person.cpf_digits}/>
