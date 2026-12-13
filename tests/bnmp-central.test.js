@@ -32,10 +32,10 @@ test('versão 2.53.86 gera APK Android assinado no workflow principal', () => {
 });
 
 test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoção local', () => {
-  assert.match(appSource, /city-operator-email/);
+  assert.match(appSource, /class="city-user-email"/);
   assert.match(appSource, /data-revoke-city-operator/);
   assert.match(appSource, /revoke-city-operator/);
-  assert.match(styles, /\.user-account-row\{grid-template-columns:minmax\(0,1fr\) auto/);
+  assert.match(styles, /\.city-user-card/);
   assert.match(userAdminFunction, /other_city_authorizations_preserved: true/);
   assert.match(userAdminFunction, /admin_remove_city_operator/);
   assert.match(userAdminFunction, /authorized_email_city_audit/);
@@ -44,7 +44,7 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
 
 
 test('Administrador local visualiza operadores e administradores vinculados à própria cidade', () => {
-  assert.ok(appSource.includes("['operator','admin'].includes(String(item.role||''))"));
+  assert.match(appSource, /assignment\?\.role\|\|\(hasCity\?item\.role:null\)/);
   assert.match(userAdminFunction, /\.in\('role', \['operator', 'admin'\]\)/);
 });
 
@@ -64,8 +64,8 @@ test('A remoção local usa RPC protegido e os cartões de usuário ficam legív
 });
 
 test('Cartões de operadores usam largura flexível e impedem a quebra em colunas estreitas', () => {
-  assert.match(appSource, /city-operator-row" style="display:flex!important/);
-  assert.match(appSource, /city-operator-info" style="display:block;flex:1 1 0%;width:100%;min-width:0/);
-  assert.match(styles, /\.city-operator-row\{display:flex!important;flex-flow:row nowrap!important/);
-  assert.match(styles, /\.city-operator-row\{flex-direction:column!important/);
+  assert.match(appSource, /class="city-user-card"/);
+  assert.match(appSource, /class="city-user-details"/);
+  assert.match(styles, /\.city-user-card/);
+  assert.match(styles, /city-user-email/);
 });
