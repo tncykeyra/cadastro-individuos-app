@@ -475,6 +475,8 @@ function syncGlobalSearch(){
     visible,
     onOpenPerson:id=>{void openPerson(id)},
     onOpenVehicle:id=>{void openVehicle(id)},
+    onAddPerson:!isReadOnlyViewer()?()=>void showForm('person'):undefined,
+    onAddVehicle:!isReadOnlyViewer()?()=>void showForm('vehicle'):undefined,
     onLoadPhotos:async(entity,records)=>{
       const hydrated=records.map(record=>({...record}));
       // Reutiliza o carregador completo da galeria: ele consulta record_photos,
@@ -3362,8 +3364,7 @@ async function renderRecordsNative(){
   entity,records:visible,relatedRecords,total,page:state.listPage,pageSize:state.listPageSize,
   query:state.searchInput,letter:state.letter,serverPaged:state.serverPaged,
   onSearchInput:value=>{state.searchInput=String(value??'');clearTimeout(state.searchTimer);state.searchRequest++},
-  onSearch,onAddPerson:isReadOnlyViewer()?undefined:()=>void showForm('person'),
-  onAddVehicle:isReadOnlyViewer()?undefined:()=>void showForm('vehicle'),
+  onSearch,
   onExport:()=>void exportRecords(entity,null),
   onOpen:(id,recordEntity)=>recordEntity==='people'?void openPerson(id):void openVehicle(id),
   onPageChange,onPageSizeChange,onLetterChange,onLetterPrefetch:prefetchAlphabetPage,
