@@ -47,3 +47,13 @@ test('resultados exibem miniaturas de indivíduos e veículos com fallback sem f
   assert.match(styles, /global-search-result-photo img/);
   assert.match(styles, /global-search-result-photo-fallback/);
 });
+
+test('atalho de inclusão fica ao lado da pesquisa global no rodapé', () => {
+  assert.match(component, /global-search-actions/);
+  assert.match(component, /global-search-add-fab/);
+  assert.match(component, /onAddPerson/);
+  assert.match(component, /onAddVehicle/);
+  assert.match(styles, /global-search-actions\{position:fixed/);
+  assert.match(main, /onAddPerson:!isReadOnlyViewer/);
+  assert.match(main, /onAddVehicle:!isReadOnlyViewer/);
+});
