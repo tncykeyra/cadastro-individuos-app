@@ -368,37 +368,69 @@ Deno.serve(async (request) => {
       if (targetEmail === String(user.email ?? '').trim().toLowerCase()) {
         return respond({ error: 'Você não pode remover o próprio acesso.' }, 400);
       }
-      const { data: targetProfile, error: targetProfileError } = await admin.from('profiles')
-        .select('id, role').eq('email', targetEmail).maybeSingle();
-      if (targetProfileError) return respond({ error: 'Não foi possível consultar o operador.' }, 500);
-      if (!targetProfile?.id) return respond({ error: 'O operador não possui uma conta ativa vinculada.' }, 404);
-      const { data: membership, error: membershipError } = await admin.from('city_memberships')
-        .select('user_id, city_id').eq('user_id', targetProfile.id)
-        .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).maybeSingle();
-      if (membershipError) return respond({ error: 'Não foi possível consultar o vínculo do operador.' }, 500);
-      if (!membership) return respond({ error: 'Este usuário não está vinculado à sua cidade.' }, 404);
-      const { error: removeMembershipError } = await admin.from('city_memberships').delete()
-        .eq('user_id', targetProfile.id).eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false);
-      if (removeMembershipError) return respond({ error: 'Não foi possível remover o operador desta cidade.' }, 500);
-      const { data: authRow, error: authLookupError } = await admin.from('authorized_emails')
-        .select('email, city_id, city_ids, city_roles').eq('email', targetEmail).maybeSingle();
-      if (authLookupError) return respond({ error: 'O vínculo da cidade foi removido, mas não foi possível atualizar a autorização.' }, 500);
+
+      const [{ data: targetProfile, error: targetProfileError }, { data: authRow, error: authLookupError }] = await Promise.all([
+        admin.from('profiles').select('id, role').eq('email', targetEmail).maybeSingle(),
+        admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles')
+          .eq('email', targetEmail).maybeSingle(),
+      ]);
+      if (targetProfileError || authLookupError) return respond({ error: 'Não foi possível consultar a conta e a autorização.' }, 500);
+
+      const { data: auditRows, error: auditLookupError } = await admin.from('authorized_email_city_audit')
+        .select('email, city_id, role').eq('email', targetEmail).eq('city_id', String(activeCityId)).limit(1);
+      if (auditLookupError) return respond({ error: 'Não foi possível confirmar a autorização nesta cidade.' }, 500);
+
+      const cityRoles = Array.isArray(authRow?.city_roles) ? authRow.city_roles : [];
+      const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
+      const hasCity = String(authRow?.city_id ?? '') === String(activeCityId) ||
+        (Array.isArray(authRow?.city_ids) && authRow.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
+      const auditForCity = (auditRows ?? [])[0];
+      const authorizedHere = auditForCity?.role === 'operator' ||
+        (cityRoles.length ? assignment?.role === 'operator' : hasCity && authRow?.role === 'operator');
+
+      let removedMembership = false;
+      if (targetProfile?.id) {
+        const { data: membership, error: membershipError } = await admin.from('city_memberships')
+          .select('user_id, city_id').eq('user_id', targetProfile.id)
+          .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).maybeSingle();
+        if (membershipError) return respond({ error: 'Não foi possível consultar o vínculo do operador.' }, 500);
+        if (membership) {
+          const { error } = await admin.from('city_memberships').delete()
+            .eq('user_id', targetProfile.id).eq('city_id', String(activeCityId))
+            .eq('role', 'operator').eq('is_master', false);
+          if (error) return respond({ error: 'Não foi possível remover o operador desta cidade.' }, 500);
+          removedMembership = true;
+        }
+      }
+
+      if (!removedMembership && !authorizedHere) {
+        return respond({ error: 'Este e-mail não possui acesso de operador nesta cidade.' }, 404);
+      }
+
       if (authRow) {
-        const remainingRoles = (Array.isArray(authRow.city_roles) ? authRow.city_roles : [])
-          .filter((entry: any) => String(entry?.city_id ?? '') !== String(activeCityId));
+        const remainingRoles = cityRoles.filter((entry: any) => String(entry?.city_id ?? '') !== String(activeCityId));
         const remainingIds = (Array.isArray(authRow.city_ids) ? authRow.city_ids : [authRow.city_id])
           .map((id: any) => String(id)).filter((id: string) => id && id !== String(activeCityId));
         if (remainingIds.length) {
-          const { error: updateAuthError } = await admin.from('authorized_emails').update({
+          const { error } = await admin.from('authorized_emails').update({
             city_id: remainingIds[0], city_ids: remainingIds, city_roles: remainingRoles,
           }).eq('email', targetEmail);
-          if (updateAuthError) return respond({ error: 'O vínculo foi removido, mas a autorização das demais cidades não pôde ser atualizada.' }, 500);
+          if (error) return respond({ error: 'O vínculo local foi removido, mas as demais autorizações não puderam ser preservadas.' }, 500);
         } else {
-          const { error: deleteAuthError } = await admin.from('authorized_emails').delete().eq('email', targetEmail);
-          if (deleteAuthError) return respond({ error: 'O vínculo foi removido, mas a autorização da cidade não pôde ser encerrada.' }, 500);
+          const { error } = await admin.from('authorized_emails').delete().eq('email', targetEmail);
+          if (error) return respond({ error: 'O vínculo foi removido, mas a autorização não pôde ser encerrada.' }, 500);
         }
       }
-      return respond({ ok: true, revoked: true, city_id: activeCityId, account_preserved: true });
+
+      const { error: auditDeleteError } = await admin.from('authorized_email_city_audit')
+        .delete().eq('email', targetEmail).eq('city_id', String(activeCityId));
+      if (auditDeleteError) return respond({ error: 'O acesso foi removido, mas o registro de autorização da cidade não pôde ser atualizado.' }, 500);
+
+      return respond({
+        ok: true, revoked: true, city_id: activeCityId,
+        account_preserved: Boolean(targetProfile?.id),
+        other_city_authorizations_preserved: true,
+      });
     }
     return respond({ error: 'Administradores locais só podem autorizar operadores na própria cidade.' }, 403);
   }
