@@ -129,7 +129,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
       }
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [open, visible, cityId, userId, client, term, onLoadPhotos]);
+  }, [open, visible, cityId, userId, client, term]);
 
   const selectResult = item => {
     setOpen(false);
