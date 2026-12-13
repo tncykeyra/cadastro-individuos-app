@@ -342,16 +342,7 @@ Deno.serve(async (request) => {
         }
       }
 
-      const isMarceloAgudosAdmin =
-        String(user.email ?? profile?.email ?? '').trim().toLowerCase() === 'malquatt@gmail.com' &&
-        String(activeCity.name ?? '').trim().toLowerCase() === 'agudos';
-      const excludedForMarcelo = new Set([
-        'ederfblpdavi@gmail.com',
-        'tncykeyra@gmail.com',
-        'servidormalalpta@gmail.com',
-      ]);
-      const result = [...visibleByEmail.values()]
-        .filter((entry: any) => !isMarceloAgudosAdmin || !excludedForMarcelo.has(entry.email));
+      const result = [...visibleByEmail.values()];
 
       if (!result.length && membershipsError && authorizationRowsError && profilesError) {
         return respond({ error: 'Não foi possível consultar os operadores de Agudos. Atualize a página e tente novamente.' }, 503);
