@@ -273,15 +273,37 @@ Deno.serve(async (request) => {
         .select('email, role, city_id, city_ids, city_roles, display_name, created_at')
         .order('created_at', { ascending: false }).limit(500);
       if (error) return respond({ error: 'Não foi possível carregar os operadores autorizados.' }, 500);
-      const scoped = (rows ?? []).filter(row => {
-        if (Array.isArray(row.city_roles)) return row.city_roles.some((entry: any) => entry?.city_id === activeCityId && entry?.role === 'operator');
-        const hasCity = row.city_id === activeCityId || (Array.isArray(row.city_ids) && row.city_ids.includes(activeCityId));
-        return hasCity && row.role === 'operator';
-      }).map(row => ({ email: row.email, role: 'operator', created_at: row.created_at }));
+      // Use the city audit as the authoritative per-city role when available.
+      // Older authorizations may contain city_roles: [] while still using city_id/city_ids.
+      let cityAudit: any[] = [];
       try {
-        const audit = await getCityAuthorizationAudit(admin, scoped.map(row => row.email), [String(activeCityId)]);
-        for (const entry of scoped) entry.city_authorizations = audit.filter((item: any) => item.email === String(entry.email).toLowerCase());
-      } catch { /* Existing access remains visible if historical audit data is unavailable. */ }
+        cityAudit = await getCityAuthorizationAudit(admin, (rows ?? []).map(row => row.email), [String(activeCityId)]);
+      } catch {
+        // Keep legacy authorization visibility even if audit metadata is unavailable.
+      }
+      const scoped = (rows ?? []).filter(row => {
+        const emailKey = String(row.email ?? '').trim().toLowerCase();
+        const auditForCity = cityAudit.find((item: any) =>
+          String(item.email ?? '').trim().toLowerCase() === emailKey &&
+          String(item.city_id ?? '') === String(activeCityId)
+        );
+        if (auditForCity) return auditForCity.role === 'operator';
+        const cityRoles = Array.isArray(row.city_roles) ? row.city_roles : [];
+        if (cityRoles.length) {
+          const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
+          return assignment?.role === 'operator';
+        }
+        const hasCity = String(row.city_id ?? '') === String(activeCityId) ||
+          (Array.isArray(row.city_ids) && row.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
+        return hasCity && row.role === 'operator';
+      }).map(row => ({
+        email: String(row.email ?? '').trim().toLowerCase(),
+        role: 'operator',
+        created_at: row.created_at,
+        city_authorizations: cityAudit.filter((item: any) =>
+          String(item.email ?? '').trim().toLowerCase() === String(row.email ?? '').trim().toLowerCase()
+        ),
+      }));
       return respond({ ok: true, emails: scoped });
     }
     return respond({ error: 'Administradores locais só podem autorizar operadores na própria cidade.' }, 403);
