@@ -3454,8 +3454,6 @@ async function renderRecordsNative(){
   onSearchInput:value=>{state.searchInput=String(value??'');clearTimeout(state.searchTimer);state.searchRequest++},
   onSearch,
   onExport:()=>void exportRecords(entity,null),
-  canAdd:!isReadOnlyViewer(),
-  onAdd:()=>void showForm(people?'person':'vehicle'),
   onOpen:(id,recordEntity)=>recordEntity==='people'?void openPerson(id):void openVehicle(id),
   onPageChange,onPageSizeChange,onLetterChange,onLetterPrefetch:prefetchAlphabetPage,
  };
