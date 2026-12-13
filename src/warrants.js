@@ -144,7 +144,7 @@ export function parseWarrantCsv(text) {
     reference: firstHeader(headers, key => key.includes('peca') || key.includes('processo') || key.includes('referencia'))
   };
   if (col.number < 0 || col.name < 0) throw new Error('Não encontrei as colunas de número do mandado e nome. Confira o cabeçalho do CSV.');
-  const records = [], duplicateRecords = [], errors = [], seen = new Map(), seenProcessNumbers = new Set();
+  const records = [], duplicateRecords = [], errors = [], seen = new Map();
   let skippedNotPending = 0, duplicateRows = 0, duplicateProcessRows = 0, invalidCpfRows = 0;
   for (let index = 1; index < parsed.length; index++) {
     const raw = parsed[index];
@@ -170,7 +170,6 @@ export function parseWarrantCsv(text) {
     }
     const source_agency = cleanField(value(col.agency), 140).toLocaleUpperCase('pt-BR') || 'BNMP';
     const source_reference = cleanField(value(col.reference), 200);
-    const processNumber = normalizeWarrantProcessNumber(source_reference);
     const birthValue = value(col.birthday);
     const birthday = parseIsoDate(birthValue);
     if (birthValue && !birthday) errors.push(index + 1);
