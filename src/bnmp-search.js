@@ -55,6 +55,7 @@ export function wireBnmpSearch() {
   const status = document.querySelector('#bnmpPortalStatus');
   const reload = document.querySelector('#bnmpReloadPortal');
   const external = document.querySelector('#bnmpExternalPortal');
+  const shell = document.querySelector('#bnmpPortalShell');
   if (!frame || frame.dataset.wired) return;
   frame.dataset.wired = 'true';
 
@@ -98,7 +99,8 @@ export function wireBnmpSearch() {
     nativeOpening = Browser.open({ url: PORTAL_URL, presentationStyle: 'fullscreen', toolbarColor: '#50595e', showTitle: true })
       .then(() => { hideStatus(); })
       .catch(error => {
-        setStatus('Não foi possível abrir o navegador integrado', 'Use o botão “Abrir em nova aba” para acessar o portal oficial.', false);
+        if (shell) shell.hidden = false;
+        setStatus('Não foi possível abrir o navegador integrado', 'Use o botão “Abrir portal oficial” para acessar o portal oficial.', false);
         console.warn('Falha ao abrir o navegador nativo do BNMP.', error);
       })
       .finally(() => { nativeOpening = null; });
@@ -117,6 +119,7 @@ export function wireBnmpSearch() {
 
   if (Capacitor.isNativePlatform()) {
     frame.hidden = true;
+    if (shell) shell.hidden = true;
     if (external) external.textContent = 'Abrir portal oficial';
     void openNativePortal();
   } else {
