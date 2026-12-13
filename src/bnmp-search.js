@@ -42,17 +42,54 @@ export function renderBnmpSearch() {
         <p class="form-hint">Preencha pelo menos um dos campos. Se informar CPF, o sistema valida os dígitos antes de abrir o portal.</p>
       </form>
       <section id="bnmpLocalCheck" class="bnmp-local-check" aria-live="polite"><div class="empty-state">A validação com os cadastros da cidade aparecerá aqui.</div></section>
+      <section class="info-card bnmp-result-import">
+        <h3>Importar resultado da consulta</h3>
+        <p>Depois de concluir a pesquisa no portal, baixe a peça ou o documento disponibilizado pelo BNMP e selecione o PDF abaixo. A leitura será feita localmente neste aparelho, sem enviar o documento para um serviço externo. Confira os dados extraídos antes de utilizá-los.</p>
+        <label class="warrant-file-field">PDF do resultado BNMP<input id="bnmpResultPdf" type="file" accept="application/pdf,.pdf"></label>
+        <div class="form-actions"><button type="button" class="button secondary" id="bnmpReadResultPdf">Ler PDF e extrair dados</button></div>
+        <p class="form-hint" id="bnmpPdfStatus" role="status" aria-live="polite">A consulta só será considerada conferida após a análise do documento pelo operador.</p>
+        <section id="bnmpExtractedResult" aria-live="polite"></section>
+      </section>
       <section class="info-card"><h3>Etapas no portal oficial</h3><ol><li>Resolva o CAPTCHA manualmente.</li><li>Execute a pesquisa com os dados informados.</li><li>Confira a situação e a identidade da pessoa.</li><li>Se houver mandado, faça o download do PDF no próprio portal e retorne ao módulo Mandados para anexá-lo.</li></ol><p class="form-hint">Por segurança e pelas restrições técnicas do portal, esta aba não lê a sessão protegida, não contorna CAPTCHA e não afirma ausência de mandado quando a consulta não foi concluída.</p></section>
     </section>`;
 }
 
-export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, toast }) {
+export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, readResultPdf, toast }) {
   const form = document.querySelector('#bnmpSearchForm');
   if (!form || form.dataset.wired) return;
   form.dataset.wired = 'true';
   const nameInput = document.querySelector('#bnmpName');
   const cpfInput = document.querySelector('#bnmpCpf');
   const result = document.querySelector('#bnmpLocalCheck');
+  const pdfInput = document.querySelector('#bnmpResultPdf');
+  const pdfButton = document.querySelector('#bnmpReadResultPdf');
+  const pdfStatus = document.querySelector('#bnmpPdfStatus');
+  const extractedResult = document.querySelector('#bnmpExtractedResult');
+  pdfButton?.addEventListener('click', async () => {
+    const file = pdfInput?.files?.[0];
+    if (!file) { if (pdfStatus) pdfStatus.textContent = 'Selecione o PDF baixado do portal BNMP.'; return; }
+    if ((file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) || file.size < 1 || file.size > 20 * 1024 * 1024) {
+      if (pdfStatus) pdfStatus.textContent = 'Selecione um PDF válido de até 20 MB.'; return;
+    }
+    if (typeof readResultPdf !== 'function') { if (pdfStatus) pdfStatus.textContent = 'Leitura de PDF indisponível nesta versão.'; return; }
+    pdfButton.disabled = true; pdfButton.textContent = 'Lendo documento…';
+    if (pdfStatus) pdfStatus.textContent = 'Iniciando leitura local do PDF…';
+    try {
+      const extracted = await readResultPdf(file, progress => { if (pdfStatus) pdfStatus.textContent = typeof progress === 'string' ? progress : 'Leitura local do PDF em andamento…'; });
+      const fields = [
+        ['Nome', extracted.full_name], ['CPF', extracted.cpf_digits], ['Número do mandado', extracted.warrant_number],
+        ['Processo', extracted.process_reference], ['Nascimento', extracted.birth_date], ['RG', extracted.rg],
+        ['Endereço', extracted.address_primary], ['Filiação', extracted.filiation], ['Informações processuais', extracted.process_information]
+      ].filter(([, value]) => value);
+      extractedResult.innerHTML = '<div class="bnmp-result-head"><h3>Dados extraídos do documento</h3><span class="status-pill neutral">Conferência necessária</span></div>' +
+        (fields.length ? '<dl class="bnmp-extracted-fields">' + fields.map(([label,value]) => '<div><dt><strong>'+esc(label)+'</strong></dt><dd>'+esc(value)+'</dd></div>').join('') + '</dl>' : '<p class="empty-state">Não foram identificados campos estruturados. Confira o texto extraído abaixo.</p>') +
+        '<details><summary>Texto integral extraído para conferência</summary><pre class="bnmp-extracted-text">'+esc(extracted.text || 'Nenhum texto reconhecido.')+'</pre></details>' +
+        '<p class="form-hint">Os dados são sugestões de leitura. Confirme a identidade, a situação da peça e as informações processuais no documento original antes de cadastrar ou vincular qualquer mandado.</p>';
+      if (pdfStatus) pdfStatus.textContent = 'Leitura concluída localmente. Confira os dados extraídos e o documento original.';
+    } catch (error) {
+      if (pdfStatus) pdfStatus.textContent = 'Não foi possível ler o PDF: '+(error?.message || 'erro desconhecido');
+    } finally { pdfButton.disabled = false; pdfButton.textContent = 'Ler PDF e extrair dados'; }
+  });
   const showError = message => { result.innerHTML = '<div class="error-box">'+esc(message)+'</div>'; };
   document.querySelector('#bnmpClear')?.addEventListener('click', () => {
     form.reset();
