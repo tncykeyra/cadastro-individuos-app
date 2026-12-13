@@ -273,7 +273,7 @@ Deno.serve(async (request) => {
       // Uma falha em uma fonte não deve ocultar os dados válidos da outra.
       const [{ data: memberships, error: membershipsError }, { data: rows, error: rowsError }] = await Promise.all([
         admin.from('city_memberships').select('user_id, city_id, role, created_at')
-          .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).limit(2000),
+          .eq('city_id', String(activeCityId)).in('role', ['operator', 'admin']).eq('is_master', false).limit(2000),
         admin.from('authorized_emails').select('email, role, city_id, city_ids, city_roles, display_name, created_at')
           .order('created_at', { ascending: false }).limit(1000),
       ]);
@@ -301,9 +301,9 @@ Deno.serve(async (request) => {
       for (const membership of memberships ?? []) {
         const member = profileById.get(membership.user_id);
         const memberEmail = String(member?.email ?? '').trim().toLowerCase();
-        if (!memberEmail || member?.role !== 'operator') continue;
+        if (!memberEmail || !['operator', 'admin'].includes(String(membership.role)) || !['operator', 'admin'].includes(String(member?.role))) continue;
         visibleByEmail.set(memberEmail, {
-          email: memberEmail, role: 'operator', display_name: member?.display_name ?? '',
+          email: memberEmail, role: membership.role, display_name: member?.display_name ?? '',
           created_at: membership.created_at, city_authorizations: [],
         });
       }
@@ -330,12 +330,11 @@ Deno.serve(async (request) => {
         const assignment = cityRoles.find((entry: any) => String(entry?.city_id ?? '') === String(activeCityId));
         const hasCity = String(row.city_id ?? '') === String(activeCityId) ||
           (Array.isArray(row.city_ids) && row.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
-        const belongsToCity = auditForCity
-          ? auditForCity.role === 'operator'
-          : cityRoles.length ? assignment?.role === 'operator' : hasCity && row.role === 'operator';
-        if (emailKey && row.role === 'operator' && belongsToCity && !visibleByEmail.has(emailKey)) {
+        const cityRole = auditForCity?.role || assignment?.role || (hasCity ? row.role : null);
+        const belongsToCity = ['operator', 'admin'].includes(String(cityRole));
+        if (emailKey && ['operator', 'admin'].includes(String(cityRole)) && belongsToCity && !visibleByEmail.has(emailKey)) {
           visibleByEmail.set(emailKey, {
-            email: emailKey, role: 'operator', display_name: row.display_name ?? '',
+            email: emailKey, role: cityRole, display_name: row.display_name ?? '',
             created_at: row.created_at, city_authorizations: cityAudit.filter((item: any) =>
               String(item.email ?? '').trim().toLowerCase() === emailKey
             ),
@@ -385,16 +384,24 @@ Deno.serve(async (request) => {
       const hasCity = String(authRow?.city_id ?? '') === String(activeCityId) ||
         (Array.isArray(authRow?.city_ids) && authRow.city_ids.some((id: unknown) => String(id) === String(activeCityId)));
       const auditForCity = (auditRows ?? [])[0];
-      const authorizedHere = auditForCity?.role === 'operator' ||
-        (cityRoles.length ? assignment?.role === 'operator' : hasCity && authRow?.role === 'operator');
+      const targetCityRole = auditForCity?.role || assignment?.role ||
+        ((hasCity || (Array.isArray(authRow?.city_ids) && authRow.city_ids.some((id: unknown) => String(id) === String(activeCityId))))
+          ? authRow?.role : null);
+      if (targetCityRole === 'admin') {
+        return respond({ error: 'O administrador local não pode remover outro administrador da cidade.' }, 403);
+      }
+      const authorizedHere = targetCityRole === 'operator';
 
       let removedMembership = false;
       if (targetProfile?.id) {
         const { data: membership, error: membershipError } = await admin.from('city_memberships')
-          .select('user_id, city_id').eq('user_id', targetProfile.id)
-          .eq('city_id', String(activeCityId)).eq('role', 'operator').eq('is_master', false).maybeSingle();
-        if (membershipError) return respond({ error: 'Não foi possível consultar o vínculo do operador.' }, 500);
-        if (membership) {
+          .select('user_id, city_id, role').eq('user_id', targetProfile.id)
+          .eq('city_id', String(activeCityId)).eq('is_master', false).maybeSingle();
+        if (membershipError) return respond({ error: 'Não foi possível consultar o vínculo do usuário.' }, 500);
+        if (membership?.role === 'admin') {
+          return respond({ error: 'O administrador local não pode remover outro administrador da cidade.' }, 403);
+        }
+        if (membership?.role === 'operator') {
           const { error } = await admin.from('city_memberships').delete()
             .eq('user_id', targetProfile.id).eq('city_id', String(activeCityId))
             .eq('role', 'operator').eq('is_master', false);
