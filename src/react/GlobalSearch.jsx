@@ -24,13 +24,13 @@ function ResultItem({ item, onSelect }) {
     ? [item.alias && 'Apelido: ' + item.alias, item.cpf_digits && 'CPF: ' + item.cpf_digits, item.rg && 'RG: ' + item.rg, item.address_primary].filter(Boolean).slice(0, 2).join(' · ')
     : [item.make, item.model, item.color].filter(Boolean).join(' · ');
   return <button type="button" className="global-search-result" onClick={() => onSelect(item)}>
-    <span className="global-search-result-icon" aria-hidden="true">{person ? '♙' : '▱'}</span>
+    <span className="global-search-result-photo" aria-hidden="true"><span className="global-search-result-photo-fallback">{person ? '♙' : '▱'}</span>{item.photo_url && <img src={item.photo_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} />}</span>
     <span className="global-search-result-copy"><strong>{title}</strong><small>{detail || (person ? 'Cadastro de indivíduo' : 'Cadastro de veículo')}</small></span>
     <span className="global-search-result-type">{person ? 'Indivíduo' : 'Veículo'}</span>
   </button>;
 }
 
-export default function GlobalSearch({ client, cityId, userId, visible, onOpenPerson, onOpenVehicle }) {
+export default function GlobalSearch({ client, cityId, userId, visible, onOpenPerson, onOpenVehicle, onLoadPhotos }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState({ people: [], vehicles: [] });
@@ -74,8 +74,8 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
           else personFilters.push('cpf_digits.ilike.' + pattern);
           const vehicleFilters = ['plate','make','model','color','notes'].map(field => field + '.ilike.' + pattern);
           const [personResponse, vehicleResponse] = await Promise.all([
-            client.from('people').select('id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference').eq('city_id', cityId).is('archived_at', null).or(personFilters.join(',')).limit(12),
-            client.from('vehicles').select('id,plate,make,model,color,notes').eq('city_id', cityId).is('archived_at', null).or(vehicleFilters.join(',')).limit(12)
+            client.from('people').select('id,full_name,alias,cpf_digits,rg,registration,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,photo_path,photo_position').eq('city_id', cityId).is('archived_at', null).or(personFilters.join(',')).limit(12),
+            client.from('vehicles').select('id,plate,make,model,color,notes,photo_path,photo_position').eq('city_id', cityId).is('archived_at', null).or(vehicleFilters.join(',')).limit(12)
           ]);
           if (personResponse.error) throw personResponse.error;
           if (vehicleResponse.error) throw vehicleResponse.error;
@@ -99,7 +99,26 @@ export default function GlobalSearch({ client, cityId, userId, visible, onOpenPe
           people = collect(cachedPeople, pendingPeople, PEOPLE_FIELDS.concat('additional_addresses'), 'person');
           vehicles = collect(cachedVehicles, pendingVehicles, VEHICLE_FIELDS, 'vehicle');
         }
-        if (requestId === requestRef.current) setResults({ people, vehicles });
+        if (requestId === requestRef.current) {
+          setResults({ people, vehicles });
+          setLoading(false);
+          if (onLoadPhotos) {
+            const hydrate = async (entity, records) => {
+              if (!records.length) return records;
+              try {
+                const enriched = await onLoadPhotos(entity, records);
+                return Array.isArray(enriched) ? enriched : records;
+              } catch {
+                return records;
+              }
+            };
+            const [peopleWithPhotos, vehiclesWithPhotos] = await Promise.all([
+              hydrate('people', people),
+              hydrate('vehicles', vehicles)
+            ]);
+            if (requestId === requestRef.current) setResults({ people: peopleWithPhotos, vehicles: vehiclesWithPhotos });
+          }
+        }
       } catch (searchError) {
         if (requestId === requestRef.current) {
           setResults({ people: [], vehicles: [] });

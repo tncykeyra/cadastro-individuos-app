@@ -32,3 +32,16 @@ test('botão flutuante respeita a área segura e tem acessibilidade', () => {
   assert.match(styles, /position:fixed/);
   assert.match(styles, /max-height:min\(/);
 });
+
+test('resultados exibem miniaturas de indivíduos e veículos com fallback sem foto', () => {
+  assert.match(component, /global-search-result-photo/);
+  assert.match(component, /item\.photo_url/);
+  assert.match(component, /loading="lazy"/);
+  assert.match(component, /onError=/);
+  assert.match(component, /onLoadPhotos/);
+  assert.match(component, /photo_path,photo_position/);
+  assert.match(main, /onLoadPhotos:async/);
+  assert.match(main, /loadRecordCovers\(entity,hydrated\)/);
+  assert.match(styles, /global-search-result-photo img/);
+  assert.match(styles, /global-search-result-photo-fallback/);
+});
