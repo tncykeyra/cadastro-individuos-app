@@ -14,7 +14,7 @@ test('allows different people to share the same court process number', () => {
     'MP-001;Pessoa de Teste Um;1000000-00.2024.8.26.0000;Pendente',
     'MP-002;Pessoa de Teste Dois;1000000-00.2024.8.26.0000;Pendente',
     'MP-003;Pessoa de Teste Três;2000000-00.2025.8.26.0000;Pendente'
-  ].join('\\n');
+  ].join('\n');
   const parsed = parseWarrantCsv(csv);
   assert.equal(parsed.records.length, 3);
   assert.equal(parsed.duplicateRows, 0);
