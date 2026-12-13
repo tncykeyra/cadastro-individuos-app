@@ -1,11 +1,11 @@
 import { Browser } from '@capacitor/browser';
 
 const PORTAL_URL = 'https://portalbnmp.cnj.jus.br/#/pesquisa-peca';
-const digits = value => String(value || '').replace(/\\D/g, '');
-const fold = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().replace(/\\s+/g, ' ').trim();
+const digits = value => String(value || '').replace(/\D/g, '');
+const fold = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 function validCpf(value) {
   const cpf = digits(value);
-  if (cpf.length !== 11 || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
   const check = (length) => {
     let sum = 0;
     for (let i = 0; i < length; i++) sum += Number(cpf[i]) * (length + 1 - i);
@@ -15,7 +15,7 @@ function validCpf(value) {
   return check(9) && check(10);
 }
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const formatCpf = value => { const v=digits(value); return v.length===11 ? v.replace(/(\\d{3})(\\d{3})(\\d{3})(\\d{2})/,'$1.$2.$3-$4') : (value || 'Não informado'); };
+const formatCpf = value => { const v=digits(value); return v.length===11 ? v.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : (value || 'Não informado'); };
 
 export function renderBnmpSearch() {
   return `
@@ -65,10 +65,10 @@ export function wireBnmpSearch(client, { cityId, onOpenPerson, onCreatePerson, t
         for (const person of response.data || []) byId.set(person.id, person);
       }
       if (name) {
-        const response = await client.rpc('search_people', { search_term: name, result_limit: 20 });
+        const safeName = name.replace(/[\\\\%_]/g, ' ').replace(/\\s+/g, ' ').trim();\n        const response = await client.from('people').select('id,full_name,cpf_digits,rg,birthday,city_id').eq('city_id', cityId).is('archived_at', null).ilike('full_name', '%'+safeName+'%').limit(20);
         if (response.error) throw response.error;
         for (const person of response.data || []) {
-          if (!person.city_id || person.city_id === cityId) byId.set(person.id, person);
+          if (person.city_id === cityId) byId.set(person.id, person);
         }
       }
       const people = [...byId.values()];
