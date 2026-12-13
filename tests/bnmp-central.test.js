@@ -43,7 +43,7 @@ test('Usuários da cidade exibem e-mails sem coluna estreita e permitem remoçã
 
 
 test('Administrador local visualiza operadores e administradores vinculados à própria cidade', () => {
-  assert.match(appSource, /\['operator','admin'\]\.includes\(String\(item\.role\|\|'\)\)/);
+  assert.ok(appSource.includes("['operator','admin'].includes(String(item.role||''))"));
   assert.match(userAdminFunction, /\.in\('role', \['operator', 'admin'\]\)/);
 });
 
