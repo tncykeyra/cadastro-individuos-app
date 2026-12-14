@@ -3162,3 +3162,47 @@ body.readonly-viewer .record-edit-actions {
  #mainContent .team-workspace-content .team-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
  #mainContent .team-workspace-content .team-tabs .team-tab{flex:0 0 auto}
 }
+
+
+/* Aba Usuários: atalhos administrativos em grade uniforme, sem rolagem horizontal. */
+#mainContent .team-workspace > .team-page-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch;
+  width:100%;
+  min-width:0;
+  margin:0 0 18px;
+  padding:0;
+  overflow:visible;
+  overflow-x:visible;
+  flex-wrap:initial;
+  gap:10px;
+  scroll-snap-type:none;
+}
+#mainContent .team-workspace > .team-page-tabs .team-page-tab{
+  display:flex!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  min-height:54px;
+  padding:12px 10px;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  flex:initial!important;
+  border-radius:14px;
+  line-height:1.25;
+}
+#mainContent .team-workspace > .team-page-tabs .team-page-tab[data-team-page="localAdmins"]{
+  grid-column:1/-1;
+}
+@media(max-width:380px){
+  #mainContent .team-workspace > .team-page-tabs{
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:8px;
+  }
+  #mainContent .team-workspace > .team-page-tabs .team-page-tab[data-team-page="localAdmins"]{
+    grid-column:auto;
+  }
+}
