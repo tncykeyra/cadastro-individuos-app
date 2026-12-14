@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+
+test('personalização de menus suporta arraste por toque no Android e mantém setas acessíveis', () => {
+  assert.match(main, /data-menu-drag-handle/);
+  assert.match(main, /pointerdown/);
+  assert.match(main, /pointermove/);
+  assert.match(main, /pointerup/);
+  assert.match(main, /elementFromPoint/);
+  assert.match(main, /data-menu-origin-list/);
+  assert.match(styles, /menu-customizer-grip[\s\S]*?touch-action:none/);
+  assert.match(styles, /menu-customizer-reorder button[\s\S]*?min-width:36px/);
+});
+
+test('personalização permite restaurar a ordem padrão com Painel da cidade antes de Veículos', () => {
+  assert.match(main, /data-menu-reset/);
+  assert.match(main, /side=options\.map\(\(\[id\]\)=>id\)/);
+  assert.match(main, /\['dashboard','Painel da cidade'\],\['people','Indivíduos'\],\['vehicles','Veículos'\]/);
+  assert.match(main, /Restaurar ordem padrão/);
+});
+
+test('ordem salva de menus elimina identificadores duplicados sem perder serviços válidos', () => {
+  assert.match(main, /\[\.\.\.new Set\(savedBottomItems\.filter\(id=>validBottomIds\.has\(id\)\)\)\]/);
+  assert.match(main, /\[\.\.\.new Set\(savedSideItems\.filter\(id=>validSideIds\.has\(id\)\)\)\]/);
+});
+
+test('layout da aba Usuários mantém todas as seções e controles funcionais', () => {
+  assert.match(main, /team-workspace/);
+  for (const feature of ['authorize','authorized','users','identity','localAdmins','data-team-tab','data-role-user','data-delete-user','data-authorized-role','data-edit-google-access','data-revoke-google','data-identity-review','data-vehicle-plate-review']) {
+    assert.ok(main.includes(feature), 'Funcionalidade preservada: ' + feature);
+  }
+  assert.match(styles, /team-workspace-intro/);
+  assert.match(styles, /team-workspace-content \.user-account-row/);
+  assert.match(styles, /@media\(max-width:760px\)/);
+});
