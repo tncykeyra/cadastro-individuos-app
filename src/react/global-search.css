@@ -43,3 +43,23 @@
  .global-search-actions-map .global-search-fab,.global-search-actions-map .global-search-add-fab{width:48px;height:48px}
  .global-search-panel-map{right:10px;bottom:calc(340px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));max-height:min(55dvh,520px)}
 }
+
+
+/* Botões flutuantes reposicionáveis — posições independentes e persistentes no dispositivo. */
+.global-search-actions-map{display:contents}
+.global-search-positionable{position:fixed;z-index:710;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.global-search-positionable>button{display:grid;place-items:center;padding:0;border:0;background:transparent;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+.global-search-positionable>button:active{cursor:grabbing}
+.global-search-positionable .global-search-fab,.global-search-positionable .global-search-add-fab{pointer-events:none}
+.global-search-positionable:not([style]){right:max(12px,env(safe-area-inset-right));left:auto;top:auto;bottom:calc(76px + env(safe-area-inset-bottom))}
+.global-search-positionable-add:not([style]){bottom:calc(76px + env(safe-area-inset-bottom) + 60px)}
+.global-search-positionable-map:not([style]){bottom:calc(224px + env(safe-area-inset-bottom))}
+.global-search-positionable-map.global-search-positionable-add:not([style]){bottom:calc(224px + env(safe-area-inset-bottom) + 56px)}
+.global-search-positionable-map.global-search-positionable-search:not([style]){bottom:calc(224px + env(safe-area-inset-bottom))}
+.global-search-add-menu-floating{position:fixed;z-index:712;right:max(12px,env(safe-area-inset-right));bottom:calc(340px + env(safe-area-inset-bottom))}
+@media(max-width:600px){
+ .global-search-positionable:not([style]){right:16px;bottom:calc(76px + env(safe-area-inset-bottom))}
+ .global-search-positionable-add:not([style]){bottom:calc(76px + env(safe-area-inset-bottom) + 56px)}
+ .global-search-positionable-map:not([style]){bottom:calc(224px + env(safe-area-inset-bottom))}
+ .global-search-positionable-map.global-search-positionable-add:not([style]){bottom:calc(224px + env(safe-area-inset-bottom) + 54px)}
+}

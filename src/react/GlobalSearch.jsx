@@ -70,6 +70,87 @@ function matchesRecord(record, fields, term, numericTerm) {
     (numericTerm.length >= 2 && values.some(value => digits(value).includes(numericTerm)));
 }
 
+
+function FloatingAction({ storageKey, className, label, title, onClick, children }) {
+  const [position, setPosition] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      return saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : null;
+    } catch { return null; }
+  });
+  const dragRef = useRef(null);
+  const movedRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const rootRef = useRef(null);
+
+  const clampPosition = (x, y) => {
+    const node = rootRef.current;
+    const width = node?.offsetWidth || 54;
+    const height = node?.offsetHeight || 54;
+    const margin = 8;
+    return {
+      x: Math.max(margin, Math.min(window.innerWidth - width - margin, x)),
+      y: Math.max(margin + (window.visualViewport?.offsetTop || 0), Math.min(window.innerHeight - height - margin, y))
+    };
+  };
+
+  const handlePointerDown = event => {
+    if (event.button !== 0 || event.target.closest('button[aria-haspopup="menu"]')) return;
+    const rect = rootRef.current.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      dragging: false
+    };
+    movedRef.current = false;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+  };
+  const handlePointerMove = event => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.dragging && Math.hypot(dx, dy) < 7) return;
+    drag.dragging = true;
+    movedRef.current = true;
+    const next = clampPosition(drag.left + dx, drag.top + dy);
+    const normalized = { x: next.x / Math.max(1, window.innerWidth), y: next.y / Math.max(1, window.innerHeight) };
+    setPosition(normalized);
+    try { localStorage.setItem(storageKey, JSON.stringify(normalized)); } catch {}
+    event.preventDefault();
+  };
+  const handlePointerEnd = event => {
+    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    if (dragRef.current.dragging) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 250);
+    }
+    dragRef.current = null;
+  };
+  const handleClickCapture = event => {
+    if (!suppressClickRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const style = position ? {
+    left: (position.x * 100) + '%',
+    top: (position.y * 100) + '%',
+    right: 'auto',
+    bottom: 'auto',
+    transform: 'none'
+  } : undefined;
+
+  return <div ref={rootRef} className={className} style={style}
+    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
+    onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
+    onClickCapture={handleClickCapture}>
+    <button type="button" aria-label={label} title={title} onClick={onClick}>{children}</button>
+  </div>;
+}
+
 function ResultItem({ item, onSelect }) {
   const person = item.kind === 'person';
   const title = person ? (item.full_name || 'Indivíduo sem nome') : (item.plate || 'Veículo sem placa');
@@ -196,16 +277,26 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
   if (!visible || !cityId || !userId) return null;
   return <>
     <div className="global-search-actions global-search-actions-map" aria-label="Ações rápidas">
-      {(onAddPerson || onAddVehicle) && <div className="global-search-add-wrap">
-        <button type="button" className="global-search-add-fab" aria-label="Adicionar cadastro" title="Adicionar indivíduo ou veículo" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>＋</button>
-        {addMenuOpen && <div className="global-search-add-menu" role="menu" aria-label="Tipo de cadastro">
-          {onAddPerson && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddPerson(); }}>Adicionar indivíduo</button>}
-          {onAddVehicle && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddVehicle(); }}>Adicionar veículo</button>}
-        </div>}
+      {(onAddPerson || onAddVehicle) && <FloatingAction
+        storageKey={'cadastro-criminal:fab:add:' + userId}
+        className={'global-search-add-wrap global-search-positionable' + (mapMode ? ' global-search-positionable-map global-search-positionable-add' : '')}
+        label="Adicionar cadastro" title="Adicionar indivíduo ou veículo"
+        onClick={() => setAddMenuOpen(value => !value)}>
+        <span className="global-search-add-fab" aria-hidden="true">＋</span>
+      </FloatingAction>}
+      <FloatingAction
+        storageKey={'cadastro-criminal:fab:search:' + userId}
+        className={'global-search-search-wrap global-search-positionable' + (mapMode ? ' global-search-positionable-map global-search-positionable-search' : '')}
+        label="Abrir pesquisa global" title="Pesquisa global"
+        onClick={() => setOpen(value => !value)}>
+        <span className="global-search-fab" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+        </span>
+      </FloatingAction>
+      {addMenuOpen && <div className="global-search-add-menu global-search-add-menu-floating" role="menu" aria-label="Tipo de cadastro">
+        {onAddPerson && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddPerson(); }}>Adicionar indivíduo</button>}
+        {onAddVehicle && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddVehicle(); }}>Adicionar veículo</button>}
       </div>}
-      <button type="button" className="global-search-fab" aria-label="Abrir pesquisa global" title="Pesquisa global" onClick={() => setOpen(value => !value)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-      </button>
     </div>
     {open && <div className={`global-search-panel${mapMode ? " global-search-panel-map" : ""}`} role="dialog" aria-modal="false" aria-label="Pesquisa global">
       <div className="global-search-heading"><div><strong>Pesquisa global</strong><small>Somente registros da cidade vinculada</small></div><button type="button" className="global-search-close" aria-label="Fechar pesquisa" onClick={() => setOpen(false)}>×</button></div>
