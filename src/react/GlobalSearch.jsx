@@ -294,7 +294,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
         className={'global-search-search-wrap global-search-positionable' + (mapMode ? ' global-search-positionable-map global-search-positionable-search' : '')}
         label="Abrir pesquisa global" title="Pesquisa global"
         onClick={() => setOpen(value => !value)}>
-        <span className="global-search-fab" aria-hidden="true">
+        <span className="global-search-fab" aria-label="Abrir pesquisa global" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
         </span>
       </FloatingAction>
