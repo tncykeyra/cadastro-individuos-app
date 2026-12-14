@@ -63,3 +63,5 @@
  .global-search-positionable-map:not([style]){bottom:calc(224px + env(safe-area-inset-bottom))}
  .global-search-positionable-map.global-search-positionable-add:not([style]){bottom:calc(224px + env(safe-area-inset-bottom) + 54px)}
 }
+
+.global-search-positionable .global-search-add-menu{position:absolute;right:0;bottom:calc(100% + 10px);z-index:712}

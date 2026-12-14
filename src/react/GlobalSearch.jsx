@@ -71,7 +71,7 @@ function matchesRecord(record, fields, term, numericTerm) {
 }
 
 
-function FloatingAction({ storageKey, className, label, title, onClick, children }) {
+function FloatingAction({ storageKey, className, label, title, onClick, children, extra }) {
   const [position, setPosition] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -148,6 +148,7 @@ function FloatingAction({ storageKey, className, label, title, onClick, children
     onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
     onClickCapture={handleClickCapture}>
     <button type="button" aria-label={label} title={title} onClick={onClick}>{children}</button>
+    {extra}
   </div>;
 }
 
@@ -281,7 +282,11 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
         storageKey={'cadastro-criminal:fab:add:' + userId}
         className={'global-search-add-wrap global-search-positionable' + (mapMode ? ' global-search-positionable-map global-search-positionable-add' : '')}
         label="Adicionar cadastro" title="Adicionar indivíduo ou veículo"
-        onClick={() => setAddMenuOpen(value => !value)}>
+        onClick={() => setAddMenuOpen(value => !value)}
+        extra={addMenuOpen && <div className="global-search-add-menu" role="menu" aria-label="Tipo de cadastro">
+          {onAddPerson && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddPerson(); }}>Adicionar indivíduo</button>}
+          {onAddVehicle && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddVehicle(); }}>Adicionar veículo</button>}
+        </div>}>
         <span className="global-search-add-fab" aria-hidden="true">＋</span>
       </FloatingAction>}
       <FloatingAction
@@ -293,10 +298,6 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
           <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
         </span>
       </FloatingAction>
-      {addMenuOpen && <div className="global-search-add-menu global-search-add-menu-floating" role="menu" aria-label="Tipo de cadastro">
-        {onAddPerson && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddPerson(); }}>Adicionar indivíduo</button>}
-        {onAddVehicle && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); onAddVehicle(); }}>Adicionar veículo</button>}
-      </div>}
     </div>
     {open && <div className={`global-search-panel${mapMode ? " global-search-panel-map" : ""}`} role="dialog" aria-modal="false" aria-label="Pesquisa global">
       <div className="global-search-heading"><div><strong>Pesquisa global</strong><small>Somente registros da cidade vinculada</small></div><button type="button" className="global-search-close" aria-label="Fechar pesquisa" onClick={() => setOpen(false)}>×</button></div>
