@@ -195,7 +195,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
 
   if (!visible || !cityId || !userId) return null;
   return <>
-    <div className={`global-search-actions${mapMode ? " global-search-actions-map" : ""}`} aria-label="Ações rápidas">
+    <div className="global-search-actions global-search-actions-map" aria-label="Ações rápidas">
       {(onAddPerson || onAddVehicle) && <div className="global-search-add-wrap">
         <button type="button" className="global-search-add-fab" aria-label="Adicionar cadastro" title="Adicionar indivíduo ou veículo" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>＋</button>
         {addMenuOpen && <div className="global-search-add-menu" role="menu" aria-label="Tipo de cadastro">
