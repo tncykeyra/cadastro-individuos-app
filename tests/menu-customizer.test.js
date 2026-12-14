@@ -10,6 +10,7 @@ test('personalização de menus suporta arraste por toque no Android e mantém s
   assert.match(main, /pointerdown/);
   assert.match(main, /pointermove/);
   assert.match(main, /pointerup/);
+  assert.match(main, /startX:event.clientX,startY:event.clientY/);
   assert.match(main, /elementFromPoint/);
   assert.match(main, /data-menu-origin-list/);
   assert.match(styles, /menu-customizer-grip[\s\S]*?touch-action:none/);

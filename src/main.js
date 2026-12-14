@@ -306,13 +306,13 @@ document.addEventListener('click',event=>{
         if(event.pointerType==='mouse'&&event.button!==0)return;
         const item=handle.closest('li[data-menu-item]');
         if(!item)return;
-        activeDrag={id:item.dataset.menuItem,origin:item.dataset.menuOrigin,pointerId:event.pointerId,moved:false};
+        activeDrag={id:item.dataset.menuItem,origin:item.dataset.menuOrigin,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,moved:false};
         try{handle.setPointerCapture(event.pointerId)}catch{}
         event.preventDefault();
       });
       handle.addEventListener('pointermove',event=>{
         if(!activeDrag||activeDrag.pointerId!==event.pointerId)return;
-        if(Math.hypot(event.movementX||0,event.movementY||0)>1)activeDrag.moved=true;
+        if(Math.hypot(event.clientX-activeDrag.startX,event.clientY-activeDrag.startY)>6)activeDrag.moved=true;
         const under=document.elementFromPoint(event.clientX,event.clientY);
         const targetList=under?.closest('ol[data-menu-list],ul[data-menu-list]');
         dialog.querySelectorAll('ol[data-menu-list],ul[data-menu-list]').forEach(node=>node.classList.toggle('is-drop-target',node===targetList));
