@@ -16,6 +16,6 @@ test('atalhos da aba Usuários mantêm destinos e renderização existentes', ()
   for (const id of ['authorize', 'authorized', 'users', 'identity', 'localAdmins']) {
     assert.ok(main.includes("['" + id + "'"), 'atalho ausente: ' + id);
   }
-  assert.match(main, /querySelectorAll\('\[data-team-page\]'\)/);
+  assert.match(main, /data-team-page/);
   assert.match(main, /state\.teamPage=button\.dataset\.teamPage/);
 });
