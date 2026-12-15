@@ -84,7 +84,7 @@ function toast(text){const message=String(text??'');let classic=false;try{classi
 const BNMP_PORTAL_URL='https://portalbnmp.cnj.jus.br/#/pesquisa-peca';
 const SENATRAN_PACKAGE='br.gov.serpro.denatran.fiscalizacaodenatran';
 const MURALHA_PACKAGE='br.gov.sp.ssp.detecta';
-async async function openMuralhaApp(){
+async function openMuralhaApp(){
   if(Capacitor.isNativePlatform()){
     try{const result=await ExternalAppLauncher.openMuralha();if(!result?.launched)toast('Não foi possível abrir o Muralha Connect. Verifique se ele está instalado.')}catch(error){toast('Falha ao abrir o Muralha Connect: '+msg(error))}
     return;
@@ -95,7 +95,7 @@ async async function openMuralhaApp(){
   }
   toast('A abertura direta do Muralha Connect está disponível em dispositivos Android.');
 }
-function openSenatranApp(){
+async function openSenatranApp(){
   if(Capacitor.isNativePlatform()){
     try{
       const result=await ExternalAppLauncher.openSenatran();
