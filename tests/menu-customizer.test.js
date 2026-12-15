@@ -31,9 +31,9 @@ test('ordem salva de menus elimina identificadores duplicados sem perder serviç
 
 test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé inferior', () => {
   assert.match(main, /const SENATRAN_MENU_ITEM=\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
-  assert.match(main, /defaultSideItems\\.push\\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\\)/);
-  assert.match(main, /availableBottomItems\\.push\\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\\)/);
-  assert.match(main, /SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\\];/);
+  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
+  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
+  assert.match(main, /SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\];/);
   assert.match(main, /data-open-senatran="true"/);
   assert.match(main, /senatranPlacementMigrationKey/);
   assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
