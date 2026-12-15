@@ -29,6 +29,7 @@ test('exportação exibe barra visual com percentual e progresso indeterminado n
   assert.match(main, /data-export-progress-bar/);
   assert.match(main, /role="progressbar"/);
   assert.match(main, /setExportProgress\(button,text,percent=null\)/);
-  assert.match(main, /Montando linhas da planilha/);\n  assert.match(main, /rows\.length/);
+  assert.match(main, /Montando linhas da planilha/);
+  assert.match(main, /rows\.length/);
   assert.match(main, /photoOffset\+batch\.length\)\/uniquePhotoItems\.length/);
 });
