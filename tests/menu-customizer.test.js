@@ -60,3 +60,15 @@ test('layout da aba Usuários mantém todas as seções e controles funcionais',
   assert.match(styles, /team-workspace-content \.user-account-row/);
   assert.match(styles, /@media\(max-width:760px\)/);
 });
+
+
+test('ícone SENATRAN usa marca SVG própria e é renderizado nos menus lateral e inferior', () => {
+  assert.match(main, /senatran-logo-tile/);
+  assert.match(main, /senatran-logo-text/);
+  assert.match(main, /<text class="senatran-logo-text"/);
+  assert.match(main, /<span class="nav-icon">'\+iconHtml\+'<\/span>/);
+  assert.match(main, /<IconMarkup html=\{item\.iconHtml\}\/>/);
+  assert.match(styles, /\.app-icon-senatran \.senatran-logo-tile\{fill:#f4c400;stroke:none\}/);
+  assert.match(styles, /\.react-sidebar-icon \.app-icon-senatran\{display:block/);
+  assert.match(styles, /\.bottom-nav .nav-item\[data-page="senatran"\] \.app-icon-senatran\{display:block/);
+});
