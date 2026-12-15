@@ -56,7 +56,7 @@ const uiIcon=(name)=>{const paths={search:'<circle cx="10.8" cy="10.8" r="6.8"/>
 
 const SENATRAN_MENU_ITEM=['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'];
 const MURALHA_MENU_ITEM=['muralha','Muralha Connect','SISTEMAS INTEGRADOS'];
-const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon('car'),bnmp:uiIcon('searchCheck'),warrants:uiIcon('scale'),vehicleInterest:uiIcon('car'),fiscalization:uiIcon('traffic'),senatran:'<img class="app-icon app-icon-senatran-image" src="'+senatranMenuIconUrl+'" alt="" aria-hidden="true" style="width:20px;height:20px;object-fit:contain;border-radius:4px" />',muralha:uiIcon('muralha'),team:uiIcon('users'),history:uiIcon('history'),smart:uiIcon('sparkles'),review:uiIcon('searchCheck'),maintenance:uiIcon('wrench'),cities:uiIcon('map'),patrolMap:uiIcon('map')};
+const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon('car'),bnmp:uiIcon('searchCheck'),warrants:uiIcon('scale'),vehicleInterest:uiIcon('car'),fiscalization:uiIcon('traffic'),senatran:uiIcon('senatran')',muralha:uiIcon('muralha'),team:uiIcon('users'),history:uiIcon('history'),smart:uiIcon('sparkles'),review:uiIcon('searchCheck'),maintenance:uiIcon('wrench'),cities:uiIcon('map'),patrolMap:uiIcon('map')};
 const FISCALIZATION_CITY_ID='10000000-0000-4000-8000-000000000001';
 const canUseFiscalization=()=>state.activeCityId===FISCALIZATION_CITY_ID;
 const shareIcon=()=>'<svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.1M8.6 13.3l6.8 4.1"/></svg>';
