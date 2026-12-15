@@ -38,7 +38,17 @@ test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé 
   assert.match(main, /senatranPlacementMigrationKey/);
   assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
   assert.match(main, /menu-customizer-category/);
-  assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran/);
+  assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran-image/);
+});
+
+test('Muralha Connect pode ser organizado no menu lateral ou no rodapé e mantém seção integrada', () => {
+  assert.match(main, /const MURALHA_MENU_ITEM=\['muralha','Muralha Connect','SISTEMAS INTEGRADOS'\]/);
+  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
+  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
+  assert.match(main, /data-open-muralha="true"/);
+  assert.match(main, /muralhaPlacementMigrationKey/);
+  assert.match(main, /uiIcon\('muralha'\)/);
+  assert.match(styles, /data-page="muralha"\] \.app-icon-muralha/);
 });
 
 test('layout da aba Usuários mantém todas as seções e controles funcionais', () => {
