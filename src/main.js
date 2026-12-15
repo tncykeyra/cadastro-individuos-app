@@ -3226,7 +3226,7 @@ function setExportProgress(button,text,percent=null){
  const label=document.querySelector('[data-export-progress-label]');if(label)label.textContent=text;
  const bar=document.querySelector('[data-export-progress-bar]'),value=document.querySelector('[data-export-progress-value]');
  if(bar){
-  const numeric=Number.isFinite(Number(percent))?Math.max(0,Math.min(100,Number(percent))):null;
+  const numeric=percent===null||percent===undefined?null:(Number.isFinite(Number(percent))?Math.max(0,Math.min(100,Number(percent))):null);
   bar.style.width=numeric===null?'28%':numeric+'%';
   bar.classList.toggle('is-indeterminate',numeric===null);
   if(numeric===null)bar.removeAttribute('aria-valuenow');else bar.setAttribute('aria-valuenow',String(Math.round(numeric)));
@@ -3236,7 +3236,7 @@ function setExportProgress(button,text,percent=null){
 function showExportProgress(){
  document.querySelector('[data-export-progress]')?.remove();
  const notice=document.createElement('section');notice.className='export-download-notice export-progress-notice';notice.dataset.exportProgress='';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
- notice.innerHTML='<strong>Preparando planilha</strong><span data-export-progress-label>Carregando cadastros…</span><div class="export-progress-track" role="progressbar" aria-label="Progresso da exportação" aria-valuemin="0" aria-valuemax="100"><div class="export-progress-fill is-indeterminate" data-export-progress-bar></div></div><small class="export-progress-value" data-export-progress-value>Em andamento</small>';
+ notice.innerHTML='<strong>Preparando planilha</strong><span data-export-progress-label>Carregando cadastros…</span><div class="export-progress-track"><div class="export-progress-fill is-indeterminate" data-export-progress-bar role="progressbar" aria-label="Progresso da exportação" aria-valuemin="0" aria-valuemax="100"></div></div><small class="export-progress-value" data-export-progress-value>Em andamento</small>';
  document.body.append(notice)
 }
 function showExportDownload(blob,fileName,summary){
@@ -3352,7 +3352,7 @@ async function exportRecords(entity,button){
    const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize
   }
   if(!rows.length){toast('Não há cadastros ativos para exportar nesta cidade.');return}
-  setExportProgress(button,'Localizando fotos…',10);
+  setExportProgress(button,'Localizando fotos…',null);
   const {photosByRecord,urls,missingPaths=[]}=await exportPhotoSources(entity,rows);
   const module=await import('exceljs'),Workbook=module.Workbook||module.default?.Workbook;if(!Workbook)throw new Error('O gerador de planilhas não ficou disponível.');
   const workbook=new Workbook();workbook.creator='Cadastro Criminal';workbook.subject='Exportação de cadastros por cidade';workbook.created=new Date();workbook.modified=new Date();
