@@ -44,7 +44,7 @@ async function processOcrFiles(...args){
 
 const APP_VERSION=String(packageJson.version||'0.0').replace(/\.0$/,'');
 // Distintivo policial vetorial baseado na imagem fornecida pelo usuário.
-// Release 2.54.4: aplicar o distintivo ao serviço Fiscalização SENATRAN no PWA e APK.
+// Release 2.54.5: corrigir as validações do distintivo SVG SENATRAN.
 const config={url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_ANON_KEY};
 const ExternalAppLauncher=registerPlugin('ExternalAppLauncher');
 const appIconUrl=import.meta.env.BASE_URL+'icon.svg?v=10';
