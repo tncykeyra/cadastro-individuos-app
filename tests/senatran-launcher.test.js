@@ -36,6 +36,10 @@ test('Muralha Connect abre diretamente pelo pacote oficial no PWA e no APK', () 
   assert.match(main, /package='\+MURALHA_PACKAGE/);
   assert.match(plugin, /MURALHA_PACKAGE = "br\.gov\.sp\.ssp\.detecta"/);
   assert.match(plugin, /getLaunchIntentForPackage\(MURALHA_PACKAGE\)/);
+  assert.match(plugin, /launchIntent\.setPackage\(MURALHA_PACKAGE\)/);
+  assert.match(plugin, /launchIntent\.addCategory\(Intent\.CATEGORY_LAUNCHER\)/);
+  assert.match(plugin, /Intent\.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED/);
+  assert.match(plugin, /getContext\(\)\.startActivity\(launchIntent\)/);
   assert.match(plugin, /public void openMuralha\(PluginCall call\)/);
   assert.match(workflow, /br\.gov\.sp\.ssp\.detecta/);
 });
@@ -58,5 +62,5 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.54.5');
+  assert.equal(pkg.version, '2.54.6');
 });
