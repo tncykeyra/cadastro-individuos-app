@@ -7,22 +7,32 @@ const [main, pkg] = await Promise.all([
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
 ]);
 
-test('exportação reutiliza miniaturas locais do IndexedDB antes de baixar a foto original', () => {
-  assert.match(main, /function exportImageData\(url,cachedBlob=null\)/);
-  assert.match(main, /readCachedPhoto\(cacheKey,'card_thumbnails'\)/);
-  assert.match(main, /exportImageData\(urls\.get\(path\),cachedThumbnail\)/);
-  assert.match(main, /if\(!blob\|\|!blob\.size\|\|!String\(blob\.type\|\|'\'\)\.startsWith\('image\/'\)\)/);
-  assert.match(main, /if\(!url\)throw new Error\('Uma foto vinculada não possui miniatura em cache/);
+test('exportação não baixa nem incorpora fotos e gera links clicáveis para as imagens', () => {
+  assert.match(main, /async function exportPhotoSources\(entity,records\)/);
+  assert.match(main, /return\{photosByRecord,paths:\[\.\.\.uniquePaths\]\}/);
+  assert.doesNotMatch(main, /exportImageData\(/);
+  assert.doesNotMatch(main, /workbook\.addImage/);
+  assert.match(main, /cell\.value=\{text:'Abrir foto',hyperlink:url/);
+  assert.match(main, /sheet\.addRow\(\[\.\.\.base,\.\.\.Array\(maxAdditional\)\.fill\(''\)\]\)/);
 });
 
-test('exportação mantém concorrência limitada e indicador de progresso do cache', () => {
-  assert.match(main, /photoOffset\+=8/);
-  assert.match(main, /cachedThumbnailCount/);
-  assert.match(main, /Preparando fotos .* em cache/);
+test('links de fotos do Google Drive abrem o arquivo e mantêm as permissões configuradas', () => {
+  assert.match(main, /drivePhotoId\(path\)/);
+  assert.match(main, /https:\/\/drive\.google\.com\/file\/d\//);
+  assert.match(main, /createSignedUrls\(batch,expiresIn\)/);
+  assert.match(main, /Links do Google Drive exigem permissão de acesso/);
+});
+
+test('exportação mantém a consulta paginada dos cadastros e das fotos', () => {
+  assert.match(main, /pageSize=1000/);
+  assert.match(main, /pageSize=500/);
+  assert.match(main, /record_photos/);
+  assert.match(main, /person_photos/);
+  assert.match(main, /vehicle_photos/);
 });
 
 test('versão do aplicativo é incrementada para gerar atualização PWA e APK', () => {
-  assert.equal(JSON.parse(pkg).version, '2.54.12');
+  assert.equal(JSON.parse(pkg).version, '2.54.13');
 });
 
 test('exportação exibe barra visual com percentual e progresso indeterminado nas etapas sem total conhecido', () => {
@@ -31,5 +41,4 @@ test('exportação exibe barra visual com percentual e progresso indeterminado n
   assert.match(main, /setExportProgress\(button,text,percent=null\)/);
   assert.match(main, /Montando linhas da planilha/);
   assert.match(main, /rows\.length/);
-  assert.match(main, /photoOffset\+batch\.length\)\/uniquePhotoItems\.length/);
 });
