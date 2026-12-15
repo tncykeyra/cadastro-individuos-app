@@ -157,7 +157,10 @@ jobs:
               xml = xml.replace('</application>', '    ' + receiver + chr(10) + '</application>', 1)
           if '<queries>' not in xml:
               queries = '<queries><package android:name="br.gov.serpro.denatran.fiscalizacaodenatran" /></queries>'
-              xml = xml.replace('</manifest>', '    ' + queries + chr(10) + '</manifest>', 1)
+              import re
+              xml, count = re.subn(r'(<manifest\\b[^>]*>)', lambda match: match.group(1) + chr(10) + '    ' + queries, xml, count=1)
+              if count != 1:
+                  raise SystemExit('Não foi possível inserir a visibilidade do pacote SENATRAN no manifest.')
           manifest.write_text(xml)
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
