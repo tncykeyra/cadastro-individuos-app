@@ -9,7 +9,7 @@ const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8')
 const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
 
 test('release 2.54.14 inclui o distintivo SENATRAN em SVG nos menus', () => {
-  assert.equal(pkg.version, '2.54.14');
+  assert.equal(pkg.version, '2.54.15');
   assert.match(main, /senatran-shield-frame/);
   assert.match(main, /senatran-face/);
   assert.match(main, /senatran-uniform/);
