@@ -29,6 +29,18 @@ test('ordem salva de menus elimina identificadores duplicados sem perder serviç
   assert.match(main, /\[\.\.\.new Set\(savedSideItems\.filter\(id=>validSideIds\.has\(id\)\)\)\]/);
 });
 
+test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé inferior', () => {
+  assert.match(main, /const SENATRAN_MENU_ITEM=\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
+  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM\)/);
+  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM\)/);
+  assert.match(main, /SENATRAN_MENU_ITEM\];/);
+  assert.match(main, /data-open-senatran="true"/);
+  assert.match(main, /senatranPlacementMigrationKey/);
+  assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
+  assert.match(main, /menu-customizer-category/);
+  assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran/);
+});
+
 test('layout da aba Usuários mantém todas as seções e controles funcionais', () => {
   assert.match(main, /team-workspace/);
   for (const feature of ['authorize','authorized','users','identity','localAdmins','data-team-tab','data-role-user','data-delete-user','data-authorized-role','data-edit-google-access','data-revoke-google','data-identity-review','data-vehicle-plate-review']) {
