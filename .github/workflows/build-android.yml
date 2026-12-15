@@ -131,7 +131,7 @@ jobs:
           source = Path('android-native')
           java_dir = Path('android/app/src/main/java/br/com/cadastrocriminal/app')
           java_dir.mkdir(parents=True, exist_ok=True)
-          for name in ('PatrolBackgroundPlugin.java', 'PatrolLocationService.java', 'AppUpdaterPlugin.java'):
+          for name in ('PatrolBackgroundPlugin.java', 'PatrolLocationService.java', 'AppUpdaterPlugin.java', 'ExternalAppLauncherPlugin.java'):
               (java_dir / name).write_text((source / name).read_text())
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           xml = manifest.read_text()
@@ -155,6 +155,9 @@ jobs:
           receiver = '<receiver android:name="br.com.cadastrocriminal.app.AppUpdaterPlugin$DownloadReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.DOWNLOAD_COMPLETE" /></intent-filter></receiver>'
           if 'AppUpdaterPlugin$DownloadReceiver' not in xml:
               xml = xml.replace('</application>', '    ' + receiver + chr(10) + '</application>', 1)
+          if '<queries>' not in xml:
+              queries = '<queries><package android:name="br.gov.serpro.denatran.fiscalizacaodenatran" /></queries>'
+              xml = xml.replace('</manifest>', '    ' + queries + chr(10) + '</manifest>', 1)
           manifest.write_text(xml)
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
@@ -162,14 +165,14 @@ jobs:
           main = mains[0]
           code = main.read_text()
           if 'PatrolBackgroundPlugin' not in code:
-              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;' + chr(10) + 'import br.com.cadastrocriminal.app.AppUpdaterPlugin;')
+              code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;' + chr(10) + 'import br.com.cadastrocriminal.app.AppUpdaterPlugin;' + chr(10) + 'import br.com.cadastrocriminal.app.ExternalAppLauncherPlugin;')
           if 'WindowCompat.setDecorFitsSystemWindows' not in code:
               code = code.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import androidx.core.view.WindowCompat;' + chr(10) + 'import androidx.core.view.WindowInsetsControllerCompat;' + chr(10) + 'import androidx.core.view.ViewCompat;' + chr(10) + 'import androidx.core.view.WindowInsetsCompat;' + chr(10) + 'import android.view.View;' + chr(10) + 'import android.graphics.Color;' + chr(10) + 'import android.os.Build;')
               needle = 'public class MainActivity extends BridgeActivity {'
               block = needle + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);' + chr(10) + '        View content = findViewById(android.R.id.content);' + chr(10) + '        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {' + chr(10) + '            androidx.core.graphics.Insets barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());' + chr(10) + '            view.setPadding(view.getPaddingLeft(), barsInsets.top, view.getPaddingRight(), barsInsets.bottom);' + chr(10) + '            return WindowInsetsCompat.CONSUMED;' + chr(10) + '        });' + chr(10) + '        ViewCompat.requestApplyInsets(content);' + chr(10) + '        getWindow().setStatusBarColor(Color.rgb(80, 89, 94));' + chr(10) + '        getWindow().setNavigationBarColor(Color.WHITE);' + chr(10) + '        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getWindow().setNavigationBarContrastEnforced(false);' + chr(10) + '        WindowInsetsControllerCompat bars = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());' + chr(10) + '        bars.setAppearanceLightStatusBars(false);' + chr(10) + '        bars.setAppearanceLightNavigationBars(true);' + chr(10) + '        registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '    }'
               if needle not in code:
                   raise SystemExit('Declaração padrão de MainActivity não encontrada')
-              block = block.replace('registerPlugin(PatrolBackgroundPlugin.class);', 'registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '        registerPlugin(AppUpdaterPlugin.class);')
+              block = block.replace('registerPlugin(PatrolBackgroundPlugin.class);', 'registerPlugin(PatrolBackgroundPlugin.class);' + chr(10) + '        registerPlugin(AppUpdaterPlugin.class);' + chr(10) + '        registerPlugin(ExternalAppLauncherPlugin.class);')
               code = code.replace(needle, block, 1)
               main.write_text(code)
           PY
@@ -186,7 +189,8 @@ jobs:
           bridge_import = 'import com.getcapacitor.BridgeActivity;'
           plugin_imports = [
               'import br.com.cadastrocriminal.app.PatrolBackgroundPlugin;',
-              'import br.com.cadastrocriminal.app.AppUpdaterPlugin;'
+              'import br.com.cadastrocriminal.app.AppUpdaterPlugin;',
+              'import br.com.cadastrocriminal.app.ExternalAppLauncherPlugin;'
           ]
           if bridge_import not in code:
               raise SystemExit('Import de BridgeActivity não encontrado.')
@@ -195,7 +199,8 @@ jobs:
                   code = code.replace(bridge_import, bridge_import + chr(10) + item, 1)
           registrations = [
               'registerPlugin(PatrolBackgroundPlugin.class);',
-              'registerPlugin(AppUpdaterPlugin.class);'
+              'registerPlugin(AppUpdaterPlugin.class);',
+              'registerPlugin(ExternalAppLauncherPlugin.class);'
           ]
           for item in registrations:
               code = re.sub(r'^[ \t]*' + re.escape(item) + r'[ \t]*\n?', '', code, flags=re.MULTILINE)
