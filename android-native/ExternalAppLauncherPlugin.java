@@ -59,47 +59,44 @@ public class ExternalAppLauncherPlugin extends Plugin {
     }
     @PluginMethod
     public void openMuralha(PluginCall call) {
-        JSObject result = new JSObject();
-        Intent launchIntent = getContext().getPackageManager()
-            .getLaunchIntentForPackage(MURALHA_PACKAGE);
-
-        // Alguns aparelhos/versões do Android retornam null mesmo com o pacote
-        // instalado. Tenta resolver explicitamente a atividade MAIN/LAUNCHER.
-        if (launchIntent == null) {
-            launchIntent = new Intent(Intent.ACTION_MAIN);
-            launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-            launchIntent.setPackage(MURALHA_PACKAGE);
-        }
+        final JSObject result = new JSObject();
+        result.put("packageName", MURALHA_PACKAGE);
 
         try {
+            PackageManager packageManager = getContext().getPackageManager();
+            Intent launchIntent = packageManager.getLaunchIntentForPackage(MURALHA_PACKAGE);
+
+            // Fallback para aparelhos em que getLaunchIntentForPackage retorna null.
+            if (launchIntent == null) {
+                launchIntent = new Intent(Intent.ACTION_MAIN);
+                launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+                launchIntent.setPackage(MURALHA_PACKAGE);
+            }
+
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
                 Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             getContext().startActivity(launchIntent);
+
             result.put("installed", true);
             result.put("launched", true);
-            result.put("packageName", MURALHA_PACKAGE);
             call.resolve(result);
-            return;
         } catch (ActivityNotFoundException | SecurityException error) {
-            // Só direciona à loja quando nenhuma atividade do pacote pode ser aberta.
             android.util.Log.w("ExternalAppLauncher",
                 "Não foi possível iniciar o Muralha Connect pelo pacote " + MURALHA_PACKAGE,
                 error);
+            result.put("installed", true);
+            result.put("launched", false);
+            result.put("error", error.getClass().getSimpleName());
+            call.resolve(result);
+        } catch (RuntimeException error) {
+            // Toda chamada do plugin precisa encerrar com resposta. Uma exceção
+            // inesperada não pode deixar o JavaScript aguardando indefinidamente.
+            android.util.Log.e("ExternalAppLauncher",
+                "Falha inesperada ao abrir o Muralha Connect", error);
+            result.put("installed", false);
+            result.put("launched", false);
+            result.put("error", error.getClass().getSimpleName());
+            call.resolve(result);
         }
-
-        try {
-            Intent storeIntent = new Intent(Intent.ACTION_VIEW,
-                Uri.parse("market://details?id=" + MURALHA_PACKAGE));
-            storeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(storeIntent);
-        } catch (ActivityNotFoundException error) {
-            Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(MURALHA_PLAY_STORE_URL));
-            webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(webIntent);
-        }
-
-        result.put("installed", false);
-        result.put("launched", true);
-        result.put("storeUrl", MURALHA_PLAY_STORE_URL);
-        call.resolve(result);
-    }}
+    }
+}
