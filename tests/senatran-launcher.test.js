@@ -11,9 +11,8 @@ const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url
 test('Fiscalização SENATRAN aparece em seção própria e não navega para uma página interna', () => {
   assert.match(main, /\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
   assert.match(main, /data-open-senatran/);
-  assert.match(main, /senatran:'<img class=\"app-icon app-icon-senatran-image\"/);
-  assert.match(main, /senatran-menu-icon\.jpg/);
-  assert.ok(senatranIcon.length > 1000);
+  assert.match(main, /senatran:uiIcon\\('senatran'\\)/);
+  assert.match(main, /'senatran':'<path d=\\"M12 2\\.7 20 5\\.8/);
   assert.match(sidebar, /item\.section/);
   assert.match(sidebar, /data-page=\{item\.id\}/);
   assert.match(sidebar, /data-open-senatran=\{item\.id === 'senatran' \? 'true' : undefined\}/);
