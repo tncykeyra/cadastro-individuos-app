@@ -16,7 +16,7 @@ test('release 2.54.5 inclui o distintivo SENATRAN em SVG nos menus', () => {
   assert.match(main, /senatran-cap/);
   assert.match(main, /data-open-senatran="true"/);
   assert.match(sidebar, /<IconMarkup html=\{item\.iconHtml\}\/>/);
-  assert.match(styles, /\.app-icon-senatran \.senatran-shield-frame\{fill:#f4c400;stroke:none\}/);
+  assert.match(styles, /\.app-icon-senatran \.senatran-shield-frame\{fill:#b68b45/);
   assert.match(styles, /\.react-sidebar-icon \.app-icon-senatran\{display:block/);
   assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran\{display:block/);
 });
