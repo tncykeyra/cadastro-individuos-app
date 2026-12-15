@@ -6,6 +6,7 @@ const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
 const workflow = await readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8');
 const plugin = await readFile(new URL('../android-native/ExternalAppLauncherPlugin.java', import.meta.url), 'utf8');
+const senatranIcon = await readFile(new URL('../public/senatran-menu-icon.jpg', import.meta.url));
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 test('Fiscalização SENATRAN aparece em seção própria e não navega para uma página interna', () => {
@@ -43,5 +44,5 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.54.0');
+  assert.equal(pkg.version, '2.54.1');
 });
