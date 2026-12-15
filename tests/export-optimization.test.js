@@ -22,5 +22,13 @@ test('exportação mantém concorrência limitada e indicador de progresso do ca
 });
 
 test('versão do aplicativo é incrementada para gerar atualização PWA e APK', () => {
-  assert.equal(JSON.parse(pkg).version, '2.54.11');
+  assert.equal(JSON.parse(pkg).version, '2.54.12');
+});
+
+test('exportação exibe barra visual com percentual e progresso indeterminado nas etapas sem total conhecido', () => {
+  assert.match(main, /data-export-progress-bar/);
+  assert.match(main, /role="progressbar"/);
+  assert.match(main, /setExportProgress\(button,text,percent=null\)/);
+  assert.match(main, /Montando linhas .*rows\.length/);
+  assert.match(main, /photoOffset\+batch\.length\)\/uniquePhotoItems\.length/);
 });
