@@ -126,18 +126,11 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       const L=await loadLeaflet();if(disposed)return;
       map=L.map('patrolLiveMap',{zoomControl:true,preferCanvas:true}).setView([-22.32,-49.07],15);
       map.on('dragstart',()=>{followDevice=false;updateFollowControl()});
-      // Camada principal sem chave de API: CARTO Voyager, com OSM como alternativa.
-      const voyager=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
-        maxZoom:20,
-        subdomains:'abcd',
-        attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-      });
-      const openStreetMap=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      // Camada gratuita OpenStreetMap, sem chave ou serviço de mapas pago.
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
         maxZoom:19,
         attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-      });
-      voyager.addTo(map);
-      L.control.layers({'Visual moderno':voyager,'OpenStreetMap':openStreetMap},null,{position:'topleft',collapsed:true}).addTo(map);
+      }).addTo(map);
       unsubscribeLocation=subscribePatrolLocation(handleLocation);
       const snapshot=getPatrolLocationSnapshot();
       if(snapshot.position)applyPosition(snapshot.position);
