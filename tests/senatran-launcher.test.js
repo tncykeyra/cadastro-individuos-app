@@ -52,7 +52,8 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
   assert.match(workflow, /ExternalAppLauncherPlugin\.java/);
   assert.match(workflow, /registerPlugin\(ExternalAppLauncherPlugin\.class\)/);
   assert.match(workflow, /import br\.com\.cadastrocriminal\.app\.ExternalAppLauncherPlugin/);
-  assert.match(workflow, /br\.gov\.serpro\.denatran\.fiscalizacaodenatran/);\n  assert.match(workflow, /br\.gov\.sp\.ssp\.detecta/);
+  assert.match(workflow, /br\.gov\.serpro\.denatran\.fiscalizacaodenatran/);
+  assert.match(workflow, /br\.gov\.sp\.ssp\.detecta/);
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
