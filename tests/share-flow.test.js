@@ -18,5 +18,5 @@ test('ação de compartilhar bloqueia acionamentos duplicados e informa o progre
   assert.match(source, /if\(button\.dataset\.shareBusy==='true'\)return/);
   assert.match(source, /updateProgress\('Preparando…'\)/);
   assert.match(source, /generateRecordPdf\(entity,id,updateProgress\)/);
-  assert.match(source, /updateProgress\('Abrindo compartilhamento…'\)/);
+  assert.match(source, /onProgress\('Abrindo compartilhamento…'\)/);
 });
