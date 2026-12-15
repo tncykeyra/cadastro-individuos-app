@@ -3221,14 +3221,22 @@ async function hydrateWarrantCardBadges(records){
 function exportDate(value){if(!value)return '';const date=new Date(value);return Number.isNaN(date.getTime())?String(value):date.toLocaleString('pt-BR')}
 function exportBirthday(value){if(!value)return '';const match=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);return match?match[3]+'/'+match[2]+'/'+match[1]:String(value)}
 let exportInProgress=false;
-function setExportProgress(button,text){
+function setExportProgress(button,text,percent=null){
  if(button?.isConnected)button.textContent=text;
- const label=document.querySelector('[data-export-progress-label]');if(label)label.textContent=text
+ const label=document.querySelector('[data-export-progress-label]');if(label)label.textContent=text;
+ const bar=document.querySelector('[data-export-progress-bar]'),value=document.querySelector('[data-export-progress-value]');
+ if(bar){
+  const numeric=Number.isFinite(Number(percent))?Math.max(0,Math.min(100,Number(percent))):null;
+  bar.style.width=numeric===null?'28%':numeric+'%';
+  bar.classList.toggle('is-indeterminate',numeric===null);
+  if(numeric===null)bar.removeAttribute('aria-valuenow');else bar.setAttribute('aria-valuenow',String(Math.round(numeric)));
+  if(value)value.textContent=numeric===null?'Em andamento':Math.round(numeric)+'%';
+ }
 }
 function showExportProgress(){
  document.querySelector('[data-export-progress]')?.remove();
  const notice=document.createElement('section');notice.className='export-download-notice export-progress-notice';notice.dataset.exportProgress='';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
- notice.innerHTML='<strong>Preparando planilha</strong><span data-export-progress-label>Carregando cadastros…</span>';
+ notice.innerHTML='<strong>Preparando planilha</strong><span data-export-progress-label>Carregando cadastros…</span><div class="export-progress-track" role="progressbar" aria-label="Progresso da exportação" aria-valuemin="0" aria-valuemax="100"><div class="export-progress-fill is-indeterminate" data-export-progress-bar></div></div><small class="export-progress-value" data-export-progress-value>Em andamento</small>';
  document.body.append(notice)
 }
 function showExportDownload(blob,fileName,summary){
@@ -3336,7 +3344,7 @@ async function exportRecords(entity,button){
  const pageSize=1000,rows=[];let offset=0,oldText=button?.textContent;
  if(exportInProgress){toast('Já existe uma exportação em andamento. Aguarde a conclusão.');return}
  exportInProgress=true;showExportProgress();
- if(button){button.disabled=true;setExportProgress(button,'Carregando cadastros…')}
+ if(button){button.disabled=true;setExportProgress(button,'Carregando cadastros…',null)}
  try{
   while(true){
    const query=state.client.from(entity).select(fields).eq('city_id',cityId).is('archived_at',null).order(isPeople?'full_name':'plate').order('id').range(offset,offset+pageSize-1);
@@ -3344,7 +3352,7 @@ async function exportRecords(entity,button){
    const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize
   }
   if(!rows.length){toast('Não há cadastros ativos para exportar nesta cidade.');return}
-  setExportProgress(button,'Localizando fotos…');
+  setExportProgress(button,'Localizando fotos…',10);
   const {photosByRecord,urls,missingPaths=[]}=await exportPhotoSources(entity,rows);
   const module=await import('exceljs'),Workbook=module.Workbook||module.default?.Workbook;if(!Workbook)throw new Error('O gerador de planilhas não ficou disponível.');
   const workbook=new Workbook();workbook.creator='Cadastro Criminal';workbook.subject='Exportação de cadastros por cidade';workbook.created=new Date();workbook.modified=new Date();
@@ -3368,7 +3376,7 @@ async function exportRecords(entity,button){
      const imageId=workbook.addImage({base64:image.base64,extension:'jpeg'});imageIds.set(path,imageId);imageData.set(path,image)
     }catch{failedPhotoPaths.add(path)}
    }));
-   setExportProgress(button,'Preparando fotos '+Math.min(photoOffset+batch.length,uniquePhotoItems.length).toLocaleString('pt-BR')+' / '+uniquePhotoItems.length.toLocaleString('pt-BR')+' · '+cachedThumbnailCount.toLocaleString('pt-BR')+' em cache…')
+   setExportProgress(button,'Preparando fotos '+Math.min(photoOffset+batch.length,uniquePhotoItems.length).toLocaleString('pt-BR')+' / '+uniquePhotoItems.length.toLocaleString('pt-BR')+' · '+cachedThumbnailCount.toLocaleString('pt-BR')+' em cache…',uniquePhotoItems.length?10+Math.min(1,(photoOffset+batch.length)/uniquePhotoItems.length)*50:60)
   }
   const photoLinks=await exportPhotoLinks([...imageIds.keys()]);
   const availablePhotos=new Map(rows.map(record=>{const list=photoList(record).filter(photo=>imageIds.has(String(photo.photo_path)));const cover=list.find(photo=>photo.is_cover)||list[0]||null;return[String(record.id),{cover,additional:list.filter(photo=>photo!==cover)}]}));
@@ -3387,7 +3395,7 @@ async function exportRecords(entity,button){
   const recordWidths=isPeople?[13,30,19,20,18,22,16,36,36,36,48,36,28,36,22,22]:[13,16,24,30,20,50,22,22];
   sheet.columns=allHeaders.map((header,index)=>({header,key:'c'+index,width:index<recordWidths.length?(recordWidths[index]||20):14,style:{font:{name:'Aptos',size:10,color:{argb:'FF1D2529'}},alignment:{vertical:'middle',wrapText:true}}}));
   sheet.getColumn(1).numFmt='@';
-  for(let index=0;index<rows.length;index++){
+  setExportProgress(button,'Montando linhas da planilha…',60);\n  for(let index=0;index<rows.length;index++){
    const record=rows[index],photosForRecord=availablePhotos.get(String(record.id))||{cover:null,additional:[]},cover=photosForRecord.cover,base=isPeople?[
     '',record.full_name,formatCpf(record.cpf_digits),record.rg,record.registration,record.alias,exportBirthday(record.birthday),record.address_primary,record.address_secondary,Array.isArray(record.additional_addresses)?record.additional_addresses.join(' | '):record.additional_addresses,record.notes,record.occurrence_notes,record.occurrence_reference,record.characteristics,exportDate(record.created_at),exportDate(record.updated_at)
    ]:['',record.plate,record.make,record.model,record.color,record.notes,exportDate(record.created_at),exportDate(record.updated_at)];
@@ -3400,7 +3408,7 @@ async function exportRecords(entity,button){
   const includedPhotoCount=photos.filter(entry=>imageIds.has(String(entry.photo.photo_path))).length,skippedPhotoCount=photos.length-includedPhotoCount;
   sheet.autoFilter='A4:'+sheet.getColumn(allHeaders.length).letter+Math.max(4,sheet.rowCount);
   sheet.getCell(1,1).note='Exportação gerada pelo Cadastro Criminal. A capa e as fotos adicionais estão na mesma linha. Clique em uma imagem para abrir o original privado; o link vale por 7 dias.';
-  setExportProgress(button,'Gerando arquivo Excel…');
+  setExportProgress(button,'Gerando arquivo Excel…',92);
   const buffer=await workbook.xlsx.writeBuffer({zip:{compression:'STORE',streamFiles:true}}),blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   showExportDownload(blob,downloadName,rows.length.toLocaleString('pt-BR')+' cadastro(s) · '+includedPhotoCount.toLocaleString('pt-BR')+' foto(s) incluídas · '+photoLinks.size.toLocaleString('pt-BR')+' com link para original (7 dias) · '+skippedPhotoCount.toLocaleString('pt-BR')+' não carregadas');
   toast('Planilha pronta. Toque em “Baixar planilha” para salvar sem sair do aplicativo.');
