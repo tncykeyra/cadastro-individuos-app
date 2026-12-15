@@ -16,9 +16,9 @@ test('exportação não baixa nem incorpora fotos e gera links clicáveis para a
   assert.match(main, /sheet\.addRow\(\[\.\.\.base,\.\.\.Array\(maxAdditional\)\.fill\(''\)\]\)/);
 });
 
-test('links de fotos do Google Drive abrem o arquivo e mantêm as permissões configuradas', () => {
+test('links de fotos do Google Drive exibem diretamente a imagem e mantêm as permissões configuradas', () => {
   assert.match(main, /drivePhotoId\(path\)/);
-  assert.match(main, /https:\/\/drive\.google\.com\/file\/d\//);
+  assert.match(main, /https:\/\/drive\.google\.com\/uc\?export=view&id=);
   assert.match(main, /createSignedUrls\(batch,expiresIn\)/);
   assert.match(main, /Links do Google Drive exigem permissão de acesso/);
 });
