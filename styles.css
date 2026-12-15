@@ -3228,3 +3228,11 @@ body.readonly-viewer .record-edit-actions {
 .app-icon-senatran .senatran-cap-brim{fill:#10283c;stroke:none}
 .app-icon-senatran .senatran-badge{fill:#f1f3f3;stroke:#b8c3c9;stroke-width:.2}
 .nav-item[data-page="senatran"] .app-icon-senatran,.react-sidebar-icon .app-icon-senatran,.bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran{overflow:visible;stroke:none}
+
+/* Barra de progresso da exportação Excel. */
+.export-progress-track{width:100%;height:10px;overflow:hidden;border-radius:999px;background:var(--line,#e3e7e8);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+.export-progress-fill{height:100%;width:0;border-radius:inherit;background:var(--accent,#27845f);transition:width .22s ease}
+.export-progress-fill.is-indeterminate{width:32%;animation:export-progress-indeterminate 1.25s ease-in-out infinite}
+.export-progress-value{align-self:flex-end;font-size:12px;font-weight:700;color:var(--muted,#626b70);font-variant-numeric:tabular-nums}
+@keyframes export-progress-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}
+@media(prefers-reduced-motion:reduce){.export-progress-fill{transition:none}.export-progress-fill.is-indeterminate{animation:none;width:55%}}
