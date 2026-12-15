@@ -11,6 +11,8 @@ const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url
 test('Fiscalização SENATRAN aparece em seção própria e não navega para uma página interna', () => {
   assert.match(main, /\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
   assert.match(main, /data-open-senatran/);
+  assert.match(main, /senatran:uiIcon\('senatran'\)/);
+  assert.match(main, /'senatran':'<path d=\"M12 2\.7/);
   assert.match(sidebar, /item\.section/);
   assert.match(sidebar, /data-page=\{item\.id\}/);
   assert.match(sidebar, /data-open-senatran=\{item\.id === 'senatran' \? 'true' : undefined\}/);
@@ -41,5 +43,5 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.53.98');
+  assert.equal(pkg.version, '2.53.99');
 });
