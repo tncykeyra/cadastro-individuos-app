@@ -3218,3 +3218,14 @@ body.readonly-viewer .record-edit-actions {
 .app-icon-senatran .senatran-logo-text{fill:#171717;stroke:none;font-family:Arial,sans-serif}
 .react-sidebar-icon .app-icon-senatran{display:block;width:20px;height:20px;max-width:20px;max-height:20px;flex:0 0 20px}
 .bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran{display:block;width:1.22em;height:1.22em;flex:0 0 1.22em}
+
+/* Distintivo vetorial Fiscalização SENATRAN — release 2.54.4 */
+.app-icon-senatran .senatran-shield-frame{fill:#b68b45;stroke:#76572c;stroke-width:.55;stroke-linejoin:round}
+.app-icon-senatran .senatran-shield-field{fill:#e6e6e2;stroke:#c6c4bd;stroke-width:.35}
+.app-icon-senatran .senatran-uniform{fill:#18364f;stroke:#10283c;stroke-width:.35;stroke-linejoin:round}
+.app-icon-senatran .senatran-neck{fill:#dcae79;stroke:none}
+.app-icon-senatran .senatran-face{fill:#efc58f;stroke:#c99565;stroke-width:.25}
+.app-icon-senatran .senatran-cap{fill:#18364f;stroke:#10283c;stroke-width:.35}
+.app-icon-senatran .senatran-cap-brim{fill:#10283c;stroke:none}
+.app-icon-senatran .senatran-badge{fill:#f1f3f3;stroke:#b8c3c9;stroke-width:.2}
+.nav-item[data-page="senatran"] .app-icon-senatran,.react-sidebar-icon .app-icon-senatran,.bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran{overflow:visible;stroke:none}
