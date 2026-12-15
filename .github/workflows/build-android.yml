@@ -162,6 +162,14 @@ jobs:
               if manifest_start < 0 or manifest_end < 0:
                   raise SystemExit('Tag manifest não encontrada para declarar o pacote SENATRAN.')
               xml = xml[:manifest_end + 1] + chr(10) + '    ' + queries + xml[manifest_end + 1:]
+          queries_end = xml.find('</queries>')
+          if queries_end < 0:
+              raise SystemExit('Bloco queries não encontrado no AndroidManifest.xml.')
+          for package_name in ('br.gov.serpro.denatran.fiscalizacaodenatran', 'br.gov.sp.ssp.detecta'):
+              package_tag = f'<package android:name="{package_name}" />'
+              if package_name not in xml:
+                  xml = xml[:queries_end] + package_tag + xml[queries_end:]
+                  queries_end = xml.find('</queries>')
           manifest.write_text(xml)
           mains = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
           if not mains:
