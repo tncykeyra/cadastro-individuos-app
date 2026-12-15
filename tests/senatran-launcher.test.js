@@ -12,7 +12,7 @@ test('Fiscalização SENATRAN aparece em seção própria e não navega para uma
   assert.match(main, /\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
   assert.match(main, /data-open-senatran/);
   assert.match(sidebar, /item\.section/);
-  assert.match(sidebar, /data-page=\{item\.id === 'senatran' \? undefined : item\.id\}/);
+  assert.match(sidebar, /data-page=\{item\.id\}/);
   assert.match(sidebar, /data-open-senatran=\{item\.id === 'senatran' \? 'true' : undefined\}/);
 });
 
