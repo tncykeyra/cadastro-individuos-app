@@ -20,7 +20,7 @@ function Sidebar({ items = [], cities = [], activeCityId, activeCityName, showTo
     <div className="react-sidebar-items">
       {items.map((item, index) => <React.Fragment key={item.id}>
         {item.section && (index === 0 || items[index - 1]?.section !== item.section) && <div className="react-sidebar-section-label">{item.section}</div>}
-        <Button className={'nav-item react-sidebar-item' + (item.active ? ' active' : '')} type="button" data-page={item.id === 'senatran' ? undefined : item.id} data-open-senatran={item.id === 'senatran' ? 'true' : undefined} style={{'--sidebar-index': index}}>
+        <Button className={'nav-item react-sidebar-item' + (item.active ? ' active' : '')} type="button" data-page={item.id} data-open-senatran={item.id === 'senatran' ? 'true' : undefined} style={{'--sidebar-index': index}}>
           <IconMarkup html={item.iconHtml}/>
           <span className="react-sidebar-item-label">{item.name}</span>
           {item.showAlert && <span className="nav-alert-badge" aria-label={item.alertLabel + ': ' + item.alertCount} title={item.alertLabel}>{item.alertCount > 99 ? '99+' : item.alertCount}</span>}
