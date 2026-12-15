@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { cacheRecords, getCachedRecords, getCachedRecordPages, cacheAppContext, getAppContext, syncPendingMutations, pendingMutationCount, enqueueMutation, getPendingMutations, enqueuePhoto, getPendingPhotos, updatePendingPhoto, pruneCachedRecordSnapshots } from './offline.js';
 import packageJson from '../package.json';
 import React from 'react';
@@ -44,6 +44,7 @@ async function processOcrFiles(...args){
 
 const APP_VERSION=String(packageJson.version||'0.0').replace(/\.0$/,'');
 const config={url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_ANON_KEY};
+const ExternalAppLauncher=registerPlugin('ExternalAppLauncher');
 const appIconUrl=import.meta.env.BASE_URL+'icon.svg?v=10';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!document.querySelector('[data-operator-ui-css]')){const styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=import.meta.env.BASE_URL+'operator-tour.css?v=5';styleLink.dataset.operatorUiCss='';document.head.append(styleLink)}
@@ -52,7 +53,7 @@ const state={client:null,session:null,profile:null,cities:[],activeCityId:null,c
 
 const uiIcon=(name)=>{const paths={search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v4h16v-4"/>',add:'<path d="M12 5v14M5 12h14"/>',camera:'<path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/>',car:'<path d="m4 11 1.8-4.5A2.5 2.5 0 0 1 8.1 5h7.8a2.5 2.5 0 0 1 2.3 1.5L20 11"/><path d="M3 11h18v7H3zM6 18v2m12-2v2M6 14h.01M18 14h.01"/>',scale:'<path d="M12 3v18M5 6h14M7 6l-4 8h8L7 6Zm10 0-4 8h8l-4-8ZM8 21h8"/>',file:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4M10 13h5m-5 4h5"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',back:'<path d="m14 5-7 7 7 7M7 12h14"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',moon:'<path d="M20.2 15.4A8.2 8.2 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"/>',dashboard:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',traffic:'<path d="M12 3 4 21h16L12 3Z"/><path d="M10 9h4m-6 5h8m-10 5h12"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1.5A5.5 5.5 0 0 1 8.5 13h1A5.5 5.5 0 0 1 15 18.5V20"/><path d="M16 5.5a3 3 0 0 1 0 5.8m2 2a4.5 4.5 0 0 1 3 4.2V20"/>',history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/>',sparkles:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14ZM5 2l.8 2.2L8 5l-2.2.8L5 8l-.8-2.2L2 5l2.2-.8L5 2Z"/>',searchCheck:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5m-12-9 1.5 1.5 3-3"/>',wrench:'<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3 3.7-3.7Z"/>',map:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',alert:'<path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/>'};const iconName=Object.hasOwn(paths,name)?name:'file';return '<svg class="app-icon app-icon-'+iconName+'" data-icon="'+iconName+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[iconName]+'</g></svg>'};
 
-const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon('car'),bnmp:uiIcon('searchCheck'),warrants:uiIcon('scale'),vehicleInterest:uiIcon('car'),fiscalization:uiIcon('traffic'),team:uiIcon('users'),history:uiIcon('history'),smart:uiIcon('sparkles'),review:uiIcon('searchCheck'),maintenance:uiIcon('wrench'),cities:uiIcon('map'),patrolMap:uiIcon('map')};
+const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon('car'),bnmp:uiIcon('searchCheck'),warrants:uiIcon('scale'),vehicleInterest:uiIcon('car'),fiscalization:uiIcon('traffic'),senatran:uiIcon('traffic'),team:uiIcon('users'),history:uiIcon('history'),smart:uiIcon('sparkles'),review:uiIcon('searchCheck'),maintenance:uiIcon('wrench'),cities:uiIcon('map'),patrolMap:uiIcon('map')};
 const FISCALIZATION_CITY_ID='10000000-0000-4000-8000-000000000001';
 const canUseFiscalization=()=>state.activeCityId===FISCALIZATION_CITY_ID;
 const shareIcon=()=>'<svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.1M8.6 13.3l6.8 4.1"/></svg>';
@@ -77,6 +78,29 @@ function renderRecordDialog(markup){
 const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
+const SENATRAN_PACKAGE='br.gov.serpro.denatran.fiscalizacaodenatran';
+const SENATRAN_PLAY_URL='https://play.google.com/store/apps/details?id='+SENATRAN_PACKAGE;
+async function openSenatranApp(){
+  if(Capacitor.isNativePlatform()){
+    try{
+      const result=await ExternalAppLauncher.openSenatran();
+      if(!result?.launched)toast('Não foi possível abrir o aplicativo Fiscalização SENATRAN.');
+    }catch(error){toast('Falha ao abrir o Fiscalização SENATRAN: '+msg(error))}
+    return;
+  }
+  if(/Android/i.test(navigator.userAgent)){
+    const intentUrl='intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+SENATRAN_PACKAGE+';S.browser_fallback_url='+encodeURIComponent(SENATRAN_PLAY_URL)+';end';
+    window.location.href=intentUrl;
+    return;
+  }
+  window.location.href=SENATRAN_PLAY_URL;
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-open-senatran]');
+  if(!button)return;
+  event.preventDefault();
+  void openSenatranApp();
+});
 mountToastViewport($('#toast'));
 async function syncOfflinePhotos(){
  const userId=state.session?.user?.id;if(!userId||!navigator.onLine)return{synced:0,failed:0};
@@ -203,9 +227,9 @@ function nav(){
   }
   const menuToggle=$('#menuToggle');
   if(menuToggle)menuToggle.setAttribute('aria-label',hasMasterActivity?'Abrir menu. Há atividades aguardando revisão.':'Abrir menu');
-  const getNavItems=(items,sidebar=false)=>items.map(([id,name])=>{const alertCount=!sidebar?0:id==='people'&&admin?Number(state.pendingIdentityCount)||0:id==='warrants'&&admin?Number(state.pendingWarrantReviewCount)||0:id==='vehicles'&&admin?Number(state.pendingVehiclePlateCount)||0:id==='team'&&master?Number(state.masterActivityPendingCount)||0:0;const alertLabel=id==='team'?'Atividades pendentes para revisão do administrador master':id==='people'?'Sugestões de nome ou CPF pendentes':id==='vehicles'?'Sugestões de placa pendentes':'Revisões de mandados pendentes';const iconHtml=icon[id]||uiIcon('file');return {id,name,iconHtml,showAlert:alertCount>0,alertCount,alertLabel}});
+  const getNavItems=(items,sidebar=false)=>items.map(([id,name,section])=>{const alertCount=!sidebar?0:id==='people'&&admin?Number(state.pendingIdentityCount)||0:id==='warrants'&&admin?Number(state.pendingWarrantReviewCount)||0:id==='vehicles'&&admin?Number(state.pendingVehiclePlateCount)||0:id==='team'&&master?Number(state.masterActivityPendingCount)||0:0;const alertLabel=id==='team'?'Atividades pendentes para revisão do administrador master':id==='people'?'Sugestões de nome ou CPF pendentes':id==='vehicles'?'Sugestões de placa pendentes':'Revisões de mandados pendentes';const iconHtml=icon[id]||uiIcon('file');return {id,name,section:section||'',iconHtml,showAlert:alertCount>0,alertCount,alertLabel}});
   const renderItems=(items)=>getNavItems(items).map(({id,name,iconHtml})=>{const displayName=id==='productivity'?'Produtividade':name;return '<button class="nav-item '+(state.page===id?'active':'')+'" data-page="'+id+'"><span class="nav-icon">'+iconHtml+'</span><span>'+displayName+'</span></button>'}).join('');
-  const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems(sideItems,true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,showCustomize:allowed&&!viewer,onCityChange:changeActiveCity});
+  const activeCity=state.cities.find(city=>city.id===state.activeCityId);renderSidebar($('#sideNav'),{items:getNavItems([...sideItems,['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS']],true),page:state.page,cities:allowed?state.cities:[],activeCityId:state.activeCityId,activeCityName:activeCity?.name||'',showTour:allowed,showCustomize:allowed&&!viewer,onCityChange:changeActiveCity});
   $('#bottomNav').innerHTML=renderItems(bottomItems);
   $('#pageTitle').textContent=state.selected?(state.page==='people'?'Detalhes do indivíduo':state.page==='vehicles'?'Detalhes do veículo':label[state.page]||'Mandados'):label[state.page]||'Indivíduos';
   $('#signOut').hidden=!state.session;$('#drawerAccount').textContent=state.profile?.email||'';
