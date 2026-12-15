@@ -87,7 +87,18 @@ const SENATRAN_PACKAGE='br.gov.serpro.denatran.fiscalizacaodenatran';
 const MURALHA_PACKAGE='br.gov.sp.ssp.detecta';
 async function openMuralhaApp(){
   if(Capacitor.isNativePlatform()){
-    try{const result=await ExternalAppLauncher.openMuralha();if(!result?.launched)toast('Não foi possível abrir o Muralha Connect. Verifique se ele está instalado.')}catch(error){toast('Falha ao abrir o Muralha Connect: '+msg(error))}
+    let timeoutId;
+    try{
+      const result=await Promise.race([
+        ExternalAppLauncher.openMuralha(),
+        new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('Tempo limite ao chamar o serviço de abertura do Muralha Connect.')),4000)})
+      ]);
+      if(!result?.launched)toast('O Android não conseguiu iniciar o Muralha Connect. Verifique se o aplicativo está instalado e habilitado.');
+    }catch(error){
+      toast('Não foi possível abrir o Muralha Connect. O Cadastro Criminal continuará funcionando. '+msg(error));
+    }finally{
+      if(timeoutId)clearTimeout(timeoutId);
+    }
     return;
   }
   if(/Android/i.test(navigator.userAgent)){
