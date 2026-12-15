@@ -28,6 +28,17 @@ test('APK chama o plugin Android e a PWA usa Intent explícito sem redirecionar 
   assert.doesNotMatch(main, /play\.google\.com\/store\/apps\/details\?id=/);
 });
 
+test('Muralha Connect abre diretamente pelo pacote oficial no PWA e no APK', () => {
+  assert.match(main, /const MURALHA_PACKAGE='br\.gov\.sp\.ssp\.detecta'/);
+  assert.match(main, /ExternalAppLauncher\.openMuralha\(\)/);
+  assert.match(main, /data-open-muralha/);
+  assert.match(main, /package='\+MURALHA_PACKAGE/);
+  assert.match(plugin, /MURALHA_PACKAGE = "br\.gov\.sp\.ssp\.detecta"/);
+  assert.match(plugin, /getLaunchIntentForPackage\(MURALHA_PACKAGE\)/);
+  assert.match(plugin, /public void openMuralha\(PluginCall call\)/);
+  assert.match(workflow, /br\.gov\.sp\.ssp\.detecta/);
+});
+
 test('plugin Android abre o pacote oficial ou direciona à loja sem alterar a sessão do Cadastro Criminal', () => {
   assert.match(plugin, /br\.gov\.serpro\.denatran\.fiscalizacaodenatran/);
   assert.match(plugin, /getLaunchIntentForPackage/);
@@ -41,9 +52,9 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
   assert.match(workflow, /ExternalAppLauncherPlugin\.java/);
   assert.match(workflow, /registerPlugin\(ExternalAppLauncherPlugin\.class\)/);
   assert.match(workflow, /import br\.com\.cadastrocriminal\.app\.ExternalAppLauncherPlugin/);
-  assert.match(workflow, /<package android:name="br\.gov\.serpro\.denatran\.fiscalizacaodenatran"/);
+  assert.match(workflow, /br\.gov\.serpro\.denatran\.fiscalizacaodenatran/);\n  assert.match(workflow, /br\.gov\.sp\.ssp\.detecta/);
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.54.1');
+  assert.equal(pkg.version, '2.54.2');
 });
