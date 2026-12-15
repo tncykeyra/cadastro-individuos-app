@@ -8,10 +8,10 @@ const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
 
-test('release 2.54.3 inclui a marca SENATRAN vetorial em todos os menus', () => {
-  assert.equal(pkg.version, '2.54.3');
-  assert.match(main, /senatran-logo-tile/);
-  assert.match(main, /senatran-logo-text/);
+test('release 2.54.4 inclui a marca SENATRAN vetorial em todos os menus', () => {
+  assert.equal(pkg.version, '2.54.4');
+  assert.match(main, /senatran-shield-frame/);
+  assert.match(main, /senatran-face/);
   assert.match(main, /data-open-senatran="true"/);
   assert.match(sidebar, /<IconMarkup html=\{item\.iconHtml\}\/>/);
   assert.match(styles, /\.app-icon-senatran \.senatran-logo-tile\{fill:#f4c400;stroke:none\}/);
