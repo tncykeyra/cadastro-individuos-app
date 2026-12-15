@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
+const workflow = await readFile(new URL('../.github/workflows/build-android.yml', import.meta.url), 'utf8');
+const plugin = await readFile(new URL('../android-native/ExternalAppLauncherPlugin.java', import.meta.url), 'utf8');
+const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+test('Fiscalização SENATRAN aparece em seção própria e não navega para uma página interna', () => {
+  assert.match(main, /\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
+  assert.match(main, /data-open-senatran/);
+  assert.match(sidebar, /item\.section/);
+  assert.match(sidebar, /data-page=\{item\.id === 'senatran' \? undefined : item\.id\}/);
+  assert.match(sidebar, /data-open-senatran=\{item\.id === 'senatran' \? 'true' : undefined\}/);
+});
+
+test('APK chama o plugin Android e a PWA usa Intent com fallback para a Google Play', () => {
+  assert.match(main, /registerPlugin\('ExternalAppLauncher'\)/);
+  assert.match(main, /ExternalAppLauncher\.openSenatran\(\)/);
+  assert.match(main, /intent:\/\/launch#Intent;action=android\.intent\.action\.MAIN/);
+  assert.match(main, /S\.browser_fallback_url=/);
+  assert.match(main, /play\.google\.com\/store\/apps\/details\?id=/);
+});
+
+test('plugin Android abre o pacote oficial ou direciona à loja sem alterar a sessão do Cadastro Criminal', () => {
+  assert.match(plugin, /br\.gov\.serpro\.denatran\.fiscalizacaodenatran/);
+  assert.match(plugin, /getLaunchIntentForPackage/);
+  assert.match(plugin, /getActivity\(\)\.startActivity\(launchIntent\)/);
+  assert.match(plugin, /market:\/\/details\?id=/);
+  assert.match(plugin, /PLAY_STORE_URL/);
+  assert.match(plugin, /call\.resolve\(result\)/);
+});
+
+test('workflow copia e registra o plugin e declara a visibilidade do pacote SENATRAN', () => {
+  assert.match(workflow, /ExternalAppLauncherPlugin\.java/);
+  assert.match(workflow, /registerPlugin\(ExternalAppLauncherPlugin\.class\)/);
+  assert.match(workflow, /import br\.com\.cadastrocriminal\.app\.ExternalAppLauncherPlugin/);
+  assert.match(workflow, /<package android:name="br\.gov\.serpro\.denatran\.fiscalizacaodenatran"/);
+});
+
+test('nova integração incrementa a versão única do PWA e do APK', () => {
+  assert.equal(pkg.version, '2.53.97');
+});
