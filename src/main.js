@@ -81,21 +81,22 @@ const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 const BNMP_PORTAL_URL='https://portalbnmp.cnj.jus.br/#/pesquisa-peca';
 const SENATRAN_PACKAGE='br.gov.serpro.denatran.fiscalizacaodenatran';
-const SENATRAN_PLAY_URL='https://play.google.com/store/apps/details?id='+SENATRAN_PACKAGE;
 async function openSenatranApp(){
   if(Capacitor.isNativePlatform()){
     try{
       const result=await ExternalAppLauncher.openSenatran();
-      if(!result?.launched)toast('Não foi possível abrir o aplicativo Fiscalização SENATRAN.');
+      if(!result?.launched)toast('Não foi possível abrir o aplicativo Fiscalização SENATRAN. Verifique se ele está instalado.');
     }catch(error){toast('Falha ao abrir o Fiscalização SENATRAN: '+msg(error))}
     return;
   }
   if(/Android/i.test(navigator.userAgent)){
-    const intentUrl='intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+SENATRAN_PACKAGE+';S.browser_fallback_url='+encodeURIComponent(SENATRAN_PLAY_URL)+';end';
+    // Intent explícito pelo pacote: se instalado, abre o app oficial; sem fallback,
+    // evita enviar o operador à Play Store quando o PWA está em primeiro plano.
+    const intentUrl='intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+SENATRAN_PACKAGE+';end';
     window.location.href=intentUrl;
     return;
   }
-  window.location.href=SENATRAN_PLAY_URL;
+  toast('A abertura direta do Fiscalização SENATRAN está disponível em dispositivos Android.');
 }
 mountToastViewport($('#toast'));
 async function syncOfflinePhotos(){
