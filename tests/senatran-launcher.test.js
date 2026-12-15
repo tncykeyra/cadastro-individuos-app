@@ -18,10 +18,10 @@ test('Fiscalização SENATRAN aparece em seção própria e não navega para uma
   assert.match(sidebar, /data-open-senatran=\{item\.id === 'senatran' \? 'true' : undefined\}/);
 });
 
-test('APK chama o plugin Android e a PWA usa Intent com fallback para a Google Play', () => {
+test('APK chama o plugin Android e a PWA usa Intent explícito sem redirecionar à Google Play', () => {
   assert.match(main, /registerPlugin\('ExternalAppLauncher'\)/);
   assert.match(main, /ExternalAppLauncher\.openSenatran\(\)/);
-  assert.match(main, /intent:\/\/launch#Intent;action=android\.intent\.action\.MAIN/);
+  assert.match(main, /intent:\/\/\#Intent;action=android\.intent\.action\.MAIN/);
   assert.match(main, /S\.browser_fallback_url=/);
   assert.match(main, /play\.google\.com\/store\/apps\/details\?id=/);
 });
@@ -43,5 +43,5 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
 });
 
 test('nova integração incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.53.99');
+  assert.equal(pkg.version, '2.54.0');
 });
