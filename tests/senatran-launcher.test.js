@@ -22,8 +22,8 @@ test('APK chama o plugin Android e a PWA usa Intent explícito sem redirecionar 
   assert.match(main, /registerPlugin\('ExternalAppLauncher'\)/);
   assert.match(main, /ExternalAppLauncher\.openSenatran\(\)/);
   assert.match(main, /intent:\/\/\#Intent;action=android\.intent\.action\.MAIN/);
-  assert.match(main, /S\.browser_fallback_url=/);
-  assert.match(main, /play\.google\.com\/store\/apps\/details\?id=/);
+  assert.doesNotMatch(main, /browser_fallback_url/);
+  assert.doesNotMatch(main, /play\.google\.com\/store\/apps\/details\?id=/);
 });
 
 test('plugin Android abre o pacote oficial ou direciona à loja sem alterar a sessão do Cadastro Criminal', () => {
