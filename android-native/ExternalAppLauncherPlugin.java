@@ -16,9 +16,6 @@ public class ExternalAppLauncherPlugin extends Plugin {
     private static final String SENATRAN_PACKAGE = "br.gov.serpro.denatran.fiscalizacaodenatran";
     private static final String PLAY_STORE_URL =
         "https://play.google.com/store/apps/details?id=" + SENATRAN_PACKAGE;
-    private static final String MURALHA_PACKAGE = "br.gov.sp.ssp.detecta";
-    private static final String MURALHA_PLAY_STORE_URL =
-        "https://play.google.com/store/apps/details?id=" + MURALHA_PACKAGE;
 
     @PluginMethod
     public void openSenatran(PluginCall call) {
@@ -56,47 +53,5 @@ public class ExternalAppLauncherPlugin extends Plugin {
         result.put("launched", true);
         result.put("storeUrl", PLAY_STORE_URL);
         call.resolve(result);
-    }
-    @PluginMethod
-    public void openMuralha(PluginCall call) {
-        final JSObject result = new JSObject();
-        result.put("packageName", MURALHA_PACKAGE);
-
-        try {
-            PackageManager packageManager = getContext().getPackageManager();
-            Intent launchIntent = packageManager.getLaunchIntentForPackage(MURALHA_PACKAGE);
-
-            // Fallback para aparelhos em que getLaunchIntentForPackage retorna null.
-            if (launchIntent == null) {
-                launchIntent = new Intent(Intent.ACTION_MAIN);
-                launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-                launchIntent.setPackage(MURALHA_PACKAGE);
-            }
-
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-            getContext().startActivity(launchIntent);
-
-            result.put("installed", true);
-            result.put("launched", true);
-            call.resolve(result);
-        } catch (ActivityNotFoundException | SecurityException error) {
-            android.util.Log.w("ExternalAppLauncher",
-                "Não foi possível iniciar o Muralha Connect pelo pacote " + MURALHA_PACKAGE,
-                error);
-            result.put("installed", true);
-            result.put("launched", false);
-            result.put("error", error.getClass().getSimpleName());
-            call.resolve(result);
-        } catch (RuntimeException error) {
-            // Toda chamada do plugin precisa encerrar com resposta. Uma exceção
-            // inesperada não pode deixar o JavaScript aguardando indefinidamente.
-            android.util.Log.e("ExternalAppLauncher",
-                "Falha inesperada ao abrir o Muralha Connect", error);
-            result.put("installed", false);
-            result.put("launched", false);
-            result.put("error", error.getClass().getSimpleName());
-            call.resolve(result);
-        }
     }
 }
