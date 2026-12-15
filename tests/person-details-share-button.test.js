@@ -13,7 +13,8 @@ test('botão compartilhar da ficha intercepta o clique antes de handlers conflit
 test('compartilhamento impede acionamentos duplicados e aguarda a geração do PDF', () => {
   assert.match(main, /button\.dataset\.shareBusy==='true'/);
   assert.match(main, /button\.disabled=true;button\.setAttribute\('aria-busy','true'\)/);
-  assert.match(main, /await generateRecordPdf\(entity,id\)/);
+  assert.match(main, /await generateRecordPdf\(entity,id,updateProgress\)/);
+  assert.match(main, /updateProgress\('Preparando…'\)/);
   assert.match(main, /button\.removeAttribute\('aria-busy'\)/);
 });
 
