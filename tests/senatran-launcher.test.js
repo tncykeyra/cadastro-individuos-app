@@ -52,5 +52,5 @@ test('workflow copia e registra o plugin e declara a visibilidade do pacote SENA
 });
 
 test('nova versão incrementa a versão única do PWA e do APK', () => {
-  assert.equal(pkg.version, '2.54.12');
+  assert.equal(pkg.version, '2.54.13');
 });
