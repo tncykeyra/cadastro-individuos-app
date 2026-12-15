@@ -3263,30 +3263,6 @@ function showExportDownload(blob,fileName,summary){
  });
  document.body.append(notice)
 }
-function exportImageData(url,cachedBlob=null){
- return new Promise(async(resolve,reject)=>{
-  try{
-   let blob=cachedBlob;
-   if(!blob||!blob.size||!String(blob.type||'').startsWith('image/')){
-    if(!url)throw new Error('Uma foto vinculada não possui miniatura em cache nem endereço de acesso.');
-    const response=await fetch(url,{mode:'cors',credentials:'omit'});if(!response.ok)throw new Error('Uma foto vinculada não pôde ser baixada com acesso privado.');
-    blob=await response.blob();
-   }
-   if(!blob.size)throw new Error('Uma foto vinculada está vazia.');
-   const bitmap=typeof createImageBitmap==='function'?await createImageBitmap(blob):await new Promise((res,rej)=>{const image=new Image(),objectUrl=URL.createObjectURL(blob);image.onload=()=>{URL.revokeObjectURL(objectUrl);res(image)};image.onerror=()=>{URL.revokeObjectURL(objectUrl);rej(new Error('Uma foto vinculada está em formato não compatível.'))};image.src=objectUrl});
-   try{
-    const width=Number(bitmap.width||bitmap.naturalWidth),height=Number(bitmap.height||bitmap.naturalHeight);if(!width||!height)throw new Error('Uma foto vinculada não tem dimensões válidas.');
-    const scale=Math.min(1,120/width,150/height),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
-    const context=canvas.getContext('2d',{alpha:false});if(!context)throw new Error('Não foi possível preparar uma miniatura.');
-    context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const jpeg=await new Promise((res,rej)=>canvas.toBlob(value=>value?.size?res(value):rej(new Error('Não foi possível preparar uma miniatura.')),'image/jpeg',0.62));
-    const base64=await new Promise((res,rej)=>{const reader=new FileReader();reader.onload=()=>res(String(reader.result));reader.onerror=()=>rej(new Error('Não foi possível ler uma foto.'));reader.readAsDataURL(jpeg)});
-    resolve({base64,width:canvas.width,height:canvas.height})
-   }finally{bitmap.close?.()}
-  }catch(error){reject(error)}
- })
-}
-function exportImageExtent(image,maxWidth,maxHeight){const scale=Math.min(maxWidth/image.width,maxHeight/image.height);return{width:Math.max(1,image.width*scale),height:Math.max(1,image.height*scale)}}
 async function exportPhotoSources(entity,records){
  const ids=records.map(record=>record.id),byId=new Map(ids.map(id=>[String(id),[]])),pageSize=500;
  const readPages=async(makeQuery,add)=>{
@@ -3317,12 +3293,16 @@ async function exportPhotoSources(entity,records){
   const photos=normalizeRecordPhotos(sources,record.photo_path);
   photosByRecord.set(String(record.id),photos);for(const photo of photos)uniquePaths.add(String(photo.photo_path))
  }
- const urls=await galleryPhotoUrls([...uniquePaths]),missingPaths=[...uniquePaths].filter(path=>!urls.get(path));
- return{photosByRecord,urls,paths:[...uniquePaths],missingPaths}
+ // A exportação precisa apenas dos caminhos das fotos. Não baixa imagens nem cria URLs de visualização.
+ return{photosByRecord,paths:[...uniquePaths]}
 }
 async function exportPhotoLinks(paths,expiresIn=604800){
  const unique=[...new Set((paths||[]).filter(Boolean).map(String))],links=new Map(),privatePaths=[];
- for(const path of unique){const external=externalPhotoUrl(path);if(external)links.set(path,external);else privatePaths.push(path)}
+ for(const path of unique){
+  const driveId=drivePhotoId(path);if(driveId){links.set(path,'https://drive.google.com/file/d/'+encodeURIComponent(driveId)+'/view');continue}
+  const external=externalPhotoUrl(path);if(external){links.set(path,external);continue}
+  privatePaths.push(path)
+ }
  const batches=[];for(let offset=0;offset<privatePaths.length;offset+=100)batches.push(privatePaths.slice(offset,offset+100));
  let batchIndex=0;
  await Promise.all(Array.from({length:Math.min(4,batches.length)},async()=>{
@@ -3352,8 +3332,8 @@ async function exportRecords(entity,button){
    const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize
   }
   if(!rows.length){toast('Não há cadastros ativos para exportar nesta cidade.');return}
-  setExportProgress(button,'Localizando fotos…',null);
-  const {photosByRecord,urls,missingPaths=[]}=await exportPhotoSources(entity,rows);
+  setExportProgress(button,'Identificando fotos e preparando links…',null);
+  const {photosByRecord,paths=[]}=await exportPhotoSources(entity,rows);
   const module=await import('exceljs'),Workbook=module.Workbook||module.default?.Workbook;if(!Workbook)throw new Error('O gerador de planilhas não ficou disponível.');
   const workbook=new Workbook();workbook.creator='Cadastro Criminal';workbook.subject='Exportação de cadastros por cidade';workbook.created=new Date();workbook.modified=new Date();
   workbook.views=[{x:0,y:0,width:18000,height:9000,firstSheet:0,activeTab:0}];
@@ -3362,56 +3342,48 @@ async function exportRecords(entity,button){
   const columns=isPeople?peopleColumns:vehicleColumns;
   const title=isPeople?'CADASTRO DE INDIVÍDUOS':'CADASTRO DE VEÍCULOS';
   const photoList=record=>{const seen=new Set();return(photosByRecord.get(String(record.id))||[]).filter(photo=>{const path=String(photo.photo_path||'');if(!path||seen.has(path))return false;seen.add(path);return true})};
-  const imageIds=new Map(),imageData=new Map(),failedPhotoPaths=new Set(missingPaths),photos=rows.flatMap(record=>photoList(record).map((photo,index)=>({record,photo,index}))),uniquePhotoItems=[...new Map(photos.map(entry=>[String(entry.photo.photo_path),entry])).values()];
-  let cachedThumbnailCount=0;
-  for(let photoOffset=0;photoOffset<uniquePhotoItems.length;photoOffset+=8){
-   const batch=uniquePhotoItems.slice(photoOffset,photoOffset+8);
-   await Promise.all(batch.map(async entry=>{
-    const path=String(entry.photo.photo_path);if(imageIds.has(path)||failedPhotoPaths.has(path))return;
-    try{
-     const cacheKey=cardPhotoCacheKey(path,'thumb');
-     const cachedThumbnail=cacheKey?await readCachedPhoto(cacheKey,'card_thumbnails'):null;
-     if(cachedThumbnail?.size&&String(cachedThumbnail.type||'').startsWith('image/'))cachedThumbnailCount++;
-     const image=await exportImageData(urls.get(path),cachedThumbnail);
-     const imageId=workbook.addImage({base64:image.base64,extension:'jpeg'});imageIds.set(path,imageId);imageData.set(path,image)
-    }catch{failedPhotoPaths.add(path)}
-   }));
-   setExportProgress(button,'Preparando fotos '+Math.min(photoOffset+batch.length,uniquePhotoItems.length).toLocaleString('pt-BR')+' / '+uniquePhotoItems.length.toLocaleString('pt-BR')+' · '+cachedThumbnailCount.toLocaleString('pt-BR')+' em cache…',uniquePhotoItems.length?10+Math.min(1,(photoOffset+batch.length)/uniquePhotoItems.length)*50:60)
-  }
-  const photoLinks=await exportPhotoLinks([...imageIds.keys()]);
-  const availablePhotos=new Map(rows.map(record=>{const list=photoList(record).filter(photo=>imageIds.has(String(photo.photo_path)));const cover=list.find(photo=>photo.is_cover)||list[0]||null;return[String(record.id),{cover,additional:list.filter(photo=>photo!==cover)}]}));
-  const maxAdditional=Math.max(0,...[...availablePhotos.values()].map(value=>value.additional.length));
-  const photoHeaders=Array.from({length:maxAdditional},(_,index)=>'Foto adicional '+(index+2));
+  const photos=rows.flatMap(record=>photoList(record).map((photo,index)=>({record,photo,index}))),uniquePhotoPaths=[...new Set(photos.map(entry=>String(entry.photo.photo_path)).filter(Boolean))];
+  setExportProgress(button,'Gerando links das fotos…',12);
+  const photoLinks=await exportPhotoLinks(uniquePhotoPaths);
+  const availablePhotos=new Map(rows.map(record=>[String(record.id),photoList(record)]));
+  const maxAdditional=Math.max(0,...[...availablePhotos.values()].map(value=>Math.max(0,value.length-1)));
+  const photoHeaders=Array.from({length:maxAdditional},(_,index)=>'Link da foto adicional '+(index+2));
   const allHeaders=[...columns,...photoHeaders];
-  const sheet=workbook.addWorksheet(isPeople?'Indivíduos':'Veículos',{properties:{tabColor:{argb:'FF50595E'},defaultRowHeight:76},views:[{state:'frozen',ySplit:4,xSplit:1,topLeftCell:'B5',activeCell:'B5',showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  const sheet=workbook.addWorksheet(isPeople?'Indivíduos':'Veículos',{properties:{tabColor:{argb:'FF50595E'},defaultRowHeight:30},views:[{state:'frozen',ySplit:4,xSplit:1,topLeftCell:'B5',activeCell:'B5',showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
   const applyHeading=(headers,info)=>{
    sheet.mergeCells(1,1,1,headers.length);sheet.getCell(1,1).value=title;sheet.getCell(1,1).font={name:'Aptos Display',size:18,bold:true,color:{argb:'FFFFFFFF'}};sheet.getCell(1,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF303A3F'}};sheet.getCell(1,1).alignment={vertical:'middle'};sheet.getRow(1).height=36;
    sheet.mergeCells(2,1,2,headers.length);sheet.getCell(2,1).value=info;sheet.getCell(2,1).font={name:'Aptos',size:10,color:{argb:'FF4B555A'}};sheet.getCell(2,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F3F4'}};sheet.getRow(2).height=24;
-   sheet.mergeCells(3,1,3,headers.length);sheet.getCell(3,1).value='Cada cadastro ocupa uma única linha; todas as fotos ficam nesta aba. Clique em uma foto para abrir o original privado (link válido por 7 dias). Dados limitados à cidade selecionada.';sheet.getCell(3,1).font={name:'Aptos',size:9,italic:true,color:{argb:'FF687378'}};sheet.getRow(3).height=20;
+   sheet.mergeCells(3,1,3,headers.length);sheet.getCell(3,1).value='As fotos são disponibilizadas por links clicáveis. Links do Google Drive exigem permissão de acesso; links privados do sistema expiram em 7 dias. Dados limitados à cidade selecionada.';sheet.getCell(3,1).font={name:'Aptos',size:9,italic:true,color:{argb:'FF687378'}};sheet.getRow(3).height=30;
    const heading=sheet.getRow(4);heading.values=headers;heading.height=30;heading.eachCell(cell=>{cell.font={name:'Aptos',size:10,bold:true,color:{argb:'FFFFFFFF'}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF50595E'}};cell.alignment={vertical:'middle',horizontal:'left',wrapText:true};cell.border={bottom:{style:'medium',color:{argb:'FF21865A'}}}});
   };
   const created=new Date().toLocaleString('pt-BR'),info='Cidade: '+cityName+'  •  Registros: '+rows.length.toLocaleString('pt-BR')+'  •  Exportado em: '+created;
   applyHeading(allHeaders,info);
-  const recordWidths=isPeople?[13,30,19,20,18,22,16,36,36,36,48,36,28,36,22,22]:[13,16,24,30,20,50,22,22];
-  sheet.columns=allHeaders.map((header,index)=>({header,key:'c'+index,width:index<recordWidths.length?(recordWidths[index]||20):14,style:{font:{name:'Aptos',size:10,color:{argb:'FF1D2529'}},alignment:{vertical:'middle',wrapText:true}}}));
+  const recordWidths=isPeople?[22,30,19,20,18,22,16,36,36,36,48,36,28,36,22,22]:[22,16,24,30,20,50,22,22];
+  sheet.columns=allHeaders.map((header,index)=>({header,key:'c'+index,width:index<recordWidths.length?(recordWidths[index]||20):26,style:{font:{name:'Aptos',size:10,color:{argb:'FF1D2529'}},alignment:{vertical:'middle',wrapText:true}}}));
   sheet.getColumn(1).numFmt='@';
-  setExportProgress(button,'Montando linhas da planilha…',60);
+  setExportProgress(button,'Montando linhas da planilha…',30);
+  let linkedPhotoCount=0,missingPhotoCount=0;
+  const setPhotoLink=(cell,path)=>{
+   const url=photoLinks.get(String(path||''));if(!url){cell.value=path?'Link indisponível':'Sem foto';missingPhotoCount+=path?1:0;return}
+   cell.value={text:'Abrir foto',hyperlink:url,tooltip:'Abrir foto original. Acesso sujeito às permissões do arquivo.'};
+   cell.font={name:'Aptos',size:10,color:{argb:'FF0563C1'},underline:true};
+   linkedPhotoCount++;
+  };
   for(let index=0;index<rows.length;index++){
-   const record=rows[index],photosForRecord=availablePhotos.get(String(record.id))||{cover:null,additional:[]},cover=photosForRecord.cover,base=isPeople?[
+   const record=rows[index],recordPhotos=availablePhotos.get(String(record.id))||[],cover=recordPhotos[0]||null,base=isPeople?[
     '',record.full_name,formatCpf(record.cpf_digits),record.rg,record.registration,record.alias,exportBirthday(record.birthday),record.address_primary,record.address_secondary,Array.isArray(record.additional_addresses)?record.additional_addresses.join(' | '):record.additional_addresses,record.notes,record.occurrence_notes,record.occurrence_reference,record.characteristics,exportDate(record.created_at),exportDate(record.updated_at)
    ]:['',record.plate,record.make,record.model,record.color,record.notes,exportDate(record.created_at),exportDate(record.updated_at)];
-   const row=sheet.addRow([...base,...Array(maxAdditional).fill('')]);row.height=76;
+   const row=sheet.addRow([...base,...Array(maxAdditional).fill('')]);
    if(isPeople){row.getCell(3).numFmt='@';row.getCell(4).numFmt='@'}else row.getCell(2).numFmt='@';
-   const addPhotoImage=(rawPath,column,rowIndex)=>{const path=String(rawPath),image=imageData.get(path);if(!image)return;const options={tl:{col:column,row:rowIndex},ext:exportImageExtent(image,64,68)},hyperlink=photoLinks.get(path);if(hyperlink)options.hyperlinks={hyperlink,tooltip:'Abrir foto original · link privado válido por 7 dias'};sheet.addImage(imageIds.get(path),options)};
-   if(cover)addPhotoImage(cover.photo_path,0,index+4);else row.getCell(1).value='Sem foto';
-   photosForRecord.additional.forEach((photo,photoIndex)=>addPhotoImage(photo.photo_path,columns.length+photoIndex,index+4));
+   setPhotoLink(row.getCell(1),cover?.photo_path);
+   recordPhotos.slice(1).forEach((photo,photoIndex)=>setPhotoLink(row.getCell(columns.length+photoIndex+1),photo.photo_path));
+   if(index%25===0||index===rows.length-1)setExportProgress(button,'Montando linhas da planilha '+(index+1).toLocaleString('pt-BR')+' / '+rows.length.toLocaleString('pt-BR')+'…',30+Math.round((index+1)/rows.length*60));
   }
-  const includedPhotoCount=photos.filter(entry=>imageIds.has(String(entry.photo.photo_path))).length,skippedPhotoCount=photos.length-includedPhotoCount;
   sheet.autoFilter='A4:'+sheet.getColumn(allHeaders.length).letter+Math.max(4,sheet.rowCount);
-  sheet.getCell(1,1).note='Exportação gerada pelo Cadastro Criminal. A capa e as fotos adicionais estão na mesma linha. Clique em uma imagem para abrir o original privado; o link vale por 7 dias.';
+  sheet.getCell(1,1).note='Exportação gerada pelo Cadastro Criminal. Clique em “Abrir foto” para acessar a imagem original. Links privados do sistema têm validade de 7 dias; links do Google Drive seguem as permissões do arquivo.';
   setExportProgress(button,'Gerando arquivo Excel…',92);
   const buffer=await workbook.xlsx.writeBuffer({zip:{compression:'STORE',streamFiles:true}}),blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  showExportDownload(blob,downloadName,rows.length.toLocaleString('pt-BR')+' cadastro(s) · '+includedPhotoCount.toLocaleString('pt-BR')+' foto(s) incluídas · '+photoLinks.size.toLocaleString('pt-BR')+' com link para original (7 dias) · '+skippedPhotoCount.toLocaleString('pt-BR')+' não carregadas');
+  showExportDownload(blob,downloadName,rows.length.toLocaleString('pt-BR')+' cadastro(s) · '+linkedPhotoCount.toLocaleString('pt-BR')+' link(s) de foto · '+missingPhotoCount.toLocaleString('pt-BR')+' foto(s) sem link disponível');
   toast('Planilha pronta. Toque em “Baixar planilha” para salvar sem sair do aplicativo.');
  }catch(error){toast('Não foi possível concluir a exportação completa: '+msg(error))}
  finally{exportInProgress=false;document.querySelector('[data-export-progress]')?.remove();if(button?.isConnected){button.disabled=false;button.textContent=oldText||'⇩ Exportar planilha'}}
