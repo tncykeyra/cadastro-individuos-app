@@ -66,10 +66,10 @@ test('layout da aba Usuários mantém todas as seções e controles funcionais',
 test('ícone SENATRAN usa marca SVG própria e é renderizado nos menus lateral e inferior', () => {
   assert.match(main, /senatran-shield-frame/);
   assert.match(main, /senatran-face/);
-  assert.match(main, /<text class="senatran-logo-text"/);
+  assert.match(main, /<path class=\"senatran-face\"/);
   assert.match(main, /<span class="nav-icon">'\+iconHtml\+'<\/span>/);
   assert.match(sidebar, /<IconMarkup html=\{item\.iconHtml\}\/>/);
-  assert.match(styles, /\.app-icon-senatran \.senatran-logo-tile\{fill:#f4c400;stroke:none\}/);
+  assert.match(styles, /\.app-icon-senatran \.senatran-shield-frame\{fill:#f4c400;stroke:none\}/);
   assert.match(styles, /\.react-sidebar-icon \.app-icon-senatran\{display:block/);
   assert.match(styles, /\.bottom-nav .nav-item\[data-page="senatran"\] \.app-icon-senatran\{display:block/);
 });
