@@ -3299,7 +3299,7 @@ async function exportPhotoSources(entity,records){
 async function exportPhotoLinks(paths,expiresIn=604800){
  const unique=[...new Set((paths||[]).filter(Boolean).map(String))],links=new Map(),privatePaths=[];
  for(const path of unique){
-  const driveId=drivePhotoId(path);if(driveId){links.set(path,'https://drive.google.com/uc?export=view&id='+encodeURIComponent(driveId)');continue}
+  const driveId=drivePhotoId(path);if(driveId){links.set(path,'https://drive.google.com/uc?export=view&id='+encodeURIComponent(driveId));continue}
   const external=externalPhotoUrl(path);if(external){links.set(path,external);continue}
   privatePaths.push(path)
  }
