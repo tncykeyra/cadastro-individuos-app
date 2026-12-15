@@ -43,6 +43,7 @@ async function processOcrFiles(...args){
 }
 
 const APP_VERSION=String(packageJson.version||'0.0').replace(/\.0$/,'');
+// Ícone SENATRAN vetorial integrado aos menus lateral e inferior; sem dependência de imagem externa.
 const config={url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_ANON_KEY};
 const ExternalAppLauncher=registerPlugin('ExternalAppLauncher');
 const appIconUrl=import.meta.env.BASE_URL+'icon.svg?v=10';
