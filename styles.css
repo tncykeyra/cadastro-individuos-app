@@ -3236,3 +3236,7 @@ body.readonly-viewer .record-edit-actions {
 .export-progress-value{align-self:flex-end;font-size:12px;font-weight:700;color:var(--muted,#626b70);font-variant-numeric:tabular-nums}
 @keyframes export-progress-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}
 @media(prefers-reduced-motion:reduce){.export-progress-fill{transition:none}.export-progress-fill.is-indeterminate{animation:none;width:55%}}
+
+/* Feedback visual durante a preparação e abertura do compartilhamento do PDF. */
+[data-record-pdf][aria-busy="true"]{opacity:.78;cursor:progress;pointer-events:none}
+[data-record-pdf][aria-busy="true"] .people-share-button-label{white-space:nowrap}
