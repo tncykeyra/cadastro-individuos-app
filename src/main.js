@@ -3255,11 +3255,16 @@ function showExportDownload(blob,fileName,summary){
  });
  document.body.append(notice)
 }
-function exportImageData(url){
+function exportImageData(url,cachedBlob=null){
  return new Promise(async(resolve,reject)=>{
   try{
-   const response=await fetch(url,{mode:'cors',credentials:'omit'});if(!response.ok)throw new Error('Uma foto vinculada não pôde ser baixada com acesso privado.');
-   const blob=await response.blob();if(!blob.size)throw new Error('Uma foto vinculada está vazia.');
+   let blob=cachedBlob;
+   if(!blob||!blob.size||!String(blob.type||'').startsWith('image/')){
+    if(!url)throw new Error('Uma foto vinculada não possui miniatura em cache nem endereço de acesso.');
+    const response=await fetch(url,{mode:'cors',credentials:'omit'});if(!response.ok)throw new Error('Uma foto vinculada não pôde ser baixada com acesso privado.');
+    blob=await response.blob();
+   }
+   if(!blob.size)throw new Error('Uma foto vinculada está vazia.');
    const bitmap=typeof createImageBitmap==='function'?await createImageBitmap(blob):await new Promise((res,rej)=>{const image=new Image(),objectUrl=URL.createObjectURL(blob);image.onload=()=>{URL.revokeObjectURL(objectUrl);res(image)};image.onerror=()=>{URL.revokeObjectURL(objectUrl);rej(new Error('Uma foto vinculada está em formato não compatível.'))};image.src=objectUrl});
    try{
     const width=Number(bitmap.width||bitmap.naturalWidth),height=Number(bitmap.height||bitmap.naturalHeight);if(!width||!height)throw new Error('Uma foto vinculada não tem dimensões válidas.');
@@ -3350,13 +3355,20 @@ async function exportRecords(entity,button){
   const title=isPeople?'CADASTRO DE INDIVÍDUOS':'CADASTRO DE VEÍCULOS';
   const photoList=record=>{const seen=new Set();return(photosByRecord.get(String(record.id))||[]).filter(photo=>{const path=String(photo.photo_path||'');if(!path||seen.has(path))return false;seen.add(path);return true})};
   const imageIds=new Map(),imageData=new Map(),failedPhotoPaths=new Set(missingPaths),photos=rows.flatMap(record=>photoList(record).map((photo,index)=>({record,photo,index}))),uniquePhotoItems=[...new Map(photos.map(entry=>[String(entry.photo.photo_path),entry])).values()];
+  let cachedThumbnailCount=0;
   for(let photoOffset=0;photoOffset<uniquePhotoItems.length;photoOffset+=8){
    const batch=uniquePhotoItems.slice(photoOffset,photoOffset+8);
    await Promise.all(batch.map(async entry=>{
     const path=String(entry.photo.photo_path);if(imageIds.has(path)||failedPhotoPaths.has(path))return;
-    try{const image=await exportImageData(urls.get(path));const imageId=workbook.addImage({base64:image.base64,extension:'jpeg'});imageIds.set(path,imageId);imageData.set(path,image)}catch{failedPhotoPaths.add(path)}
+    try{
+     const cacheKey=cardPhotoCacheKey(path,'thumb');
+     const cachedThumbnail=cacheKey?await readCachedPhoto(cacheKey,'card_thumbnails'):null;
+     if(cachedThumbnail?.size&&String(cachedThumbnail.type||'').startsWith('image/'))cachedThumbnailCount++;
+     const image=await exportImageData(urls.get(path),cachedThumbnail);
+     const imageId=workbook.addImage({base64:image.base64,extension:'jpeg'});imageIds.set(path,imageId);imageData.set(path,image)
+    }catch{failedPhotoPaths.add(path)}
    }));
-   setExportProgress(button,'Preparando fotos '+Math.min(photoOffset+batch.length,uniquePhotoItems.length).toLocaleString('pt-BR')+' / '+uniquePhotoItems.length.toLocaleString('pt-BR')+'…')
+   setExportProgress(button,'Preparando fotos '+Math.min(photoOffset+batch.length,uniquePhotoItems.length).toLocaleString('pt-BR')+' / '+uniquePhotoItems.length.toLocaleString('pt-BR')+' · '+cachedThumbnailCount.toLocaleString('pt-BR')+' em cache…')
   }
   const photoLinks=await exportPhotoLinks([...imageIds.keys()]);
   const availablePhotos=new Map(rows.map(record=>{const list=photoList(record).filter(photo=>imageIds.has(String(photo.photo_path)));const cover=list.find(photo=>photo.is_cover)||list[0]||null;return[String(record.id),{cover,additional:list.filter(photo=>photo!==cover)}]}));
