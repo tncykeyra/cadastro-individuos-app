@@ -32,9 +32,9 @@ test('ordem salva de menus elimina identificadores duplicados sem perder serviç
 
 test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé inferior', () => {
   assert.match(main, /const SENATRAN_MENU_ITEM=\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
-  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
-  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
-  assert.match(main, /SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\];/);
+  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM\)/);
+  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM\)/);
+  assert.match(main, /SENATRAN_MENU_ITEM\];/);
   assert.match(main, /data-open-senatran="true"/);
   assert.match(main, /senatranPlacementMigrationKey/);
   assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
@@ -42,16 +42,10 @@ test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé 
   assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran/);
 });
 
-test('Muralha Connect pode ser organizado no menu lateral ou no rodapé e mantém seção integrada', () => {
-  assert.match(main, /const MURALHA_MENU_ITEM=\['muralha','Muralha Connect','SISTEMAS INTEGRADOS'\]/);
-  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
-  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM,MURALHA_MENU_ITEM\)/);
-  assert.match(main, /data-open-muralha="true"/);
-  assert.match(main, /muralhaPlacementMigrationKey/);
-  assert.match(main, /uiIcon\('muralha'\)/);
-  assert.match(styles, /data-page="muralha"\] \.app-icon-muralha/);
+test('Muralha Connect não aparece nos menus nem mantém código de abertura', () => {
+  assert.doesNotMatch(main, /Muralha Connect|MURALHA|muralha|data-open-muralha|openMuralha/);
+  assert.doesNotMatch(styles, /data-page="muralha"|app-icon-muralha/);
 });
-
 test('layout da aba Usuários mantém todas as seções e controles funcionais', () => {
   assert.match(main, /team-workspace/);
   for (const feature of ['authorize','authorized','users','identity','localAdmins','data-team-tab','data-role-user','data-delete-user','data-authorized-role','data-edit-google-access','data-revoke-google','data-identity-review','data-vehicle-plate-review']) {
