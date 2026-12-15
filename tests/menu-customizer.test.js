@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
 
 test('personalização de menus suporta arraste por toque no Android e mantém setas acessíveis', () => {
   assert.match(main, /data-menu-drag-handle/);
@@ -67,7 +68,7 @@ test('ícone SENATRAN usa marca SVG própria e é renderizado nos menus lateral 
   assert.match(main, /senatran-logo-text/);
   assert.match(main, /<text class="senatran-logo-text"/);
   assert.match(main, /<span class="nav-icon">'\+iconHtml\+'<\/span>/);
-  assert.match(main, /<IconMarkup html=\{item\.iconHtml\}\/>/);
+  assert.match(sidebar, /<IconMarkup html=\{item\.iconHtml\}\/>/);
   assert.match(styles, /\.app-icon-senatran \.senatran-logo-tile\{fill:#f4c400;stroke:none\}/);
   assert.match(styles, /\.react-sidebar-icon \.app-icon-senatran\{display:block/);
   assert.match(styles, /\.bottom-nav .nav-item\[data-page="senatran"\] \.app-icon-senatran\{display:block/);
