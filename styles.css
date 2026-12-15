@@ -3212,3 +3212,9 @@ body.readonly-viewer .record-edit-actions {
     grid-column:auto;
   }
 }
+
+/* Marca vetorial SENATRAN: bloco amarelo e assinatura tipográfica, sem arquivo externo. */
+.app-icon-senatran .senatran-logo-tile{fill:#f4c400;stroke:none}
+.app-icon-senatran .senatran-logo-text{fill:#171717;stroke:none;font-family:Arial,sans-serif}
+.react-sidebar-icon .app-icon-senatran{display:block;width:20px;height:20px;max-width:20px;max-height:20px;flex:0 0 20px}
+.bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran{display:block;width:1.22em;height:1.22em;flex:0 0 1.22em}
