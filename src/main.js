@@ -203,7 +203,8 @@ function nav(){
   try{savedBottomItems=JSON.parse(localStorage.getItem(bottomPreferenceKey)||'[]')}catch{}
   try{savedSideItems=JSON.parse(localStorage.getItem(sidePreferenceKey)||'[]')}catch{}
   const senatranPlacementMigrationKey='cadastro-menu-senatran-placement-v1:'+menuUserId;
-  if(localStorage.getItem(senatranPlacementMigrationKey)!=='true'){
+  let senatranPlacementMigrated=false;try{senatranPlacementMigrated=localStorage.getItem(senatranPlacementMigrationKey)==='true'}catch{senatranPlacementMigrated=true}
+  if(!senatranPlacementMigrated){
     if(Array.isArray(savedSideItems)&&savedSideItems.length&&!savedSideItems.includes('senatran')&&!(Array.isArray(savedBottomItems)&&savedBottomItems.includes('senatran'))){savedSideItems.push('senatran');try{localStorage.setItem(sidePreferenceKey,JSON.stringify(savedSideItems))}catch{}}
     try{localStorage.setItem(senatranPlacementMigrationKey,'true')}catch{}
   }
