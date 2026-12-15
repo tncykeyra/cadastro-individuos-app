@@ -2922,6 +2922,11 @@ body.readonly-viewer .record-edit-actions {
 .menu-customizer-feedback{min-height:1.3em}
 @media(max-width:680px){.menu-customizer-grid{grid-template-columns:1fr}.menu-customizer-available-list{grid-template-columns:1fr}.menu-customizer-item{flex-wrap:wrap}.menu-customizer-name{min-width:calc(100% - 48px)}.menu-customizer-add{min-height:36px}.menu-customizer-reorder{margin-left:auto}}
 
+/* Identidade visual do atalho SENATRAN no rodapé e categoria no organizador de menus. */
+.menu-customizer-category{display:block;margin-top:2px;color:var(--muted,#68747b);font-size:.62rem;font-weight:800;letter-spacing:.09em;line-height:1.2}
+.bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran{width:1.22em;height:1.22em}
+.bottom-nav .nav-item[data-page="senatran"] .app-icon-senatran g{stroke-width:2}
+
 /* Navegação inferior: manter todos os rótulos em uma única linha, sem cortar Produtividade. */
 .bottom-nav .nav-item{flex:1 1 0;min-width:0;max-width:none;padding:6px 2px;font-size:clamp(.55rem,2.7vw,.74rem);white-space:nowrap;overflow:visible;}
 .bottom-nav .nav-item>span:last-child{display:block;white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.025em;}
