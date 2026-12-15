@@ -3395,7 +3395,8 @@ async function exportRecords(entity,button){
   const recordWidths=isPeople?[13,30,19,20,18,22,16,36,36,36,48,36,28,36,22,22]:[13,16,24,30,20,50,22,22];
   sheet.columns=allHeaders.map((header,index)=>({header,key:'c'+index,width:index<recordWidths.length?(recordWidths[index]||20):14,style:{font:{name:'Aptos',size:10,color:{argb:'FF1D2529'}},alignment:{vertical:'middle',wrapText:true}}}));
   sheet.getColumn(1).numFmt='@';
-  setExportProgress(button,'Montando linhas da planilha…',60);\n  for(let index=0;index<rows.length;index++){
+  setExportProgress(button,'Montando linhas da planilha…',60);
+  for(let index=0;index<rows.length;index++){
    const record=rows[index],photosForRecord=availablePhotos.get(String(record.id))||{cover:null,additional:[]},cover=photosForRecord.cover,base=isPeople?[
     '',record.full_name,formatCpf(record.cpf_digits),record.rg,record.registration,record.alias,exportBirthday(record.birthday),record.address_primary,record.address_secondary,Array.isArray(record.additional_addresses)?record.additional_addresses.join(' | '):record.additional_addresses,record.notes,record.occurrence_notes,record.occurrence_reference,record.characteristics,exportDate(record.created_at),exportDate(record.updated_at)
    ]:['',record.plate,record.make,record.model,record.color,record.notes,exportDate(record.created_at),exportDate(record.updated_at)];
