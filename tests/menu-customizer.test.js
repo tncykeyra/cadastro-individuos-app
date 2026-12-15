@@ -38,7 +38,7 @@ test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé 
   assert.match(main, /senatranPlacementMigrationKey/);
   assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
   assert.match(main, /menu-customizer-category/);
-  assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran-image/);
+  assert.match(styles, /\.bottom-nav \.nav-item\[data-page="senatran"\] \.app-icon-senatran/);
 });
 
 test('Muralha Connect pode ser organizado no menu lateral ou no rodapé e mantém seção integrada', () => {
