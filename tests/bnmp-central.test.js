@@ -18,6 +18,16 @@ test('Central BNMP abre o portal oficial no PWA e no navegador integrado do APK'
   assert.match(component, /Abrir em nova aba/);
 });
 
+
+test('No PWA, a seleção de Pesquisa BNMP abre o portal oficial em nova aba sem alterar a navegação do aplicativo', () => {
+  assert.match(appSource, /const BNMP_PORTAL_URL='https:\/\/portalbnmp\.cnj\.jus\.br\/#\/pesquisa-peca'/);
+  assert.match(appSource, /p\?\.dataset\.page==='bnmp'&&!Capacitor\.isNativePlatform\(\)/);
+  assert.match(appSource, /window\.open\(BNMP_PORTAL_URL,'_blank'\)/);
+  assert.match(appSource, /bnmpTab\.opener=null/);
+  assert.match(appSource, /if\(p\?\.dataset\.page==='bnmp'&&!Capacitor\.isNativePlatform\(\)\)[\s\S]*?return\}if\(p\)\{/);
+  assert.match(component, /Browser\.open\(\{\s*url:\s*PORTAL_URL/);
+});
+
 test('Central BNMP mantém CAPTCHA e pesquisa sob controle manual do operador', () => {
   assert.match(component, /Faça o CAPTCHA e confirme os dados diretamente no portal/);
   assert.match(component, /não automatiza pesquisas/);
