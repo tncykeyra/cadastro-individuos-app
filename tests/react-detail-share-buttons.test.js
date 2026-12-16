@@ -15,7 +15,7 @@ test('ficha do indivíduo possui botão compartilhar com ícone SVG acessível',
   assert.doesNotMatch(person, /const sharePerson = async/);
   assert.doesNotMatch(person, /onClick=\{sharePerson\}/);
   assert.match(main, /generateRecordPdf\(entity,id,updateProgress\)/);
-  assert.match(person, /aria-label="Compartilhar ficha do indivíduo"/);
+  assert.match(person, /aria-label="Gerar e compartilhar ficha do indivíduo"/);
   assert.match(person, /className="detail-share-icon"/);
   assert.match(person, /people-share-button-label/);
 });
