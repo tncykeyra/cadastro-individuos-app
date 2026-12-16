@@ -11,11 +11,10 @@ const [person, vehicle, styles, main] = await Promise.all([
 
 test('ficha do indivíduo possui botão compartilhar com ícone SVG acessível', () => {
   assert.match(person, /className="people-share-button"/);
-  assert.match(person, /onShare,onAddWarrant,onClose\}\)/);
-  assert.match(person, /const sharePerson = async/);
-  assert.match(person, /await onShare\(person\.id\)/);
-  assert.match(person, /onClick=\{sharePerson\}/);
-  assert.match(main, /onShare:id=>generateRecordPdf\('people',id\)/);
+  assert.match(person, /data-record-pdf=\{['\"]people:/);
+  assert.doesNotMatch(person, /const sharePerson = async/);
+  assert.doesNotMatch(person, /onClick=\{sharePerson\}/);
+  assert.match(main, /generateRecordPdf\(entity,id,updateProgress\)/);
   assert.match(person, /aria-label="Compartilhar ficha do indivíduo"/);
   assert.match(person, /className="detail-share-icon"/);
   assert.match(person, /people-share-button-label/);
