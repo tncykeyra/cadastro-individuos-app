@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
+import { installAndroidTextInputSupport } from './android-input-compat.js';
 import { checkNativeAppUpdate, startNativeAppUpdateChecks } from './native-updater.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
@@ -46,6 +47,7 @@ const APP_VERSION=String(packageJson.version||'0.0').replace(/\.0$/,'');
 // Distintivo policial vetorial baseado na imagem fornecida pelo usuário.
 // Release 2.54.5: corrigir as validações do distintivo SVG SENATRAN.
 const config={url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_ANON_KEY};
+if(Capacitor.isNativePlatform()) installAndroidTextInputSupport();
 const ExternalAppLauncher=registerPlugin('ExternalAppLauncher');
 const appIconUrl=import.meta.env.BASE_URL+'icon.svg?v=10';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3961,7 +3963,7 @@ async function openVehicle(id,restoring=false){
     await loadPage();
   }
 }
-async function copyToClipboard(value,message){try{await navigator.clipboard.writeText(value);toast(message)}catch{const input=document.createElement('textarea');input.value=value;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();toast(copied?message:'Não foi possível copiar automaticamente.')}} 
+async function copyToClipboard(value,message){const text=String(value??'');const previous=document.activeElement;const selection=window.getSelection?.();const savedRange=selection&&selection.rangeCount?selection.getRangeAt(0).cloneRange():null;const input=document.createElement('textarea');input.value=text;input.setAttribute('aria-hidden','true');input.setAttribute('autocorrect','off');input.setAttribute('spellcheck','false');input.style.position='fixed';input.style.left='0';input.style.top='0';input.style.width='2px';input.style.height='2px';input.style.padding='0';input.style.border='0';input.style.opacity='0.01';input.style.fontSize='16px';document.body.append(input);input.focus({preventScroll:true});input.select();input.setSelectionRange(0,input.value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}input.remove();if(savedRange&&selection){try{selection.removeAllRanges();selection.addRange(savedRange)}catch{}}if(previous?.isConnected)try{previous.focus({preventScroll:true})}catch{}if(!copied&&navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text);copied=true}catch{}}toast(copied?message:'Não foi possível copiar. Mantenha o texto pressionado e use Copiar.');return copied} 
 function generateTemporaryPassword(){const groups=['ABCDEFGHJKLMNPQRSTUVWXYZ','abcdefghijkmnopqrstuvwxyz','23456789','!@#$%'];const alphabet=groups.join('');const bytes=crypto.getRandomValues(new Uint8Array(36));const chars=groups.map((group,index)=>group[bytes[index]%group.length]);for(let i=4;i<20;i++)chars.push(alphabet[bytes[i]%alphabet.length]);for(let i=chars.length-1;i>0;i--){const j=bytes[20+(i%(bytes.length-20))]%(i+1);[chars[i],chars[j]]=[chars[j],chars[i]]}return chars.join('')}
 async function renderCities(){
  if(!isMasterAdmin()){frame('<div class="error-box">Acesso exclusivo ao administrador master.</div>');return}
