@@ -628,7 +628,7 @@ async function renderPeopleWorkspace(contentHtml,view='list',recordId=null,detai
     }else{
       if(peopleReactRoot){peopleReactRoot.unmount();peopleReactRoot=null}
       releaseLegacyPageRoot();peopleReactRoot=createRoot(root);
-      flushSync(()=>peopleReactRoot.render(detailData?React.createElement(PersonDetail,{...detailData,readOnly:isReadOnlyViewer(),onShare:id=>generateRecordPdf('people',id)}):React.createElement(PeopleWorkspace,{contentHtml,view})));
+      flushSync(()=>peopleReactRoot.render(detailData?React.createElement(PersonDetail,{...detailData,readOnly:isReadOnlyViewer()}):React.createElement(PeopleWorkspace,{contentHtml,view})));
       root.focus({preventScroll:true});
       settleLoadedCardPhotos(root);
     }
