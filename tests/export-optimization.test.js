@@ -32,7 +32,7 @@ test('exportação mantém a consulta paginada dos cadastros e das fotos', () =>
 });
 
 test('versão do aplicativo é incrementada para gerar atualização PWA e APK', () => {
-  assert.equal(JSON.parse(pkg).version, '2.54.19');
+  assert.equal(JSON.parse(pkg).version, '2.54.20');
 });
 
 test('exportação exibe barra visual com percentual e progresso indeterminado nas etapas sem total conhecido', () => {
