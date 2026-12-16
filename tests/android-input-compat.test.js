@@ -27,8 +27,7 @@ test('mantém autocorreção desligada em CPF, placa e campos numéricos', () =>
     field({ id: 'cpf' }),
     field({ name: 'placa_veiculo' }),
     field({ inputmode: 'numeric' }),
-    field({ type: 'email' }),
-    field({ type: 'password' })
+    field({ type: 'email' })
   ]) {
     assert.equal(isStructuredField(input), true);
     assert.equal(configureTextInput(input), false);
@@ -37,7 +36,7 @@ test('mantém autocorreção desligada em CPF, placa e campos numéricos', () =>
   }
 });
 
-test('não sobrescreve configuração explícita do formulário', () => {
+test('mantém o campo de senha sem assistência de texto', () => {\n  const input = field({ type: 'password' });\n  assert.equal(configureTextInput(input), false);\n});\n\ntest('não sobrescreve configuração explícita do formulário', () => {
   const input = field({ attrs: { autocomplete: 'given-name', autocapitalize: 'words' } });
   configureTextInput(input);
   assert.equal(input.getAttribute('autocomplete'), 'given-name');
