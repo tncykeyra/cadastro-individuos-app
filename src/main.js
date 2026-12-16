@@ -610,7 +610,7 @@ async function renderPeopleWorkspace(contentHtml,view='list',recordId=null,detai
       if(recordDialogReactRoot){recordDialogReactRoot.unmount();recordDialogReactRoot=null}
       if(personDetailPopupRoot){personDetailPopupRoot.unmount();personDetailPopupRoot=null}
       personDetailPopupRoot=createRoot(root);
-      flushSync(()=>personDetailPopupRoot.render(React.createElement(PersonDetail,{...detailData,modal:true,readOnly:isReadOnlyViewer(),onShare:id=>generateRecordPdf('people',id),onClose:()=>{if(root.open)root.close()}})));
+      flushSync(()=>personDetailPopupRoot.render(React.createElement(PersonDetail,{...detailData,modal:true,readOnly:isReadOnlyViewer(),onClose:()=>{if(root.open)root.close()}})));
       // O botão de fechar também possui um listener nativo em fase de captura.
       // Isso mantém o fechamento funcional mesmo se outro listener React ou
       // delegado da tela interceptar o clique dentro do diálogo compartilhado.
