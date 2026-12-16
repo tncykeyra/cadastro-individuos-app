@@ -41,7 +41,7 @@ function Info({label,value,wide=false,copy}) {
   </section>;
 }
 
-export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,modal=false,canAddWarrant=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',onEdit,onShare,onAddWarrant,onClose}) {
+export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,modal=false,canAddWarrant=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',onEdit,onAddWarrant,onClose}) {
   // O compartilhamento é tratado pelo listener único em fase de captura.
   // Assim, PWA e APK usam o mesmo fluxo e o seletor abre após a geração do PDF.
   const name = person?.full_name || 'Nome não informado';
