@@ -3241,3 +3241,19 @@ body.readonly-viewer .record-edit-actions {
 /* Feedback visual durante a preparação e abertura do compartilhamento do PDF. */
 [data-record-pdf][aria-busy="true"]{opacity:.78;cursor:progress;pointer-events:none}
 [data-record-pdf][aria-busy="true"] .people-share-button-label{white-space:nowrap}
+
+/* Operator proposal comparison: expanded by default, collapsible on demand. */
+.identity-proposal-disclosure{padding:0}
+.identity-proposal-disclosure>summary.identity-proposal-disclosure-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:clamp(14px,2.5vw,20px);list-style:none;cursor:pointer}
+.identity-proposal-disclosure>summary.identity-proposal-disclosure-summary::-webkit-details-marker{display:none}
+.identity-proposal-disclosure-summary>div{display:grid;gap:7px;min-width:0}
+.identity-proposal-disclosure-summary h3{margin:0;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.identity-proposal-disclosure-summary p{margin:0;color:var(--muted);font-size:.84rem;line-height:1.4;overflow-wrap:anywhere}
+.identity-proposal-expand-label{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:8px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font-size:.76rem;font-weight:750}
+.identity-proposal-expand-label:after{content:'+';font-size:1.05rem;font-weight:900}
+.identity-proposal-disclosure[open]>.identity-proposal-disclosure-summary{border-bottom:1px solid #eadfe0}
+.identity-proposal-disclosure[open] .identity-proposal-expand-label:after{content:'−'}
+.identity-proposal-diff-summary{margin:14px clamp(14px,2.5vw,20px) 0;padding:10px 12px;border-radius:10px;background:#f2f5f5;color:var(--ink);font-size:.84rem;line-height:1.45;overflow-wrap:anywhere}
+.identity-proposal-disclosure>.identity-proposal-comparison{margin:14px clamp(14px,2.5vw,20px)}
+.identity-proposal-disclosure>.identity-proposal-actions{padding:0 clamp(14px,2.5vw,20px) clamp(14px,2.5vw,20px)}
+@media(max-width:480px){.identity-proposal-disclosure>summary.identity-proposal-disclosure-summary{align-items:flex-start;flex-direction:column}.identity-proposal-expand-label{align-self:flex-start}}
