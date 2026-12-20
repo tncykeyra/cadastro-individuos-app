@@ -35,6 +35,7 @@ declare
   v_person public.people%rowtype;
   v_value text := left(btrim(coalesce(p_characteristics,'')),5000);
   v_proposal_id uuid;
+  v_requester uuid;
 begin
   if (select auth.uid()) is null or not public.can_use_app() then
     raise exception 'A sessão não está autorizada para enviar sugestões.';
@@ -48,9 +49,12 @@ begin
   if v_person.characteristics is not distinct from v_value then
     raise exception 'As características não tiveram alterações para sugerir.';
   end if;
-  select id into v_proposal_id from public.person_characteristics_change_proposals
+  select id,requested_by into v_proposal_id,v_requester from public.person_characteristics_change_proposals
    where person_id=p_person_id and status='pending' for update;
   if found then
+    if v_requester is distinct from (select auth.uid()) then
+      raise exception 'Já existe uma sugestão pendente para este cadastro. Aguarde a revisão do administrador.';
+    end if;
     update public.person_characteristics_change_proposals
       set current_characteristics=coalesce(v_person.characteristics,''),
           proposed_characteristics=v_value, requested_by=(select auth.uid()),
