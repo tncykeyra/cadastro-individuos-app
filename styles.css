@@ -487,12 +487,13 @@ h1,h2,h3,p,.card-meta,.info-value{overflow-wrap:anywhere}
 .identity-proposal-heading h3{margin:9px 0 4px;font-size:1.05rem;line-height:1.3;overflow-wrap:anywhere}
 .identity-proposal-heading p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.45;overflow-wrap:anywhere}
 .identity-proposal-status{display:inline-flex;align-items:center;min-height:27px;padding:4px 10px;border:1px solid #efc7c9;border-radius:999px;background:#fff1f1;color:#90252d;font-size:.76rem;font-weight:750}
-.identity-proposal-comparison{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:10px;margin:15px 0}
-.identity-proposal-comparison>div:not([aria-hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;padding:12px;border:1px solid #e8ebec;border-radius:12px;background:#f7f8f8;overflow-wrap:anywhere}
-.identity-proposal-comparison>div:not([aria-hidden]):last-child{border-color:#f0d2d4;background:#fff7f7}
-.identity-proposal-comparison>div[aria-hidden]{align-self:center;color:#9a363d;font-weight:800}
-.identity-proposal-comparison span,.identity-proposal-comparison small{color:var(--muted);font-size:.8rem;line-height:1.4}
-.identity-proposal-comparison strong{display:block;max-width:100%;font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}
+.identity-proposal-comparison{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:15px 0}
+.identity-proposal-version{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:14px;border:1px solid #dce2e4;border-radius:12px;background:#f7f8f8;overflow-wrap:anywhere}
+.identity-proposal-version.is-suggestion{border-color:#e8c5c8;background:#fff7f7}
+.identity-proposal-version-label{display:inline-flex;align-items:center;min-height:25px;padding:4px 9px;border-radius:7px;background:#e8edef;color:#35434a;font-size:.72rem;font-weight:800;letter-spacing:.045em}
+.identity-proposal-version.is-suggestion .identity-proposal-version-label{background:#f7e4e5;color:#922e36}
+.identity-proposal-comparison span,.identity-proposal-comparison small{color:var(--muted);font-size:.82rem;line-height:1.45}
+.identity-proposal-comparison strong{display:block;max-width:100%;font-size:.94rem;line-height:1.4;overflow-wrap:anywhere}
 .identity-proposal-comparison small{display:block}
 .identity-proposal-actions{display:flex;flex-wrap:wrap;gap:9px}
 .identity-proposal-actions .button{flex:1 1 170px;min-height:44px;white-space:normal}
