@@ -89,6 +89,7 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
           <Info label="Anotações" value={person.notes} wide/>
           <Info label="Crimes" value={person.occurrence_notes} wide/>
           <Info label="Referência da ocorrência" value={person.occurrence_reference} wide/>
+          <Info label="Características" value={person.characteristics} wide/>
         </div>
         {relationshipsHtml && <div dangerouslySetInnerHTML={{__html:relationshipsHtml}}/>}
         <section className="person-relationships vehicle-relationships">
