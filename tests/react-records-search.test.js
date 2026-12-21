@@ -87,5 +87,5 @@ test('submit da pesquisa no Android usa o valor atual do input e preserva o text
   assert.match(component, /searchInputRef\.current\?\.value \?\? searchValue/);
   assert.match(component, /setSearchValue\(submittedValue\)/);
   assert.match(component, /onSearch\(submittedValue\)/);
-  assert.match(component, /type="submit" className="react-record-search-button"/);
+  assert.match(component, /type="button" className="react-record-search-button" onClick={submitSearch}/);
 });
