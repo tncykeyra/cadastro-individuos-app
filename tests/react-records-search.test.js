@@ -79,3 +79,13 @@ test('paginação mantém Próxima disponível quando a página está cheia e a 
   assert.match(component, /if \(pages <= 1\) return null/);
   assert.match(main, /state\.listTotal=entity==='people'\?Number\(exact\?\.count\?\?pageCountFloor\(visible\)\):Number\(fresh\.count\?\?pageCountFloor\(visible\)\)/);
 });
+
+
+test('submit da pesquisa no Android usa o valor atual do input e preserva o texto', () => {
+  assert.match(component, /searchInputRef = useRef\(null\)/);
+  assert.match(component, /onSubmit=\{submitSearch\}/);
+  assert.match(component, /searchInputRef\.current\?\.value \?\? searchValue/);
+  assert.match(component, /setSearchValue\(submittedValue\)/);
+  assert.match(component, /onSearch\(submittedValue\)/);
+  assert.match(component, /type="submit" className="react-record-search-button"/);
+});
