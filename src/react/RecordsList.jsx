@@ -147,6 +147,7 @@ export default function RecordsList({
   const [density, setDensity] = useState(getCardDensity);
   const changeDensity = value => setDensity(saveCardDensity(value));
   const [searchValue, setSearchValue] = useState(query);
+  const searchInputRef = useRef(null);
   const searchTimer = useRef(null);
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
@@ -158,9 +159,17 @@ export default function RecordsList({
     searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 300);
     return () => clearTimeout(searchTimer.current);
   }, [searchValue, query]);
-  const submitSearch = () => {
+  const submitSearch = event => {
+    event?.preventDefault?.();
     clearTimeout(searchTimer.current);
-    onSearch(searchValue);
+    searchTimer.current = null;
+    // Android WebView pode disparar o submit do IME sem entregar Enter no onKeyDown.
+    // Ler o valor diretamente do input evita pesquisar estado React defasado e
+    // mantém o texto visível enquanto os resultados são atualizados.
+    const submittedValue = String(searchInputRef.current?.value ?? searchValue);
+    setSearchValue(submittedValue);
+    onSearchInput?.(submittedValue);
+    onSearch(submittedValue);
   };
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   return (
@@ -181,10 +190,10 @@ export default function RecordsList({
       </header>
 
       <div className="react-records-search-wrap">
-        <div className="react-records-search-row">
+        <form className="react-records-search-row" onSubmit={submitSearch}>
         <label className="react-records-search">
           <span aria-hidden="true">⌕</span>
-          <input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={searchValue}
+          <input ref={searchInputRef} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={searchValue}
             onChange={event => {
               const nextValue = event.target.value;
               setSearchValue(nextValue);
@@ -211,11 +220,11 @@ export default function RecordsList({
               onSearch('');
             }}
           >×</button>}
-          <Button className="react-record-search-button" aria-label="Pesquisar" title="Pesquisar" onClick={submitSearch}>
+          <Button type="submit" className="react-record-search-button" aria-label="Pesquisar" title="Pesquisar">
             <span aria-hidden="true">⌕</span><span>Pesquisar</span>
           </Button>
         </label>
-        </div>
+        </form>
         {people && <nav className="react-record-letters" aria-label="Filtrar indivíduos pela inicial">
           <Button size="small" variant={letter === 'all' ? 'primary' : 'secondary'} onClick={() => onLetterChange('all')}>Todas</Button>
           {letters.map(item => <Button key={item} size="small" variant={letter === item ? 'primary' : 'secondary'} onPointerDown={() => onLetterPrefetch?.(item)} onClick={() => onLetterChange(item)}>{item}</Button>)}
