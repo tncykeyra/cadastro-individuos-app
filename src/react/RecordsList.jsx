@@ -159,8 +159,7 @@ export default function RecordsList({
     searchTimer.current = setTimeout(() => onSearchRef.current(searchValue), 300);
     return () => clearTimeout(searchTimer.current);
   }, [searchValue, query]);
-  const submitSearch = event => {
-    event?.preventDefault?.();
+  const submitSearch = () => {
     clearTimeout(searchTimer.current);
     searchTimer.current = null;
     // Android WebView pode disparar o submit do IME sem entregar Enter no onKeyDown.
@@ -190,7 +189,7 @@ export default function RecordsList({
       </header>
 
       <div className="react-records-search-wrap">
-        <form className="react-records-search-row" onSubmit={submitSearch}>
+        <form className="react-records-search-row" onSubmit={event => { event.preventDefault(); submitSearch(); }}>
         <label className="react-records-search">
           <span aria-hidden="true">⌕</span>
           <input ref={searchInputRef} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={searchValue}
@@ -220,7 +219,7 @@ export default function RecordsList({
               onSearch('');
             }}
           >×</button>}
-          <Button type="submit" className="react-record-search-button" aria-label="Pesquisar" title="Pesquisar">
+          <Button type="button" className="react-record-search-button" aria-label="Pesquisar" title="Pesquisar" onClick={submitSearch}>
             <span aria-hidden="true">⌕</span><span>Pesquisar</span>
           </Button>
         </label>
