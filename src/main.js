@@ -1547,7 +1547,7 @@ async function loadRecords(requestId=state.searchRequest){
    const responseRows=data||[];
    const rawRows=pagedSearch.error
     ? responseRows
-    : responseRows.map(({total_count,...record})=>record);
+    : responseRows.filter(record=>record?.id).map(({total_count,...record})=>record);
    state.serverPaged=true;state.listTotal=total;
    state.vehicles=await mergePendingRecords(rawRows,'vehicles',userId,cityId,'plate',query);
    await writeCachedRecords(searchCacheKey,rawRows,total,7*24*60*60*1000);
