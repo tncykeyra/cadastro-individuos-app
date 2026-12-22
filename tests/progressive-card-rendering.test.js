@@ -81,3 +81,23 @@ test('cards recuperam uma falha transitória de URL assinada sem repetir indefin
   assert.match(main, /enqueueRecordPhotoLoad\(photoEntity,record,loadPhotoBatch,3,photoRenderToken\)/);
   assert.match(list, /String\(cover\.url\)\.startsWith\('blob:'\)/);
 });
+
+
+test('paginação evita duas contagens exatas na mesma consulta de veículos', () => {
+  const start = main.indexOf('async function loadPagedActive(');
+  const end = main.indexOf('async function loadRelatedSearch', start);
+  const source = main.slice(start, end);
+  assert.match(source, /buildQuery\(page,entity==='vehicles'\)/);
+  assert.match(source, /const countPromise=entity==='people'\?countExact\(\):Promise\.resolve\(null\)/);
+  assert.match(source, /Number\(result\.count\?\?pageCountFloor\(rawData\)\)/);
+});
+
+test('paginação descarta respostas após mudança de página ou pesquisa', () => {
+  const start = main.indexOf('async function loadPagedActive(');
+  const end = main.indexOf('async function loadRelatedSearch', start);
+  const source = main.slice(start, end);
+  assert.ok(source.includes('mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);'));
+  assert.ok(source.includes('mergePendingRecords(rawData,entity,userId,cityId,orderColumn);'));
+  assert.ok(source.includes('mergePendingRecords(data,entity,userId,cityId,orderColumn);'));
+  assert.ok((source.match(/if\(!stillCurrent\(\)\)return/g)||[]).length >= 3);
+});
