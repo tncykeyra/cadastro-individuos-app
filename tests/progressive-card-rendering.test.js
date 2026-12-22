@@ -71,3 +71,13 @@ test('cards próximos da tela recebem prioridade de rede sem antecipar downloads
   assert.match(list, /fetchPriority=\{isNearViewport \? "high" : "auto"\}/);
   assert.match(list, /connection\?\.saveData \? '0px'/);
 });
+
+
+test('cards recuperam uma falha transitória de URL assinada sem repetir indefinidamente', () => {
+  assert.match(list, /photoRetryCount < 1/);
+  assert.match(list, /onPhotoRetry\?\.\(record, entity, cover\.url\)/);
+  assert.match(main, /listProps\.onPhotoRetry=\(record,photoEntity,failedUrl\)=>/);
+  assert.match(main, /photoUrls\.delete\(key\);photoUrlExpiresAt\.delete\(key\)/);
+  assert.match(main, /enqueueRecordPhotoLoad\(photoEntity,record,loadPhotoBatch,3,photoRenderToken\)/);
+  assert.match(list, /String\(cover\.url\)\.startsWith\('blob:'\)/);
+});

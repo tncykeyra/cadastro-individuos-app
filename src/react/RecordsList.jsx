@@ -72,11 +72,12 @@ function observePhotoCard(node, callback, rootMargin) {
   };
 }
 
-function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
+function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoRetry }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState('');
+  const [photoRetryCount, setPhotoRetryCount] = useState(0);
   const [isNearViewport, setIsNearViewport] = useState(false);
   useEffect(() => subscribeConnection(setIsOnline), []);
   useEffect(() => {
@@ -109,7 +110,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
     <button ref={cardRef} className={'react-record-card ' + (isPerson ? 'is-person person-card' : 'is-vehicle')} type="button" onClick={() => onOpen(record.id, entity)} aria-label={'Abrir ficha de ' + title}>
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
-          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={() => setLoadedPhotoUrl(cover.url)} onError={() => setFailedPhotoUrl(cover.url)} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={() => { setLoadedPhotoUrl(cover.url); setFailedPhotoUrl(''); }} onError={() => { setFailedPhotoUrl(cover.url); if (photoRetryCount < 1 && !String(cover.url).startsWith('blob:')) { setPhotoRetryCount(count => count + 1); onPhotoRetry?.(record, entity, cover.url); } }} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
           : photoPending
             ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
             : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
@@ -140,7 +141,7 @@ function Pagination({ page, pageSize, total, onChange }) {
 
 export default function RecordsList({
   entity, records = [], relatedRecords = [], total = 0, page = 0, pageSize = 30,
-  query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onExport,
+  query = '', letter = 'all', serverPaged = false, onSearch, onSearchInput, onExport, onPhotoRetry,
   onOpen, onPageChange, onPageSizeChange, onLetterChange, onLetterPrefetch, onPhotoVisible, canAdd = false, onAdd,
 }) {
   const people = entity === 'people';
@@ -244,7 +245,7 @@ export default function RecordsList({
           <span>{total.toLocaleString('pt-BR')} registro(s)</span>
         </div>
         {records.length
-          ? <div className="react-record-grid">{records.map(record => <RecordCard key={entity + ':' + page + ':' + record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
+          ? <div className="react-record-grid">{records.map(record => <RecordCard key={entity + ':' + page + ':' + record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} onPhotoRetry={onPhotoRetry} />)}</div>
           : <div className="react-record-empty"><strong>Nenhum registro encontrado</strong><span>Confira os termos da pesquisa ou tente novamente.</span></div>}
       </div>
 
@@ -252,7 +253,7 @@ export default function RecordsList({
 
       {relatedRecords.length > 0 && <section className="react-related-records">
         <h2>{people ? 'Veículos relacionados à pesquisa' : 'Indivíduos relacionados à pesquisa'}</h2>
-        <div className="react-record-grid">{relatedRecords.map(record => <RecordCard key={record.id} entity={people ? 'vehicles' : 'people'} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} />)}</div>
+        <div className="react-record-grid">{relatedRecords.map(record => <RecordCard key={record.id} entity={people ? 'vehicles' : 'people'} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} onPhotoRetry={onPhotoRetry} />)}</div>
       </section>}
     </section>
   );
