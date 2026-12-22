@@ -1341,7 +1341,7 @@ async function mergePendingRecords(rows,entity,userId,cityId,orderColumn,query='
   const merged={...current,...record,_offlinePending:true};
   if(term){
    const fields=entity==='people'?[merged.full_name,merged.cpf_digits,merged.rg,merged.registration,merged.alias,merged.occurrence_notes,merged.characteristics]:[merged.plate,merged.make,merged.model,merged.color];
-   const matches=fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)));
+   const matches=term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)));
    if(!matches)continue;
   }
   result.set(String(record.id),merged);
@@ -1510,13 +1510,13 @@ async function loadRecords(requestId=state.searchRequest){
     const byId=new Map();
     for(const record of cachedPages||[]){
      const fields=[record.plate,record.make,record.model,record.color,record.notes];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
+     if(term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
     }
     for(const mutation of pending||[]){
      const record=mutation.payload;if(!record?.id)continue;
      const merged={...(byId.get(String(record.id))||{}),...record};
      const fields=[merged.plate,merged.make,merged.model,merged.color,merged.notes];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+     if(term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
     }
     const all=[...byId.values()].sort((a,b)=>String(a.plate||'').localeCompare(String(b.plate||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
     const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
@@ -1573,13 +1573,13 @@ async function loadRecords(requestId=state.searchRequest){
     const byId=new Map();
     for(const record of cachedPages||[]){
      const fields=[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration,record.address_primary,record.address_secondary,record.notes,record.occurrence_notes,record.occurrence_reference,record.characteristics,...(record.additional_addresses||[])];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
+     if(term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),record);
     }
     for(const mutation of pending||[]){
      const record=mutation.payload;if(!record?.id)continue;
      const merged={...(byId.get(String(record.id))||{}),...record};
      const fields=[merged.full_name,merged.cpf_digits,merged.rg,merged.alias,merged.registration,merged.address_primary,merged.address_secondary,merged.notes,merged.occurrence_notes,merged.occurrence_reference,merged.characteristics,...(merged.additional_addresses||[])];
-     if(fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
+     if(term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits))))byId.set(String(record.id),{...merged,_offlinePending:true});
     }
     const all=[...byId.values()].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'pt-BR')||String(a.id).localeCompare(String(b.id)));
     const rows=cachedPage?.data?.length?cachedPage.data:all.slice(page*pageSize,(page+1)*pageSize);
@@ -1619,7 +1619,7 @@ async function loadRecords(requestId=state.searchRequest){
    let rows=await getCachedRecords({userId,cityId,table:entity,scope:'search:'+query.toLocaleLowerCase('pt-BR')});
    if(!rows){
     const pages=await getCachedRecordPages({userId,cityId,table:entity}),fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'),term=fold(query),digits=String(query||'').replace(/\D/g,'');
-    rows=pages.filter(record=>{const fields=entity==='people'?[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration,record.occurrence_notes,record.occurrence_reference,record.characteristics]:[record.plate,record.make,record.model,record.color];return fields.some(value=>fold(value).includes(term))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)))});
+    rows=pages.filter(record=>{const fields=entity==='people'?[record.full_name,record.cpf_digits,record.rg,record.alias,record.registration,record.occurrence_notes,record.occurrence_reference,record.characteristics]:[record.plate,record.make,record.model,record.color];return term.split(/\\s+/).filter(Boolean).every(token=>fields.some(value=>fold(value).includes(token)))||(digits.length>=2&&fields.some(value=>String(value||'').replace(/\D/g,'').includes(digits)))});
    }
    if(rows)cached={data:rows,count:rows.length,expires_at:0}
   }
