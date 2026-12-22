@@ -1,3 +1,7 @@
+-- Garante o campo usado pelas sugestões e pela pesquisa de características.
+ALTER TABLE public.people
+  ADD COLUMN IF NOT EXISTS characteristics text NOT NULL DEFAULT '';
+
 -- Sugestões de características feitas por operadores exigem aprovação administrativa.
 create table if not exists public.person_characteristics_change_proposals (
   id uuid primary key default gen_random_uuid(),
