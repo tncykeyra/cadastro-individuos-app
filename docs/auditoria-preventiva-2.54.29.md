@@ -36,3 +36,56 @@ Esta análise é estática e baseada nos arquivos e resultados de workflow acess
 ## Critério de conclusão
 
 A auditoria será considerada concluída quando os itens acima tiverem evidência verificável, os testes relevantes passarem e as alterações forem revisadas em Pull Request. A versão estável `2.54.29` permanece preservada.
+
+
+## Auditoria complementar do Supabase e desempenho — 22/12/2026
+
+**Projeto consultado:** `etvxrzjtnhuefxeirkxf`. Foram executadas consultas SQL somente de leitura. Nenhuma migration, DDL ou alteração de dados foi executada.
+
+### Funções de pesquisa e permissões
+
+- `public.search_people_page(text, uuid, integer, integer)` existe no banco remoto. É `STABLE`, usa `SECURITY INVOKER` e configura `search_path` vazio.
+- A função `search_people_page` está com EXECUTE concedido a `anon` e `authenticated`. O teste controlado com `SET ROLE anon` confirmou que o papel anônimo não consegue ler `public.people` (erro de privilégio insuficiente). Assim, a permissão RPC pública é desnecessária e deve ser revogada em migration, após validar que não há cliente legítimo anônimo.
+- `public.search_vehicles_page` não existe no catálogo remoto (`to_regclass` retornou NULL e não foi encontrada entre as funções consultadas).
+- O frontend principal em `src/main.js` chama `search_vehicles_page`. Para erros `PGRST202` ou `42883`, executa fallback paginado por placa, marca, modelo, cor e notas, limitado à cidade ativa. A busca de veículos continua possível por esse caminho alternativo.
+- O mesmo frontend chama `search_people_page`; se a RPC estiver ausente, interrompe a pesquisa e exibe erro explícito para evitar resultados incompletos ou de outra cidade.
+- O frontend React em `src/react/App.jsx` utiliza consultas diretas às tabelas, com filtro de cidade e paginação/limite na listagem observada; não foi identificado uso das duas RPCs nessa interface consultada.
+
+### Índices e estatísticas observadas
+
+- Tabelas: aproximadamente 4.712 registros vivos em `people` e 420 em `vehicles`, segundo estimativas de estatísticas do PostgreSQL.
+- `people`: 100.492 varreduras sequenciais e 1.660.131 varreduras por índice.
+- `vehicles`: 50.933 varreduras sequenciais e 33.351 varreduras por índice.
+- Existem índices B-tree para cidade/placa e GIN trigram para placa, marca, modelo, cor, notas e texto normalizado dos veículos.
+- Existem índices B-tree e GIN trigram para campos de pessoas. Alguns índices trigram específicos apresentavam zero ou baixo número de usos nas estatísticas consultadas.
+- A função `search_people_page` aplica `search_normalize(...) LIKE '%termo%'` sobre uma expressão concatenada. Índices trigram só tendem a ajudar quando o padrão contém trigramas utilizáveis; pesquisas curtas, especialmente termos de dois caracteres aceitos pela função, podem exigir varreduras mais amplas. É necessário confirmar com planos representativos antes de alterar a consulta.
+- Estatísticas de uso de índice são cumulativas desde o último reset do PostgreSQL e não provam, isoladamente, que um índice é inútil. Não remover índices com base apenas nesses números.
+
+### Fotos e carregamento
+
+- Em `src/react/App.jsx`, a resolução de fotos gera URLs assinadas do Storage e busca os arquivos em paralelo com `Promise.all`. Há cache LRU de URLs Blob com limite de 120 entradas e revogação no descarte.
+- Em `src/main.js`, há cache de URLs, carregamento em lotes de URLs assinadas, cache local de referências de fotos e pré-carregamento de miniaturas condicionado ao Wi-Fi no Android.
+- A inspeção estática não mede latência real de Storage, rede ou decodificação. Não há evidência suficiente para afirmar que fotos são o gargalo atual.
+
+### Alertas do linter Supabase
+
+- Segurança: uma função SECURITY DEFINER executável por `anon`: `guard_operational_productivity_report()`. A função verifica `auth.uid()` e rejeita sessão não autenticada, mas a permissão EXECUTE pública é desnecessária e deve ser revisada.
+- Segurança: 60 funções SECURITY DEFINER executáveis por `authenticated`. O alerta não prova vulnerabilidade por si só; cada função deve ser revisada quanto à autorização interna, validação de parâmetros, search_path e privilégios mínimos.
+- Segurança: proteção contra senhas comprometidas desativada no Auth.
+- Segurança informativa: oito tabelas com RLS habilitado sem políticas explícitas. É necessário verificar se isso é intencional (bloqueio total) antes de criar políticas.
+- Desempenho: uma tabela com políticas permissivas duplicadas em SELECT: `public.arrest_warrant_documents`, políticas `arrest_warrant_documents_staff_read` e `arrest_warrant_documents_staff_read_confirmed`. Recomenda-se consolidar apenas após comparar as expressões e testar os mesmos resultados de autorização.
+
+### Conclusões e prioridade
+
+1. **Alta — divergência de implantação:** reconciliar o histórico de migrations e a ausência remota de `search_vehicles_page`. O workflow de migrations usa lista fixa; não adicionar/reexecutar migrations sem comparar versão, conteúdo e objetos existentes.
+2. **Alta — privilégio excessivo desnecessário:** remover EXECUTE para `anon` das RPCs SECURITY INVOKER/DEFINER que não precisam de uso público, começando por `search_people_page` e `guard_operational_productivity_report`, após revisar chamadas legítimas.
+3. **Média — pesquisa:** executar planos de consulta para termos curtos e longos, por cidade, e comparar índices efetivamente utilizados. Avaliar a estratégia de busca de pessoas e veículos antes de alterar índices.
+4. **Média — linter:** revisar individualmente as 60 funções SECURITY DEFINER e a duplicidade de política em documentos de mandados; não revogar permissões em lote.
+5. **Média — observabilidade:** habilitar/consultar métricas de consultas (por exemplo, `pg_stat_statements`, se disponível) e medir tempos reais do cliente, RPC, Storage e carregamento de fotos.
+
+### Limitações e segurança operacional
+
+- A tentativa de medir visibilidade como `anon` foi bloqueada pelo próprio PostgreSQL com `permission denied for table people`; isso confirma que a função SECURITY INVOKER não expõe os registros por essa via.
+- Não foram executados `EXPLAIN ANALYZE`, testes de carga, medições de latência de rede ou testes de interface em dispositivo físico nesta etapa.
+- Os contadores de varredura não identificam qual tela ou consulta causou cada leitura.
+- Nenhuma alteração foi aplicada ao banco remoto. Nenhum deploy foi iniciado. As recomendações permanecem para revisão e implementação em migration/PR separados.
