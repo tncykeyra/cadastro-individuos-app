@@ -96,7 +96,7 @@ test('paginação descarta respostas após mudança de página ou pesquisa', () 
   const start = main.indexOf('async function loadPagedActive(');
   const end = main.indexOf('async function loadRelatedSearch', start);
   const source = main.slice(start, end);
-  assert.match(source, /const cachedRows=await mergePendingRecords[\s\S]*?if\(!stillCurrent\(\)\)return \[\]/);
-  assert.match(source, /const data=await mergePendingRecords[\s\S]*?if\(!stillCurrent\(\)\)return \[\]/);
-  assert.match(source, /const data=fresh\.data\|\|\[\],visible=await mergePendingRecords[\s\S]*?if\(!stillCurrent\(\)\)return/);
+  assert.ok(source.includes('const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);\\n  if(!stillCurrent())return []'));
+  assert.ok(source.includes('const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);\\n if(!stillCurrent())return []'));
+  assert.ok(source.includes('const data=fresh.data||[],visible=await mergePendingRecords(data,entity,userId,cityId,orderColumn);\\n   if(!stillCurrent())return;'));
 });
