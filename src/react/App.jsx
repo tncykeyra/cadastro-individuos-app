@@ -9,7 +9,20 @@ const number = (value) => Number(value || 0).toLocaleString('pt-BR');
 const date = (value) => value ? new Date(value + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
 const cleanError = (error) => error?.message || 'Não foi possível concluir a operação. Tente novamente.';
 const DRIVE_FUNCTION_URL = 'https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive';
+const PHOTO_OBJECT_URL_CACHE_LIMIT = 120;
 const photoObjectUrls = new Map();
+function cachePhotoObjectUrl(key, url) {
+  const previous = photoObjectUrls.get(key);
+  if (previous && previous !== url) URL.revokeObjectURL(previous);
+  photoObjectUrls.delete(key);
+  photoObjectUrls.set(key, url);
+  while (photoObjectUrls.size > PHOTO_OBJECT_URL_CACHE_LIMIT) {
+    const oldestKey = photoObjectUrls.keys().next().value;
+    const oldestUrl = photoObjectUrls.get(oldestKey);
+    photoObjectUrls.delete(oldestKey);
+    if (oldestUrl?.startsWith('blob:')) URL.revokeObjectURL(oldestUrl);
+  }
+}
 function driveFileId(path) { const value = String(path || '').trim(); if (value.startsWith('drive:')) return value.slice(6).trim(); try { const url = new URL(value); if (url.hostname !== 'drive.google.com' && url.hostname !== 'docs.google.com') return ''; return url.searchParams.get('id') || (url.pathname.split('/d/')[1] || '').split('/')[0]; } catch { return ''; } }
 
 // No Android, baixa imagens pelo HTTP nativo. Isso evita bloqueios CORS do WebView
@@ -196,7 +209,14 @@ export default function App() {
   const isViewer = effectiveRole === 'viewer';
   const isAdmin = !isViewer && (['admin', 'master'].includes(activeCity?.role) || ['admin', 'master'].includes(profile?.role));
   const roleLabel = ({ operator: 'Operador', admin: 'Administrador', master: 'Master', viewer: 'Consulta (somente leitura)' })[effectiveRole] || 'Acesso autorizado';
-  const resolvePhoto = useCallback(async (path) => { const source = String(path || '').trim(); if (!source) return ''; if (photoObjectUrls.has(source)) return photoObjectUrls.get(source); try { const id = driveFileId(source); let blob; if (id) { if (!session?.access_token) return ''; blob = await fetchPhotoResponse(DRIVE_FUNCTION_URL + '/photo?id=' + encodeURIComponent(id), { Authorization: 'Bearer ' + session.access_token, apikey: supabaseAnonKey, Accept: 'image/*' }); } else { const signed = await supabase.storage.from('people-photos').createSignedUrl(source, 3600); if (signed.error || !signed.data?.signedUrl) return ''; blob = await fetchPhotoResponse(signed.data.signedUrl); } if (!blob.size || !blob.type.startsWith('image/')) return ''; const objectUrl = URL.createObjectURL(blob); photoObjectUrls.set(source, objectUrl); return objectUrl; } catch (photoError) { console.warn('Erro ao carregar foto:', photoError); return ''; } }, [session?.access_token]);
+  const resolvePhoto = useCallback(async (path) => { const source = String(path || '').trim(); if (!source) return ''; if (photoObjectUrls.has(source)) { const cachedUrl = photoObjectUrls.get(source); photoObjectUrls.delete(source); photoObjectUrls.set(source, cachedUrl); return cachedUrl; } try { const id = driveFileId(source); let blob; if (id) { if (!session?.access_token) return ''; blob = await fetchPhotoResponse(DRIVE_FUNCTION_URL + '/photo?id=' + encodeURIComponent(id), { Authorization: 'Bearer ' + session.access_token, apikey: supabaseAnonKey, Accept: 'image/*' }); } else { const signed = await supabase.storage.from('people-photos').createSignedUrl(source, 3600); if (signed.error || !signed.data?.signedUrl) return ''; blob = await fetchPhotoResponse(signed.data.signedUrl); } if (!blob.size || !blob.type.startsWith('image/')) return ''; const objectUrl = URL.createObjectURL(blob); cachePhotoObjectUrl(source, objectUrl); return objectUrl; } catch (photoError) { console.warn('Erro ao carregar foto:', photoError); return ''; } }, [session?.access_token]);
+
+  useEffect(() => () => {
+    for (const objectUrl of photoObjectUrls.values()) {
+      if (objectUrl?.startsWith('blob:')) URL.revokeObjectURL(objectUrl);
+    }
+    photoObjectUrls.clear();
+  }, []);
 
   // Mantém uma única leitura GPS durante a sessão master, mesmo ao trocar de aba.
   useEffect(() => {
