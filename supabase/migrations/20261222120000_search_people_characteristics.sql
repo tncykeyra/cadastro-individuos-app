@@ -47,11 +47,12 @@ own_matches AS (
       public.search_normalize(
         coalesce(p.full_name,'') || ' ' || coalesce(p.alias,'') || ' ' ||
         coalesce(p.notes,'') || ' ' || coalesce(p.occurrence_notes,'') || ' ' ||
-        coalesce(p.occurrence_reference,'') || ' ' || coalesce(p.characteristics,'') || ' ' ||
+        coalesce(p.occurrence_reference,'') || ' ' ||
         coalesce(p.address_primary,'') || ' ' || coalesce(p.address_secondary,'') || ' ' ||
         coalesce(public.search_text_array(p.additional_addresses),'') || ' ' ||
         coalesce(p.rg,'') || ' ' || coalesce(p.registration,'')
       ) LIKE '%' || q.term || '%'
+      OR public.search_normalize(coalesce(p.characteristics,'')) LIKE '%' || q.term || '%'
       OR (q.digits <> '' AND coalesce(p.cpf_digits,'') LIKE '%' || q.digits || '%')
     )
 ),
