@@ -1392,11 +1392,13 @@ async function loadPagedActive(entity,orderColumn){
  const cached=await readCachedRecords(cacheKey,{allowStale:true});
  if(cached){
   const cachedRows=await mergePendingRecords(cached.data||[],entity,userId,cityId,orderColumn);
+  if(!stillCurrent())return [];
   state.listTotal=Math.max(Number(cached.count)||0,pageCountFloor(cachedRows));state.serverPaged=true;
   void cacheRecords({userId,cityId,table:entity,scope:'page:'+page+':'+pageSize+':'+letter,rows:cached.data||[]});
-  if(navigator.onLine)void Promise.all([buildQuery(page,true),entity==='people'?countExact():Promise.resolve(null)]).then(async ([fresh,exact])=>{
+  if(navigator.onLine)void Promise.all([buildQuery(page,entity==='vehicles'),entity==='people'?countExact():Promise.resolve(null)]).then(async ([fresh,exact])=>{
    if(fresh.error||!stillCurrent())return;
    const data=fresh.data||[],visible=await mergePendingRecords(data,entity,userId,cityId,orderColumn);
+   if(!stillCurrent())return;
    if(entity==='people')state.people=visible;else state.vehicles=visible;
    state.listTotal=entity==='people'?Number(exact?.count??pageCountFloor(visible)):Number(fresh.count??pageCountFloor(visible));
    await writeCachedRecords(cacheKey,data,state.listTotal,7*24*60*60*1000);
@@ -1448,8 +1450,8 @@ async function loadPagedActive(entity,orderColumn){
   refreshExactCount(cachedAfterPrefetch.data||[]);
   return visible;
  }
- const countPromise=countExact();
- let result=await buildQuery(page,true);
+ const countPromise=entity==='people'?countExact():Promise.resolve(null);
+ let result=await buildQuery(page,entity==='vehicles');
  const isRangeFailure=error=>Boolean(error&&(error.status===416||error.code==='PGRST103'||/requested\\s+range\\s+not\\s+satisfiable|range\\s+not\\s+satisfiable/i.test([error.message,error.details,error.hint].filter(Boolean).join(' '))));
  if(isRangeFailure(result.error)){
   // Algumas respostas do PostgREST chegam sem status/code padronizado e com
@@ -1472,6 +1474,7 @@ async function loadPagedActive(entity,orderColumn){
  if(!stillCurrent())return [];
  const rawData=result.data||[];
  const data=await mergePendingRecords(rawData,entity,userId,cityId,orderColumn);
+ if(!stillCurrent())return [];
  const estimatedCount=entity==='people'?pageCountFloor(rawData):Number(result.count??pageCountFloor(rawData));
  state.listTotal=estimatedCount;state.serverPaged=true;
  void writeCachedRecords(cacheKey,rawData,estimatedCount,7*24*60*60*1000);
