@@ -13,7 +13,11 @@ begin
   for update;
 
   if v_user_id is null then
-    raise exception 'A conta malquatt@gmail.com não existe em profiles. Nenhuma alteração foi aplicada.';
+    -- Esta migração operacional só se aplica ao ambiente que possui a conta.
+    -- Em bancos locais/de teste, a conta pode não existir; nesse caso, não há
+    -- alteração a executar e a aplicação das demais migrações deve continuar.
+    raise notice 'Conta operacional não encontrada em profiles; etapa específica ignorada.';
+    return;
   end if;
 
   if exists (select 1 from auth.users where id = v_user_id and deleted_at is not null) then
