@@ -72,7 +72,7 @@ function observePhotoCard(node, callback, rootMargin) {
   };
 }
 
-function RecordCard({ entity, record, onOpen, onPhotoVisible }) {
+function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoRetry }) {
   const cardRef = useRef(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState('');
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
