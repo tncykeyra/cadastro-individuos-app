@@ -34,7 +34,8 @@ jobs:
             supabase/migrations/20261213140000_operator_warrant_intake_from_person.sql \
             supabase/migrations/20261213170000_admin_remove_city_operator.sql \
             supabase/migrations/20261213190000_activate_malquatt_city_roles.sql \
-            supabase/migrations/20261220130000_person_characteristics_proposals.sql \\\n            supabase/migrations/20261222100000_restore_vehicle_search_and_lockdown_rpc.sql; do
+            supabase/migrations/20261220130000_person_characteristics_proposals.sql \
+            supabase/migrations/20261222100000_restore_vehicle_search_and_lockdown_rpc.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \
