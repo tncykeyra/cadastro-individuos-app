@@ -3551,6 +3551,18 @@ async function renderRecordsNative(){
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
  listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
+ // Uma URL assinada pode falhar por expiração ou oscilação de rede. Em vez de
+ // deixar o card definitivamente sem foto, invalida somente a URL em memória
+ // e solicita uma nova assinatura, sem repetir tentativas ilimitadas.
+ listProps.onPhotoRetry=(record,photoEntity,failedUrl)=>{
+  const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
+  const userId=state.session?.user?.id,path=cover?.photo_path;
+  if(!userId||!path||!failedUrl||String(failedUrl).startsWith('blob:'))return;
+  const key=userId+':'+path;
+  if(photoUrls.get(key)===failedUrl){photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
+  record.photosLoaded=false;
+  enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,3,photoRenderToken);
+ };
  renderRoot.render(React.createElement(RecordsList,listProps));
  // No Android WebView, o IntersectionObserver pode não disparar de forma confiável
  // após a substituição dos cards durante a paginação. Solicita explicitamente as
