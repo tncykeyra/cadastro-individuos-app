@@ -11,7 +11,7 @@ test('filtro por letra aceita cache persistente vencido e atualiza em segundo pl
   assert.match(main, /async function readCachedRecords\(key,\{allowStale=false\}=\{\}\)/);
   assert.match(main, /readCachedRecords\(cacheKey,\{allowStale:true\}\)/);
   assert.match(main, /writeCachedRecords\(cacheKey,data,state\.listTotal,7\*24\*60\*60\*1000\)/);
-  assert.match(main, /void Promise\.all\(\[buildQuery\(page,true\),entity==='people'\?countExact\(\):Promise\.resolve\(null\)\]\)\.then\(async \(\[fresh,exact\]\)/);
+  assert.match(main, /void Promise\.all\(\[buildQuery\(page,entity==='vehicles'\),entity==='people'\?countExact\(\):Promise\.resolve\(null\)\]\)\.then\(async \(\[fresh,exact\]\)/);
 });
 
 test('a primeira exibição não aguarda a contagem exata da letra', () => {
