@@ -9,8 +9,6 @@ let status = 'searching';
 let nativeStarted = false;
 let listeners = new Set();
 let visibilityHandler = null;
-const ACTIVE_SHIFT_KEY = 'cadastro-patrol-active-v1';
-function hasStoredActiveShift(){try{return Boolean(JSON.parse(localStorage.getItem(ACTIVE_SHIFT_KEY)||'null')?.id)}catch{return false}}
 
 function publish(nextStatus, position = current) {
   status = nextStatus;
@@ -137,7 +135,7 @@ export async function stopPatrolLocation() {
     } catch {}
   }
   nativeWatchId = null;
-  if (nativeStarted) {
+  if (Capacitor.isNativePlatform()) {
     try {
       const { registerPlugin } = await import('@capacitor/core');
       await registerPlugin('PatrolBackground').stop();
