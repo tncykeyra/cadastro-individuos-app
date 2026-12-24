@@ -30,6 +30,8 @@ create table if not exists public.patrol_points (
 );
 create index if not exists patrol_points_session_recorded_idx
   on public.patrol_points(session_id, recorded_at asc);
+create unique index if not exists patrol_points_session_timestamp_unique
+  on public.patrol_points(session_id, recorded_at);
 create index if not exists patrol_points_user_city_recorded_idx
   on public.patrol_points(user_id, city_id, recorded_at desc);
 
