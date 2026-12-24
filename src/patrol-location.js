@@ -9,6 +9,7 @@ let status = 'searching';
 let nativeStarted = false;
 let listeners = new Set();
 let visibilityHandler = null;
+let startPromise = null;
 
 function publish(nextStatus, position = current) {
   status = nextStatus;
@@ -72,13 +73,8 @@ async function startNativeTracking() {
     console.warn('Permissão de notificação não concedida; o Android ainda pode exibir a notificação do serviço na área de tarefas.', error);
   }
   const PatrolBackground = registerPlugin('PatrolBackground');
-  try {
-    await PatrolBackground.start();
-    nativeStarted = true;
-  } catch (error) {
-    console.warn('Não foi possível iniciar o serviço nativo de GPS em primeiro plano.', error);
-    // O rastreamento em primeiro plano continua disponível pelo plugin Geolocation.
-  }
+  await PatrolBackground.start();
+  nativeStarted = true;
   if (nativeWatchId === null) {
     nativeWatchId = await Geolocation.watchPosition(
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
@@ -92,37 +88,44 @@ async function startNativeTracking() {
   return true;
 }
 
-export async function startPatrolLocation() {
-  if (watchId !== null || nativeWatchId !== null) return true;
-  if (Capacitor.isNativePlatform()) {
-    try {
-      return await startNativeTracking();
-    } catch (error) {
-      console.warn('Falha ao preparar permissões de localização do Android.', error);
-      handleError(error);
+export function startPatrolLocation() {
+  if (watchId !== null || nativeWatchId !== null) return Promise.resolve(true);
+  if (startPromise) return startPromise;
+  startPromise = (async () => {
+    publish('searching', current);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await startNativeTracking();
+        return true;
+      } catch (error) {
+        console.error('Falha ao iniciar o rastreamento nativo do Android.', error);
+        try { await registerPlugin('PatrolBackground').stop(); } catch {}
+        handleError(error);
+        return false;
+      }
+    }
+    if (!('geolocation' in navigator) || !window.isSecureContext) {
+      publish('unsupported', current);
       return false;
     }
-  }
-  if (!('geolocation' in navigator) || !window.isSecureContext) {
-    publish('unsupported', current);
-    return false;
-  }
-  watchId = navigator.geolocation.watchPosition(
-    handlePosition,
-    handleError,
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-  );
-  visibilityHandler = () => {
-    if (document.visibilityState !== 'visible') return;
-    navigator.geolocation.getCurrentPosition(
+    watchId = navigator.geolocation.watchPosition(
       handlePosition,
       handleError,
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     );
-  };
-  document.addEventListener('visibilitychange', visibilityHandler);
-  if (document.visibilityState === 'visible') visibilityHandler();
-  return true;
+    visibilityHandler = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.geolocation.getCurrentPosition(
+        handlePosition,
+        handleError,
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      );
+    };
+    document.addEventListener('visibilitychange', visibilityHandler);
+    if (document.visibilityState === 'visible') visibilityHandler();
+    return true;
+  })();
+  return startPromise.finally(() => { startPromise = null; });
 }
 
 export async function stopPatrolLocation() {
