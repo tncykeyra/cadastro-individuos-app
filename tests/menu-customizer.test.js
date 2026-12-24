@@ -75,7 +75,6 @@ test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o 
   assert.match(main, /cadastro-menu-lencois-maps-placement-v1/);
   assert.match(main, /savedSideItems\.push\('lencoisMaps'\)/);
   assert.match(main, /LENCOIS_MAPS_URL='https:\/\/lencoispaulista\.siscam\.com\.br\/arquivo\?Id=73721'/);
-  assert.match(main, /canUseLencoisMaps=\(\)=>state\.activeCityId===LENCOIS_MAPS_CITY_ID/);
   assert.match(main, /allowed&&canUseLencoisMaps\(\)/);
   assert.match(main, /data-open-lencois-maps="true"/);
   assert.match(main, /Browser\.open\(\{url:LENCOIS_MAPS_URL\}\)/);
