@@ -10,6 +10,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import androidx.core.content.ContextCompat;
+import org.json.JSONArray;
 
 @CapacitorPlugin(name = "PatrolBackground")
 public class PatrolBackgroundPlugin extends Plugin {
@@ -17,28 +18,19 @@ public class PatrolBackgroundPlugin extends Plugin {
     public void start(PluginCall call) {
         boolean fine = ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean coarse = ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (!fine && !coarse) {
-            call.reject("Permissão de localização não concedida.");
-            return;
-        }
+        if (!fine && !coarse) { call.reject("Permissão de localização não concedida."); return; }
         Intent intent = new Intent(getContext(), PatrolLocationService.class).setAction(PatrolLocationService.ACTION_START);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
             else getContext().startService(intent);
             call.resolve();
-        } catch (Exception error) {
-            call.reject("Não foi possível iniciar o serviço de localização em primeiro plano.", error);
-        }
+        } catch (Exception error) { call.reject("Não foi possível iniciar o serviço de localização em primeiro plano.", error); }
     }
-
-    @PluginMethod
-    public void stop(PluginCall call) {
+    @PluginMethod public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), PatrolLocationService.class));
         call.resolve();
     }
-
-    @PluginMethod
-    public void getLatest(PluginCall call) {
+    @PluginMethod public void getLatest(PluginCall call) {
         android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
         JSObject result = new JSObject();
         if (prefs.contains("lat") && prefs.contains("lng")) {
@@ -48,5 +40,14 @@ public class PatrolBackgroundPlugin extends Plugin {
             result.put("timestamp", prefs.getLong("timestamp", 0));
         }
         call.resolve(result);
+    }
+    @PluginMethod public void getPendingLocations(PluginCall call) {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
+        try { call.resolve(new JSObject().put("locations", new JSONArray(prefs.getString("patrol_pending_locations", "[]")))); }
+        catch (Exception error) { call.reject("Não foi possível ler a fila local de coordenadas.", error); }
+    }
+    @PluginMethod public void clearPendingLocations(PluginCall call) {
+        getContext().getSharedPreferences("patrol_location", 0).edit().remove("patrol_pending_locations").apply();
+        call.resolve();
     }
 }
