@@ -118,20 +118,19 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       accuracy_m:Math.round(Number(point.accuracy)||0), recorded_at:recordedAt,
       street:address.street||null, neighborhood:address.neighborhood||null
     };
-    const {error}=await client.from('patrol_points').insert(payload);
+    const {error}=await client.from('patrol_points').upsert(payload,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});
     if(error){setFeedback('Ponto ainda não sincronizado: '+(error.message||'erro de conexão')+'. O próximo ponto será tentado novamente.','error');return false;}
+    const previousPoint=lastSavedPoint;
+    if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
     lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
     countNode.textContent=String(Number(countNode.textContent||0)+1);
     setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
-    updateStatsFromLast(point);
+    updateStatsFromLast();
     return true;
   }
-  function updateStatsFromLast(point) {
-    if (!lastSavedPoint) return;
-    const distance=Number(distanceNode.dataset.meters||0);
-    const next=lastSavedPoint?distance:0;
-    distanceNode.dataset.meters=String(next);
-    if(point) distanceNode.textContent=next>=1000?(next/1000).toFixed(2).replace('.',',')+' km':Math.round(next)+' m';
+  function updateStatsFromLast() {
+    distanceNode.dataset.meters=String(totalDistanceMeters);
+    distanceNode.textContent=totalDistanceMeters>=1000?(totalDistanceMeters/1000).toFixed(2).replace('.',',')+' km':Math.round(totalDistanceMeters)+' m';
   }
   function onLocation(snapshot) {
     positionStatus=snapshot.status;
@@ -148,15 +147,16 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const locations=Array.isArray(result?.locations)?result.locations:[];
       if(!locations.length)return;
       const points=locations.filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Number(p.timestamp)>=Date.parse(activeShift.startedAt));
-      for(let i=0;i<points.length;i+=100){
-        const batch=points.slice(i,i+100).map(p=>({
-          session_id:activeShift.id,latitude:Number(p.lat),longitude:Number(p.lng),
-          accuracy_m:Math.round(Number(p.accuracy)||0),recorded_at:new Date(Number(p.timestamp)).toISOString(),
-          street:null,neighborhood:null
-        }));
-        if(batch.length){const {error}=await client.from('patrol_points').insert(batch);if(error)throw error;}
+      const geocoded=[];let lastQueuePoint=null;
+      for(const p of points){
+        const point={lat:Number(p.lat),lng:Number(p.lng),accuracy:Number(p.accuracy)||0,timestamp:Number(p.timestamp)};
+        let address=lastAddress;
+        if(!lastQueuePoint||metersBetween(lastQueuePoint,point)>=45){const wait=Math.max(0,1100-(Date.now()-lastQueueGeocodeAt));if(wait)await new Promise(resolve=>setTimeout(resolve,wait));address=await reverseGeocode(point);lastQueueGeocodeAt=Date.now();lastQueuePoint=point;}
+        geocoded.push({session_id:activeShift.id,latitude:point.lat,longitude:point.lng,accuracy_m:Math.round(point.accuracy),recorded_at:new Date(point.timestamp).toISOString(),street:address.street||null,neighborhood:address.neighborhood||null});
       }
-      await plugin.clearPendingLocations();
+      for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
+      const maxTimestamp=points.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
+      await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
       if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
   }
@@ -168,8 +168,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const {data,error}=await client.from('patrol_sessions').insert({city_id:cityId}).select('id,started_at').single();
       if(error)throw error;
       activeShift={id:data.id,userId,cityId,startedAt:data.started_at||new Date().toISOString()};
-      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;lastAddress={street:'',neighborhood:''};
-      await startPatrolLocation();
+      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;totalDistanceMeters=0;lastAddress={street:'',neighborhood:''};
+      const trackingStarted=await startPatrolLocation();
+      if(trackingStarted===false)throw new Error('O GPS não foi iniciado. Verifique as permissões e a localização do aparelho.');
       unsubscribe=subscribePatrolLocation(onLocation);
       flushTimer=setInterval(()=>void flushNativeQueue(),15000);
       if(Capacitor.isNativePlatform())await flushNativeQueue();
