@@ -79,3 +79,7 @@ test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o 
   assert.match(main, /window\.open\(LENCOIS_MAPS_URL,'_blank'\)/);
   assert.match(main, /Mapas de Lençóis Pta/);
 });
+
+test('atalho Mapas de Lençóis Pta é acionável no menu lateral React', () => {
+  assert.match(sidebar, /data-open-lencois-maps=\{item\.id === 'lencoisMaps' \? 'true' : undefined\}/);
+});
