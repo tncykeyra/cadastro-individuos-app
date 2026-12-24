@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const moduleSource = await readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8');
+const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../supabase/migrations/20261224190000_manual_patrol_history.sql', import.meta.url), 'utf8');
+const nativeService = await readFile(new URL('../android-native/PatrolLocationService.java', import.meta.url), 'utf8');
+const nativePlugin = await readFile(new URL('../android-native/PatrolBackgroundPlugin.java', import.meta.url), 'utf8');
+
+test('histórico de patrulhamento exige início manual e sessão autenticada', () => {
+  assert.match(moduleSource, /patrol_sessions/);
+  assert.match(moduleSource, /INICIAR PATRULHAMENTO|INICIAR/);
+  assert.match(moduleSource, /FINALIZAR PATRULHAMENTO|FINALIZAR/);
+  assert.match(moduleSource, /hasActivePatrolShift/);
+  assert.match(mainSource, /hasActivePatrolShift/);
+});
+
+test('a navegação não inicia mais GPS automaticamente ao autenticar', () => {
+  assert.match(mainSource, /hasActivePatrolShift\(state\.session\.user\.id,state\.activeCityId\)/);
+  assert.doesNotMatch(mainSource, /function syncPatrolLocation\(\)\{[^}]*\(isMasterAdmin\(\)\|\|Capacitor\.isNativePlatform\(\)\)\)startPatrolLocation/);
+});
+
+test('o banco restringe leitura ao policial e à cidade ativa', () => {
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /user_id = \(select auth\.uid\(\)\)/i);
+  assert.match(migration, /public\.can_access_city\(city_id\)/i);
+  assert.match(migration, /s\.status = 'active'/i);
+});
+
+test('o serviço Android guarda pontos em fila para sincronizar após voltar ao app', () => {
+  assert.match(nativeService, /patrol_pending_locations/);
+  assert.match(nativePlugin, /getPendingLocations/);
+  assert.match(nativePlugin, /clearPendingLocations/);
+});
