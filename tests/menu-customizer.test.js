@@ -70,7 +70,10 @@ test('ícone SENATRAN usa marca SVG própria e é renderizado nos menus lateral 
 });
 
 test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o documento oficial', () => {
-  assert.match(main, /LENCOIS_MAPS_CITY_ID='10000000-0000-4000-8000-000000000001'/);
+  assert.match(main, /const canUseLencoisMaps=\(\)=>\{const city=state\.cities\.find\(item=>item\.id===state\.activeCityId\)/);
+  assert.match(main, /cityName==='lencois paulista'/);
+  assert.match(main, /cadastro-menu-lencois-maps-placement-v1/);
+  assert.match(main, /savedSideItems\.push\('lencoisMaps'\)/);
   assert.match(main, /LENCOIS_MAPS_URL='https:\/\/lencoispaulista\.siscam\.com\.br\/arquivo\?Id=73721'/);
   assert.match(main, /canUseLencoisMaps=\(\)=>state\.activeCityId===LENCOIS_MAPS_CITY_ID/);
   assert.match(main, /allowed&&canUseLencoisMaps\(\)/);
