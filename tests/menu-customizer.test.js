@@ -68,3 +68,14 @@ test('ícone SENATRAN usa marca SVG própria e é renderizado nos menus lateral 
   assert.match(styles, /\.react-sidebar-icon \.app-icon-senatran\{display:block/);
   assert.match(styles, /\.bottom-nav .nav-item\[data-page="senatran"\] \.app-icon-senatran\{display:block/);
 });
+
+test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o documento oficial', () => {
+  assert.match(main, /LENCOIS_MAPS_CITY_ID='10000000-0000-4000-8000-000000000001'/);
+  assert.match(main, /LENCOIS_MAPS_URL='https:\/\/lencoispaulista\.siscam\.com\.br\/arquivo\?Id=73721'/);
+  assert.match(main, /canUseLencoisMaps=\(\)=>state\.activeCityId===LENCOIS_MAPS_CITY_ID/);
+  assert.match(main, /allowed&&canUseLencoisMaps\(\)/);
+  assert.match(main, /data-open-lencois-maps="true"/);
+  assert.match(main, /Browser\.open\(\{url:LENCOIS_MAPS_URL\}\)/);
+  assert.match(main, /window\.open\(LENCOIS_MAPS_URL,'_blank'\)/);
+  assert.match(main, /Mapas de Lençóis Pta/);
+});
