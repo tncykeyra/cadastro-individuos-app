@@ -30,7 +30,7 @@ test('menu personalizado recebe o novo item histórico sem apagar preferências'
 });
 
 test('o APK exige o serviço nativo e mantém GPS/rede como provedores alternativos', () => {
-  assert.match(moduleSource, /await PatrolBackground\.start\(\)/);
+  assert.match(locationSource, /await PatrolBackground\.start\(\)/);
   assert.doesNotMatch(moduleSource, /Não foi possível iniciar o serviço nativo de GPS em primeiro plano/);
   assert.match(nativeService, /LocationManager\.GPS_PROVIDER/);
   assert.match(nativeService, /LocationManager\.NETWORK_PROVIDER/);
