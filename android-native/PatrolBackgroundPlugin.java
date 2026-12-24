@@ -47,7 +47,17 @@ public class PatrolBackgroundPlugin extends Plugin {
         catch (Exception error) { call.reject("Não foi possível ler a fila local de coordenadas.", error); }
     }
     @PluginMethod public void clearPendingLocations(PluginCall call) {
-        getContext().getSharedPreferences("patrol_location", 0).edit().remove("patrol_pending_locations").apply();
-        call.resolve();
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
+        long throughTimestamp = call.getLong("throughTimestamp", Long.MAX_VALUE);
+        try {
+            JSONArray existing = new JSONArray(prefs.getString("patrol_pending_locations", "[]"));
+            JSONArray remaining = new JSONArray();
+            for (int i = 0; i < existing.length(); i++) {
+                org.json.JSONObject point = existing.optJSONObject(i);
+                if (point != null && point.optLong("timestamp", 0) > throughTimestamp) remaining.put(point);
+            }
+            prefs.edit().putString("patrol_pending_locations", remaining.toString()).apply();
+            call.resolve();
+        } catch (Exception error) { call.reject("Não foi possível limpar a fila sincronizada.", error); }
     }
 }
