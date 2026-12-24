@@ -61,10 +61,9 @@ const uiIcon=(name)=>{const paths={search:'<circle cx="10.8" cy="10.8" r="6.8"/>
 const SENATRAN_MENU_ITEM=['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'];
 const icon={dashboard:uiIcon('dashboard'),people:uiIcon('user'),vehicles:uiIcon('car'),bnmp:uiIcon('searchCheck'),warrants:uiIcon('scale'),vehicleInterest:uiIcon('car'),fiscalization:uiIcon('traffic'),senatran:uiIcon('senatran'),team:uiIcon('users'),history:uiIcon('history'),smart:uiIcon('sparkles'),review:uiIcon('searchCheck'),maintenance:uiIcon('wrench'),cities:uiIcon('map'),patrolMap:uiIcon('map'),lencoisMaps:uiIcon('cityMap')};
 const FISCALIZATION_CITY_ID='10000000-0000-4000-8000-000000000001';
-const LENCOIS_MAPS_CITY_ID='10000000-0000-4000-8000-000000000001';
 const LENCOIS_MAPS_URL='https://lencoispaulista.siscam.com.br/arquivo?Id=73721';
 const canUseFiscalization=()=>state.activeCityId===FISCALIZATION_CITY_ID;
-const canUseLencoisMaps=()=>state.activeCityId===LENCOIS_MAPS_CITY_ID;
+const canUseLencoisMaps=()=>{const city=state.cities.find(item=>item.id===state.activeCityId);const cityName=String(city?.name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');return cityName==='lencois paulista'};
 const shareIcon=()=>'<svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.1M8.6 13.3l6.8 4.1"/></svg>';
 const label={dashboard:'Painel da cidade',people:'Indivíduos',vehicles:'Veículos',bnmp:'Pesquisa BNMP',warrants:'Mandados',vehicleInterest:'Veículos de interesse',fiscalization:'Fiscalização',productivity:'Produtividade Operacional',team:'Usuários',history:'Histórico',smart:'Cadastro Inteligente',maintenance:'Manutenção Inteligente',cities:'Cidades e acessos',patrolMap:'Mapa',lencoisMaps:'Mapas de Lençóis Pta'};
 let identityAlertRoot=null,identityAlertHost=null;
@@ -211,6 +210,12 @@ function nav(){
   let savedBottomItems=[],savedSideItems=[];
   try{savedBottomItems=JSON.parse(localStorage.getItem(bottomPreferenceKey)||'[]')}catch{}
   try{savedSideItems=JSON.parse(localStorage.getItem(sidePreferenceKey)||'[]')}catch{}
+  const lencoisMapsPlacementMigrationKey='cadastro-menu-lencois-maps-placement-v1:'+menuUserId;
+  let lencoisMapsPlacementMigrated=false;try{lencoisMapsPlacementMigrated=localStorage.getItem(lencoisMapsPlacementMigrationKey)==='true'}catch{lencoisMapsPlacementMigrated=true}
+  if(canUseLencoisMaps()&&!lencoisMapsPlacementMigrated){
+    if(Array.isArray(savedSideItems)&&savedSideItems.length&&!savedSideItems.includes('lencoisMaps')){savedSideItems.push('lencoisMaps');try{localStorage.setItem(sidePreferenceKey,JSON.stringify(savedSideItems))}catch{}}
+    try{localStorage.setItem(lencoisMapsPlacementMigrationKey,'true')}catch{}
+  }
   const senatranPlacementMigrationKey='cadastro-menu-senatran-placement-v1:'+menuUserId;
   let senatranPlacementMigrated=false;try{senatranPlacementMigrated=localStorage.getItem(senatranPlacementMigrationKey)==='true'}catch{senatranPlacementMigrated=true}
   if(!senatranPlacementMigrated){
