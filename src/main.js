@@ -223,6 +223,21 @@ function nav(){
     if(Array.isArray(savedSideItems)&&savedSideItems.length&&!savedSideItems.includes('senatran')&&!(Array.isArray(savedBottomItems)&&savedBottomItems.includes('senatran'))){savedSideItems.push('senatran');try{localStorage.setItem(sidePreferenceKey,JSON.stringify(savedSideItems))}catch{}}
     try{localStorage.setItem(senatranPlacementMigrationKey,'true')}catch{}
   }
+  // Migração de menu: itens novos também aparecem para quem já personalizou a navegação.
+  const patrolHistoryPlacementMigrationKey='cadastro-menu-patrol-history-placement-v1:'+menuUserId;
+  let patrolHistoryPlacementMigrated=false;
+  try{patrolHistoryPlacementMigrated=localStorage.getItem(patrolHistoryPlacementMigrationKey)==='true'}catch{patrolHistoryPlacementMigrated=true}
+  if(!patrolHistoryPlacementMigrated){
+    if(Array.isArray(savedSideItems)&&savedSideItems.length&&!savedSideItems.includes('patrolHistory')){
+      savedSideItems.push('patrolHistory');
+      try{localStorage.setItem(sidePreferenceKey,JSON.stringify(savedSideItems))}catch{}
+    }
+    if(Array.isArray(savedBottomItems)&&savedBottomItems.length&&!savedBottomItems.includes('patrolHistory')){
+      savedBottomItems.push('patrolHistory');
+      try{localStorage.setItem(bottomPreferenceKey,JSON.stringify(savedBottomItems))}catch{}
+    }
+    try{localStorage.setItem(patrolHistoryPlacementMigrationKey,'true')}catch{}
+  }
   const validBottomIds=new Set(availableBottomItems.map(([id])=>id));
   const validSideIds=new Set(defaultSideItems.map(([id])=>id));
   const selectedBottomIds=Array.isArray(savedBottomItems)?[...new Set(savedBottomItems.filter(id=>validBottomIds.has(id)))]:[];
