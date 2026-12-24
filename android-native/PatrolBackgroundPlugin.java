@@ -43,8 +43,11 @@ public class PatrolBackgroundPlugin extends Plugin {
     }
     @PluginMethod public void getPendingLocations(PluginCall call) {
         android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
-        try { call.resolve(new JSObject().put("locations", new JSONArray(prefs.getString("patrol_pending_locations", "[]")))); }
-        catch (Exception error) { call.reject("Não foi possível ler a fila local de coordenadas.", error); }
+        try {
+            JSObject result = new JSObject();
+            result.put("locations", new JSONArray(prefs.getString("patrol_pending_locations", "[]")));
+            call.resolve(result);
+        } catch (Exception error) { call.reject("Não foi possível ler a fila local de coordenadas.", error); }
     }
     @PluginMethod public void clearPendingLocations(PluginCall call) {
         android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
