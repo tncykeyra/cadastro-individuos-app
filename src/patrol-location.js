@@ -62,7 +62,7 @@ async function startNativeTracking() {
     const requested = await Geolocation.requestPermissions();
     if (requested.location !== 'granted' && requested.location !== 'limited') {
       publish('denied', current);
-      return;
+      return false;
     }
   }
   try {
@@ -89,22 +89,23 @@ async function startNativeTracking() {
   if (latest?.lat != null && latest?.lng != null && Date.now() - Number(latest.timestamp || 0) < 30000) {
     handlePosition({ coords: { latitude: latest.lat, longitude: latest.lng, accuracy: latest.accuracy }, timestamp: latest.timestamp });
   }
+  return true;
 }
 
 export async function startPatrolLocation() {
-  if (watchId !== null || nativeWatchId !== null) return;
+  if (watchId !== null || nativeWatchId !== null) return true;
   if (Capacitor.isNativePlatform()) {
     try {
-      await startNativeTracking();
+      return await startNativeTracking();
     } catch (error) {
       console.warn('Falha ao preparar permissões de localização do Android.', error);
       handleError(error);
+      return false;
     }
-    return;
   }
   if (!('geolocation' in navigator) || !window.isSecureContext) {
     publish('unsupported', current);
-    return;
+    return false;
   }
   watchId = navigator.geolocation.watchPosition(
     handlePosition,
@@ -121,6 +122,7 @@ export async function startPatrolLocation() {
   };
   document.addEventListener('visibilitychange', visibilityHandler);
   if (document.visibilityState === 'visible') visibilityHandler();
+  return true;
 }
 
 export async function stopPatrolLocation() {
@@ -133,7 +135,7 @@ export async function stopPatrolLocation() {
     } catch {}
   }
   nativeWatchId = null;
-  if (nativeStarted) {
+  if (Capacitor.isNativePlatform()) {
     try {
       const { registerPlugin } = await import('@capacitor/core');
       await registerPlugin('PatrolBackground').stop();
