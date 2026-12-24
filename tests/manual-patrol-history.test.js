@@ -22,6 +22,20 @@ test('a navegação não inicia mais GPS automaticamente ao autenticar', () => {
   assert.doesNotMatch(mainSource, /function syncPatrolLocation\(\)\{[^}]*\(isMasterAdmin\(\)\|\|Capacitor\.isNativePlatform\(\)\)\)startPatrolLocation/);
 });
 
+test('menu personalizado recebe o novo item histórico sem apagar preferências', () => {
+  assert.match(mainSource, /cadastro-menu-patrol-history-placement-v1/);
+  assert.match(mainSource, /savedSideItems\.push\('patrolHistory'\)/);
+  assert.match(mainSource, /savedBottomItems\.push\('patrolHistory'\)/);
+});
+
+test('o APK exige o serviço nativo e mantém GPS/rede como provedores alternativos', () => {
+  assert.match(moduleSource, /await PatrolBackground\.start\(\)/);
+  assert.doesNotMatch(moduleSource, /Não foi possível iniciar o serviço nativo de GPS em primeiro plano/);
+  assert.match(nativeService, /LocationManager\.GPS_PROVIDER/);
+  assert.match(nativeService, /LocationManager\.NETWORK_PROVIDER/);
+  assert.match(nativeService, /requestAvailableProviders/);
+});
+
 test('o banco restringe leitura ao policial e à cidade ativa', () => {
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /user_id = \(select auth\.uid\(\)\)/i);
