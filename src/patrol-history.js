@@ -155,7 +155,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
         geocoded.push({session_id:activeShift.id,latitude:point.lat,longitude:point.lng,accuracy_m:Math.round(point.accuracy),recorded_at:new Date(point.timestamp).toISOString(),street:address.street||null,neighborhood:address.neighborhood||null});
       }
       for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
-      const maxTimestamp=points.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
+      const maxTimestamp=locations.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
       if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
@@ -176,6 +176,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       if(Capacitor.isNativePlatform())await flushNativeQueue();
       updateControls();setFeedback('Patrulhamento iniciado. O registro está limitado a este turno.','success');
     } catch(error) {
+      if(activeShift?.id){await client.from('patrol_sessions').update({status:'interrupted',ended_at:new Date().toISOString()}).eq('id',activeShift.id).then(()=>{}).catch(()=>{});}
       activeShift=null;saveActiveShift(null);
       await stopPatrolLocation();
       setFeedback('Não foi possível iniciar o patrulhamento: '+(error.message||'erro desconhecido'),'error');
@@ -187,8 +188,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     setBusy(true);setFeedback('Finalizando turno e sincronizando as últimas coordenadas…');
     const shift=activeShift;
     try {
-      await flushNativeQueue();
       await stopPatrolLocation();
+      await flushNativeQueue();
       const {error}=await client.from('patrol_sessions').update({status:'completed',ended_at:new Date().toISOString()}).eq('id',shift.id);
       if(error)throw error;
       activeShift=null;saveActiveShift(null);
