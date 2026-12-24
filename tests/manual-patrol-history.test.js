@@ -14,6 +14,7 @@ test('histórico de patrulhamento exige início manual e sessão autenticada', (
   assert.match(moduleSource, /FINALIZAR PATRULHAMENTO|FINALIZAR/);
   assert.match(moduleSource, /hasActivePatrolShift/);
   assert.match(mainSource, /hasActivePatrolShift/);
+  assert.equal((mainSource.match(/import \{ hasActivePatrolShift, mountPatrolHistory \}/g)||[]).length,1);
 });
 
 test('a navegação não inicia mais GPS automaticamente ao autenticar', () => {
