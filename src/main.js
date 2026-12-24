@@ -9,6 +9,7 @@ import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
 import { hasActivePatrolShift, mountPatrolHistory } from './patrol-history.js';
+import { hasActivePatrolShift, mountPatrolHistory } from './patrol-history.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
