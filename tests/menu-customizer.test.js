@@ -34,7 +34,7 @@ test('Fiscalização SENATRAN pode ser organizada no menu lateral ou no rodapé 
   assert.match(main, /const SENATRAN_MENU_ITEM=\['senatran','Fiscalização SENATRAN','SISTEMAS INTEGRADOS'\]/);
   assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM\)/);
   assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM\)/);
-  assert.match(main, /availableBottomItems\.push\(SENATRAN_MENU_ITEM\)/);\n  assert.match(main, /defaultSideItems\.push\(SENATRAN_MENU_ITEM\)/);\n  assert.match(main, /canUseLencoisMaps\(\)/);
+  assert.match(main, /canUseLencoisMaps\(\)/);
   assert.match(main, /data-open-senatran="true"/);
   assert.match(main, /senatranPlacementMigrationKey/);
   assert.match(main, /localStorage\.setItem\(sidePreferenceKey,JSON\.stringify\(savedSideItems\)\)/);
