@@ -232,7 +232,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     const host=$('#patrolTimeline');
     host.innerHTML='<p class="patrol-history-empty">Carregando histórico…</p>';
     const {data:sessions,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:false}).limit(120);
-    if(error){host.textContent='Não foi possível consultar o histórico: '+error.message;return;}
+    if(error){host.textContent='Não foi possível consultar o histórico: '+error.message;return;}\n    sessionsForDeletion=(sessions||[]).map(session=>session.id);
     if(!sessions?.length){host.innerHTML='<p class="patrol-history-empty">Nenhum turno registrado nesta cidade.</p>';return;}
     const grouped=new Map();
     for(const session of sessions){
