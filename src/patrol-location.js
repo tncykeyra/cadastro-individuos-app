@@ -95,8 +95,8 @@ export function startPatrolLocation() {
     publish('searching', current);
     if (Capacitor.isNativePlatform()) {
       try {
-        await startNativeTracking();
-        return true;
+        const started = await startNativeTracking();
+        return started !== false;
       } catch (error) {
         console.error('Falha ao iniciar o rastreamento nativo do Android.', error);
         try { await registerPlugin('PatrolBackground').stop(); } catch {}
