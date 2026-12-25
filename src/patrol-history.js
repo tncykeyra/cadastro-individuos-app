@@ -111,7 +111,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     if (Number(point.accuracy)>100) return false;
     if (lastSavedPoint && !force) {
       const elapsed=Number(point.timestamp)-lastSavedAt;
-      if (metersBetween(lastSavedPoint,point)<18 && elapsed<30000) return false;
+      if (elapsed<60000 && metersBetween(lastSavedPoint,point)<100) return false;
     }
     let address=lastAddress;
     if (!lastGeocodePoint || metersBetween(lastGeocodePoint,point)>=45 || Date.now()-lastGeocodeAt>=60000) address=await reverseGeocode(point);
@@ -174,6 +174,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       activeShift={id:data.id,userId,cityId,startedAt:data.started_at||new Date().toISOString()};
       saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;lastHourlyBucket=null;totalDistanceMeters=0;livePoints=[];lastAddress={street:'',neighborhood:''};
       const trackingStarted=await startPatrolLocation();
+      if(Capacitor.isNativePlatform())await registerPlugin('PatrolBackground').setRecording({enabled:true});
       if(trackingStarted===false)throw new Error('O GPS não foi iniciado. Verifique as permissões e a localização do aparelho.');
       unsubscribe=subscribePatrolLocation(onLocation);
       flushTimer=setInterval(()=>void flushNativeQueue(),15000);
@@ -195,6 +196,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       await flushNativeQueue();
       const {error}=await client.from('patrol_sessions').update({status:'completed',ended_at:new Date().toISOString()}).eq('id',shift.id);
       if(error)throw error;
+      if(Capacitor.isNativePlatform())await registerPlugin('PatrolBackground').setRecording({enabled:false});
       activeShift=null;saveActiveShift(null);
       if(flushTimer)clearInterval(flushTimer);flushTimer=null;
       unsubscribe();unsubscribe=()=>{};
@@ -248,7 +250,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const card=document.createElement('article');card.className='patrol-history-day';
       const head=document.createElement('div');head.className='patrol-history-day-head';
       const label=document.createElement('label');label.className='patrol-history-day-select';
-      const check=document.createElement('input');check.type='checkbox';check.dataset.patrolDay='';check.value=day;check.addEventListener('change',updateDayActions);
+      const check=document.createElement('input');check.type='checkbox';check.dataset.patrolDay='';check.value=day;check.disabled=daySessions.some(s=>s.status==='active');check.title=check.disabled?'Finalize o turno antes de excluir este dia.':'';check.addEventListener('change',updateDayActions);
       const title=document.createElement('strong');title.textContent=formatDay(daySessions[0].started_at);
       label.append(check,title);
       const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar dia';copy.addEventListener('click',()=>copyText(dayText(day,daySessions)));
@@ -313,6 +315,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   updateControls();
   if(activeShift){
     void startPatrolLocation();
+    if(Capacitor.isNativePlatform())void registerPlugin('PatrolBackground').setRecording({enabled:true});
     flushTimer=setInterval(()=>void flushNativeQueue(),15000);
     void flushNativeQueue();
     setFeedback('Turno em andamento. O registro continua ativo até você finalizar.','success');
