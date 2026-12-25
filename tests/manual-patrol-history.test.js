@@ -9,6 +9,10 @@ const migration = await readFile(new URL('../supabase/migrations/20261224190000_
 const nativeService = await readFile(new URL('../android-native/PatrolLocationService.java', import.meta.url), 'utf8');
 const nativePlugin = await readFile(new URL('../android-native/PatrolBackgroundPlugin.java', import.meta.url), 'utf8');
 
+test('estado de distância e geocodificação da fila é declarado no escopo do módulo', () => {
+  assert.match(moduleSource, /let totalDistanceMeters=0,lastQueueGeocodeAt=0/);
+});
+
 test('histórico de patrulhamento exige início manual e sessão autenticada', () => {
   assert.match(moduleSource, /patrol_sessions/);
   assert.match(moduleSource, /INICIAR PATRULHAMENTO|INICIAR/);
