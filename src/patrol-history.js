@@ -305,7 +305,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     try {
       const L=await loadLeaflet();if(disposed)return;
       const mapHost=$('#patrolHistoryMap');
-      if(!map){map=L.map(mapHost).setView(devicePosition?[devicePosition.lat,devicePosition.lng]:[points[0].latitude,points[0].longitude],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);map.on('dragstart',()=>{if(followLiveMap){followLiveMap=false;updateHistoryFollowControl();}});}
+      if(!map){mapHost.querySelector('.patrol-history-map-placeholder')?.remove();map=L.map(mapHost).setView(devicePosition?[devicePosition.lat,devicePosition.lng]:[points[0].latitude,points[0].longitude],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);map.on('dragstart',()=>{if(followLiveMap){followLiveMap=false;updateHistoryFollowControl();}});}
       const latlngs=points.map(p=>[Number(p.latitude),Number(p.longitude)]);
       if(latlngs.length){if(routeLine)routeLine.remove();routeLine=L.polyline(latlngs,{color:'#27845c',weight:5,opacity:.85}).addTo(map);}
       if(devicePosition&&Number.isFinite(Number(devicePosition.lat))&&Number.isFinite(Number(devicePosition.lng))){lastDevicePosition=devicePosition;const position=[Number(devicePosition.lat),Number(devicePosition.lng)];if(!deviceMarker)deviceMarker=L.circleMarker(position,{radius:9,color:'#fff',weight:3,fillColor:'#2478db',fillOpacity:1}).addTo(map).bindTooltip('Dispositivo');else deviceMarker.setLatLng(position);if(followDevice&&followLiveMap){if(map.getZoom()<16)map.setZoom(16);map.panTo(position,{animate:true,duration:.35});}}
