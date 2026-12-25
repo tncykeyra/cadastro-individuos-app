@@ -150,7 +150,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const result=await plugin.getPendingLocations();
       const locations=Array.isArray(result?.locations)?result.locations:[];
       if(!locations.length)return;
-      const points=locations.filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Number(p.timestamp)>=Date.parse(activeShift.startedAt));
+      const rawPoints=locations.filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Number(p.timestamp)>=Date.parse(activeShift.startedAt));
+      const points=[];let sampledPoint=null;
+      for(const raw of rawPoints){const candidate={lat:Number(raw.lat),lng:Number(raw.lng),accuracy:Number(raw.accuracy)||0,timestamp:Number(raw.timestamp)};if(candidate.accuracy>100)continue;if(!sampledPoint||candidate.timestamp-sampledPoint.timestamp>=60000||metersBetween(sampledPoint,candidate)>=100){points.push(raw);sampledPoint=candidate;}}
       const geocoded=[];let lastQueuePoint=null;
       for(const p of points){
         const point={lat:Number(p.lat),lng:Number(p.lng),accuracy:Number(p.accuracy)||0,timestamp:Number(p.timestamp)};
@@ -174,14 +176,15 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       activeShift={id:data.id,userId,cityId,startedAt:data.started_at||new Date().toISOString()};
       saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;lastHourlyBucket=null;totalDistanceMeters=0;livePoints=[];lastAddress={street:'',neighborhood:''};
       const trackingStarted=await startPatrolLocation();
-      if(Capacitor.isNativePlatform())await registerPlugin('PatrolBackground').setRecording({enabled:true});
       if(trackingStarted===false)throw new Error('O GPS não foi iniciado. Verifique as permissões e a localização do aparelho.');
+      if(Capacitor.isNativePlatform())await registerPlugin('PatrolBackground').setRecording({enabled:true});
       unsubscribe=subscribePatrolLocation(onLocation);
       flushTimer=setInterval(()=>void flushNativeQueue(),15000);
       if(Capacitor.isNativePlatform())await flushNativeQueue();
       updateControls();setFeedback('Patrulhamento iniciado. O registro está limitado a este turno.','success');
     } catch(error) {
       if(activeShift?.id){await client.from('patrol_sessions').update({status:'interrupted',ended_at:new Date().toISOString()}).eq('id',activeShift.id).then(()=>{}).catch(()=>{});}
+      if(Capacitor.isNativePlatform())await registerPlugin('PatrolBackground').setRecording({enabled:false}).catch(()=>{});
       activeShift=null;saveActiveShift(null);
       setFeedback('Não foi possível iniciar o patrulhamento: '+(error.message||'erro desconhecido'),'error');
       onError(error.message||'Falha ao iniciar patrulhamento.');
