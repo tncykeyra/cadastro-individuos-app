@@ -15,7 +15,7 @@ test('estado de distância e geocodificação da fila é declarado no escopo do 
 
 test('o mapa acompanha pontos novos e coordenadas sincronizadas em segundo plano', () => {
   assert.match(moduleSource, /livePoints\.push\(\{latitude:point\.lat,longitude:point\.lng,recorded_at:recordedAt\}\)/);
-  assert.match(moduleSource, /void showSessionOnMap\(livePoints\)/);
+  assert.match(moduleSource, /void showSessionOnMap\(livePoints,\{followDevice:true,devicePosition:point\}\)/);
   assert.match(moduleSource, /livePoints=allPoints\|\|\[\]/);
 });
 
