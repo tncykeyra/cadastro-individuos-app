@@ -29,14 +29,15 @@ test('histórico de patrulhamento exige início manual e sessão autenticada', (
   assert.match(moduleSource, /patrol_sessions/);
   assert.match(moduleSource, /INICIAR PATRULHAMENTO|INICIAR/);
   assert.match(moduleSource, /FINALIZAR PATRULHAMENTO|FINALIZAR/);
-  assert.match(moduleSource, /hasActivePatrolShift/);
-  assert.match(mainSource, /hasActivePatrolShift/);
-  assert.equal((mainSource.match(/import \{ hasActivePatrolShift, mountPatrolHistory \}/g)||[]).length,1);
+  assert.match(moduleSource, /activeShift/);
+  assert.match(mainSource, /mountPatrolHistory/);
+  assert.doesNotMatch(mainSource, /hasActivePatrolShift/);
 });
 
-test('a navegação não inicia mais GPS automaticamente ao autenticar', () => {
-  assert.match(mainSource, /hasActivePatrolShift\(state\.session\.user\.id,state\.activeCityId\)/);
-  assert.doesNotMatch(mainSource, /function syncPatrolLocation\(\)\{[^}]*\(isMasterAdmin\(\)\|\|Capacitor\.isNativePlatform\(\)\)\)startPatrolLocation/);
+test('GPS permanece ativo na sessão autenticada e a gravação é controlada pelo turno', () => {
+  assert.match(mainSource, /function syncPatrolLocation\(\)\{if\(state\.session\?\.user\?\.id&&state\.cityContextReady&&!state\.cityAccessError&&state\.activeCityId\)void startPatrolLocation\(\);else void stopPatrolLocation\(\)\}/);
+  assert.match(moduleSource, /setRecording\(\{enabled:true\}\)/);
+  assert.match(moduleSource, /setRecording\(\{enabled:false\}\)/);
 });
 
 test('menu personalizado recebe o novo item histórico sem apagar preferências', () => {

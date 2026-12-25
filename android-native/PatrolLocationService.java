@@ -96,6 +96,7 @@ public class PatrolLocationService extends Service implements LocationListener {
             .putString("lng", Double.toString(location.getLongitude()))
             .putFloat("accuracy", location.hasAccuracy() ? location.getAccuracy() : 0f)
             .putLong("timestamp", timestamp).apply();
+        if (!prefs.getBoolean("patrol_recording_enabled", false)) return;
         try {
             JSONArray existing = new JSONArray(prefs.getString("patrol_pending_locations", "[]"));
             JSONArray next = new JSONArray();
