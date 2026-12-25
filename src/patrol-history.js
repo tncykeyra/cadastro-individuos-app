@@ -182,7 +182,6 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     } catch(error) {
       if(activeShift?.id){await client.from('patrol_sessions').update({status:'interrupted',ended_at:new Date().toISOString()}).eq('id',activeShift.id).then(()=>{}).catch(()=>{});}
       activeShift=null;saveActiveShift(null);
-      await stopPatrolLocation();
       setFeedback('Não foi possível iniciar o patrulhamento: '+(error.message||'erro desconhecido'),'error');
       onError(error.message||'Falha ao iniciar patrulhamento.');
     } finally {setBusy(false);updateControls();}
@@ -192,14 +191,14 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     setBusy(true);setFeedback('Finalizando turno e sincronizando as últimas coordenadas…');
     const shift=activeShift;
     try {
-      await stopPatrolLocation();
+      // O GPS permanece ativo após o encerramento; apenas a gravação do turno é interrompida.
       await flushNativeQueue();
       const {error}=await client.from('patrol_sessions').update({status:'completed',ended_at:new Date().toISOString()}).eq('id',shift.id);
       if(error)throw error;
       activeShift=null;saveActiveShift(null);
       if(flushTimer)clearInterval(flushTimer);flushTimer=null;
       unsubscribe();unsubscribe=()=>{};
-      updateControls();setFeedback('Patrulhamento finalizado. O GPS foi desligado e o turno foi salvo.','success');
+      updateControls();setFeedback('Patrulhamento finalizado. O registro do turno foi encerrado; o GPS continua ativo para a aba Mapa.','success');
       await loadHistory();
     } catch(error) {
       setFeedback('Não foi possível confirmar o encerramento no banco de dados. Mantenha o aplicativo aberto e tente novamente. '+(error.message||''),'error');
