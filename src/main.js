@@ -175,7 +175,7 @@ if(themeToggleButton)themeToggleButton.onclick=event=>{
   setAppearance(document.documentElement.dataset.theme==='dark'?'light':'dark');
 };
 function isMasterAdmin(){return state.profile?.role==='master'||(Array.isArray(state.cities)&&state.cities.some(city=>city?.role==='master'))}
-function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId&&hasActivePatrolShift(state.session.user.id,state.activeCityId))startPatrolLocation();else stopPatrolLocation()}
+function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId)void startPatrolLocation();else void stopPatrolLocation()}
 function isAdmin(){return state.cityContextReady?['admin','master'].includes(state.cityRole):state.profile?.role==='admin'}
 function canManageWarrantIntake(){return !isReadOnlyViewer()&&(['operator','admin','master'].includes(state.cityRole)||['operator','admin'].includes(state.profile?.role)||isAdmin())}
 function isReadOnlyViewer(){return state.profile?.role==='viewer'||state.cityRole==='viewer'}
