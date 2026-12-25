@@ -29,10 +29,6 @@ public class PatrolBackgroundPlugin extends Plugin {
     @PluginMethod public void setRecording(PluginCall call) {
         boolean enabled = call.getBoolean("enabled", false);
         getContext().getSharedPreferences("patrol_location", 0).edit().putBoolean("patrol_recording_enabled", enabled).apply();
-        if (!enabled) {
-            android.content.SharedPreferences prefs = getContext().getSharedPreferences("patrol_location", 0);
-            prefs.edit().putString("patrol_pending_locations", "[]").apply();
-        }
         call.resolve();
     }
     @PluginMethod public void stop(PluginCall call) {
