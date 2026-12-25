@@ -19,6 +19,12 @@ test('o mapa acompanha pontos novos e coordenadas sincronizadas em segundo plano
   assert.match(moduleSource, /livePoints=allPoints\|\|\[\]/);
 });
 
+test('GPS permanece ativo durante a sessão autenticada, mesmo sem turno', () => {
+  assert.match(mainSource, /function syncPatrolLocation\(\)\{if\(state\.session\?\.user\?\.id&&state\.cityContextReady&&!state\.cityAccessError&&state\.activeCityId\)void startPatrolLocation\(\);else void stopPatrolLocation\(\)\}/);
+  assert.doesNotMatch(moduleSource, /await stopPatrolLocation\(\);\s*await flushNativeQueue\(\)/);
+  assert.match(moduleSource, /GPS continua ativo para a aba Mapa/);
+});
+
 test('histórico de patrulhamento exige início manual e sessão autenticada', () => {
   assert.match(moduleSource, /patrol_sessions/);
   assert.match(moduleSource, /INICIAR PATRULHAMENTO|INICIAR/);
