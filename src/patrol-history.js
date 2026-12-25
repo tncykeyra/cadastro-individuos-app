@@ -49,15 +49,15 @@ function normalizeAddress(data) {
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}) {
   let activeShift=readActiveShift();
   if (activeShift && (activeShift.userId!==userId || activeShift.cityId!==cityId)) activeShift=null;
-  let map=null,routeLine=null,disposed=false,lastSavedPoint=null,lastAddress={street:'',neighborhood:''},livePoints=[];
-  let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0;
+  let map=null,routeLine=null,disposed=false,lastSavedPoint=null,lastAddress={street:'',neighborhood:''},livePoints=[],sessionsForDeletion=[];
+  let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0,lastHourlyBucket=null;
   // Estado do turno: distância acumulada e geocodificação da fila nativa.
   let totalDistanceMeters=0,lastQueueGeocodeAt=0;
   let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false;
   root.innerHTML=`
     <section class="patrol-history-page">
       <header class="patrol-history-header">
-        <div><p class="patrol-history-eyebrow">REGISTRO INDIVIDUAL POR TURNO</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">O GPS só registra deslocamentos após o início manual do turno.</p></div>
+        <div><p class="patrol-history-eyebrow">REGISTRO INDIVIDUAL POR TURNO</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">O GPS permanece disponível para o mapa. O histórico registra somente durante o turno iniciado manualmente.</p></div>
         <span class="patrol-history-status" id="patrolShiftStatus">ENCERRADO</span>
       </header>
       <div class="patrol-history-controls">
@@ -71,7 +71,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
         <article><small>Distância registrada</small><strong id="patrolDistance">0 m</strong></article>
       </div>
       <div class="patrol-history-map" id="patrolHistoryMap"><div class="patrol-history-map-placeholder">O mapa aparecerá quando houver coordenadas registradas.</div></div>
-      <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Linha do tempo</h3><button id="patrolRefresh" type="button">Atualizar</button></div><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
+      <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Histórico por dia</h3><button id="patrolRefresh" type="button">Atualizar</button></div><div class="patrol-history-day-actions"><button id="patrolCopySelected" type="button">Copiar dias selecionados</button><button id="patrolDeleteSelected" type="button" class="danger" disabled>Excluir selecionados</button></div><p class="patrol-history-help">Selecione os dias que deseja copiar ou excluir. O resumo apresenta horários, vias principais e bairros identificados.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
     </section>`;
   const $=selector=>root.querySelector(selector);
   const startButton=$('#patrolStart'),stopButton=$('#patrolStop'),feedback=$('#patrolFeedback');
@@ -172,7 +172,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const {data,error}=await client.from('patrol_sessions').insert({city_id:cityId}).select('id,started_at').single();
       if(error)throw error;
       activeShift={id:data.id,userId,cityId,startedAt:data.started_at||new Date().toISOString()};
-      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;totalDistanceMeters=0;livePoints=[];lastAddress={street:'',neighborhood:''};
+      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;lastHourlyBucket=null;totalDistanceMeters=0;livePoints=[];lastAddress={street:'',neighborhood:''};
       const trackingStarted=await startPatrolLocation();
       if(trackingStarted===false)throw new Error('O GPS não foi iniciado. Verifique as permissões e a localização do aparelho.');
       unsubscribe=subscribePatrolLocation(onLocation);
@@ -205,31 +205,95 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       onError(error.message||'Falha ao finalizar turno.');
     } finally {setBusy(false);updateControls();}
   }
+  function formatDay(date){return new Date(date).toLocaleDateString('pt-BR');}
+  function dayKey(date){const d=new Date(date);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+  function summarizeDay(day,sessions){
+    const all=sessions.flatMap(s=>s.points||[]).sort((a,b)=>new Date(a.recorded_at)-new Date(b.recorded_at));
+    const hourly=new Map();
+    for(const point of all){const d=new Date(point.recorded_at);const key=String(d.getHours()).padStart(2,'0')+':00';if(!hourly.has(key))hourly.set(key,point);}
+    const roads=[...new Set(all.map(p=>p.street).filter(Boolean))];
+    const neighborhoods=[...new Set(all.map(p=>p.neighborhood).filter(Boolean))];
+    const first=all[0]?.recorded_at||sessions[0]?.started_at;
+    const last=all.at(-1)?.recorded_at||sessions.at(-1)?.ended_at||sessions.at(-1)?.started_at;
+    return {all,hourly:[...hourly.entries()],roads,neighborhoods,first,last};
+  }
+  function dayText(day,sessions){
+    const s=summarizeDay(day,sessions);
+    const lines=['HISTÓRICO DE PATRULHAMENTO — '+formatDay(day),'Período: '+localTime(s.first)+' até '+localTime(s.last),
+      'Turnos: '+sessions.length,'Pontos registrados: '+s.all.length,
+      'Pontos de referência por hora: '+(s.hourly.map(([hour,p])=>hour+' — '+(p.street||'via não identificada')+' — '+(p.neighborhood||'bairro não identificado')).join('; ')||'não disponíveis'),
+      'Vias identificadas: '+(s.roads.join('; ')||'não identificadas'),
+      'Bairros identificados: '+(s.neighborhoods.join('; ')||'não identificados')];
+    return lines.join('\n');
+  }
+  function selectedDayCards(){return [...root.querySelectorAll('[data-patrol-day]:checked')].map(input=>input.value);}
+  function updateDayActions(){const selected=selectedDayCards();$('#patrolDeleteSelected').disabled=!selected.length;$('#patrolCopySelected').disabled=!selected.length;}
   async function loadHistory() {
     const host=$('#patrolTimeline');
     host.innerHTML='<p class="patrol-history-empty">Carregando histórico…</p>';
-    const {data: sessions,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:false}).limit(30);
+    const {data:sessions,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:false}).limit(120);
     if(error){host.textContent='Não foi possível consultar o histórico: '+error.message;return;}
     if(!sessions?.length){host.innerHTML='<p class="patrol-history-empty">Nenhum turno registrado nesta cidade.</p>';return;}
-    host.innerHTML='';
+    const grouped=new Map();
     for(const session of sessions){
-      const {data:points}=await client.from('patrol_points').select('id,latitude,longitude,accuracy_m,recorded_at,street,neighborhood').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(5000);
-      const card=document.createElement('article');card.className='patrol-history-session';
-      const title=document.createElement('strong');title.textContent=new Date(session.started_at).toLocaleDateString('pt-BR',{dateStyle:'full'});
-      const summary=document.createElement('span');summary.textContent=localTime(session.started_at)+' até '+(session.ended_at?localTime(session.ended_at):'em andamento')+' • '+(points?.length||0)+' pontos';
-      const list=document.createElement('ol');list.className='patrol-history-points';
-      for(const point of points||[]){
-        const item=document.createElement('li');
-        const time=document.createElement('time');time.textContent=new Date(point.recorded_at).toLocaleTimeString('pt-BR');
-        const via=document.createElement('span');via.textContent=[point.street||'Via não identificada',point.neighborhood||'Bairro não identificado'].join(' • ');
-        item.append(time,via);list.append(item);
-      }
-      const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ver trajeto';toggle.addEventListener('click',()=>showSessionOnMap(points||[]));
-      card.append(title,summary,toggle,list);host.append(card);
+      const {data:points,error:pointsError}=await client.from('patrol_points').select('id,latitude,longitude,accuracy_m,recorded_at,street,neighborhood').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(5000);
+      if(pointsError){setFeedback('Não foi possível carregar todos os pontos: '+pointsError.message,'warning');}
+      const key=dayKey(session.started_at);
+      if(!grouped.has(key))grouped.set(key,[]);
+      grouped.get(key).push({...session,points:points||[]});
     }
-    const active=activeShift;
-    if(active){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',active.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);livePoints=data||[];if(livePoints.length)showSessionOnMap(livePoints);}
+    host.innerHTML='';
+    for(const [day,daySessions] of grouped){
+      const summary=summarizeDay(day,daySessions);
+      const card=document.createElement('article');card.className='patrol-history-day';
+      const head=document.createElement('div');head.className='patrol-history-day-head';
+      const label=document.createElement('label');label.className='patrol-history-day-select';
+      const check=document.createElement('input');check.type='checkbox';check.dataset.patrolDay='';check.value=day;check.addEventListener('change',updateDayActions);
+      const title=document.createElement('strong');title.textContent=formatDay(daySessions[0].started_at);
+      label.append(check,title);
+      const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar dia';copy.addEventListener('click',()=>copyText(dayText(day,daySessions)));
+      head.append(label,copy);
+      const meta=document.createElement('p');meta.textContent=daySessions.length+' turno(s) • '+summary.all.length+' pontos • '+(summary.roads.length?'vias: '+summary.roads.join(', '):'vias não identificadas');
+      const neighborhoods=document.createElement('p');neighborhoods.textContent='Bairros: '+(summary.neighborhoods.join(', ')||'não identificados');
+      const hourly=document.createElement('ol');hourly.className='patrol-history-hourly';
+      for(const [hour,point] of summary.hourly){const li=document.createElement('li');li.textContent=hour+' — '+(point.street||'Via não identificada')+' • '+(point.neighborhood||'Bairro não identificado');hourly.append(li);}
+      const details=document.createElement('details');const summaryNode=document.createElement('summary');summaryNode.textContent='Detalhes dos turnos e pontos';details.append(summaryNode);
+      for(const session of daySessions){
+        const section=document.createElement('section');section.className='patrol-history-day-session';
+        const sessionInfo=document.createElement('p');sessionInfo.textContent=localTime(session.started_at)+' até '+(session.ended_at?localTime(session.ended_at):'em andamento')+' • '+session.points.length+' pontos';
+        const view=document.createElement('button');view.type='button';view.textContent='Ver trajeto';view.addEventListener('click',()=>showSessionOnMap(session.points));
+        const list=document.createElement('ol');list.className='patrol-history-points';
+        for(const point of session.points){const item=document.createElement('li');const time=document.createElement('time');time.textContent=new Date(point.recorded_at).toLocaleTimeString('pt-BR');const via=document.createElement('span');via.textContent=[point.street||'Via não identificada',point.neighborhood||'Bairro não identificado'].join(' • ');item.append(time,via);list.append(item);}
+        section.append(sessionInfo,view,list);details.append(section);
+      }
+      card.append(head,meta,neighborhoods,hourly,details);host.append(card);
+    }
+    updateDayActions();
+    if(activeShift){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);livePoints=data||[];if(livePoints.length)showSessionOnMap(livePoints);}
   }
+  async function copyText(value){
+    try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const area=document.createElement('textarea');area.value=value;root.append(area);area.select();document.execCommand('copy');area.remove();}setFeedback('Histórico copiado para a área de transferência.','success');}
+    catch(error){setFeedback('Não foi possível copiar o histórico. '+(error.message||''),'error');}
+  }
+  $('#patrolCopySelected').addEventListener('click',async()=>{
+    const selected=new Set(selectedDayCards());const groups=[];
+    const {data:sessions,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:true}).limit(120);
+    if(error){setFeedback('Falha ao preparar cópia: '+error.message,'error');return;}
+    for(const session of sessions||[]){if(!selected.has(dayKey(session.started_at)))continue;const {data:points}=await client.from('patrol_points').select('latitude,longitude,recorded_at,street,neighborhood').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(5000);const key=dayKey(session.started_at);if(!groups.some(g=>g.day===key))groups.push({day:key,sessions:[]});groups.find(g=>g.day===key).sessions.push({...session,points:points||[]});}
+    await copyText(groups.map(g=>dayText(g.day,g.sessions)).join('\n\n--------------------\n\n'));
+  });
+  $('#patrolDeleteSelected').addEventListener('click',async()=>{
+    const selected=selectedDayCards();if(!selected.length)return;
+    if(!window.confirm('Excluir definitivamente todo o histórico dos dias selecionados? Esta ação não pode ser desfeita.'))return;
+    const ids=sessionsForDeletion;
+    const {data:sessions,error}=await client.from('patrol_sessions').select('id,started_at').eq('user_id',userId).eq('city_id',cityId).in('id',ids||[]).limit(500);
+    if(error){setFeedback('Não foi possível identificar os turnos: '+error.message,'error');return;}
+    const targets=(sessions||[]).filter(s=>selected.includes(dayKey(s.started_at))).map(s=>s.id);
+    if(!targets.length)return;
+    const {error:deleteError}=await client.from('patrol_sessions').delete().in('id',targets);
+    if(deleteError){setFeedback('Não foi possível excluir. Verifique a política de acesso do banco: '+deleteError.message,'error');return;}
+    setFeedback('Histórico dos dias selecionados excluído.','success');await loadHistory();
+  });
   async function showSessionOnMap(points) {
     if(!points.length)return;
     try {
