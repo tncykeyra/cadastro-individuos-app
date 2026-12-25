@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
-import { hasActivePatrolShift, mountPatrolHistory } from './patrol-history.js';
+import { mountPatrolHistory } from './patrol-history.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
@@ -175,7 +175,7 @@ if(themeToggleButton)themeToggleButton.onclick=event=>{
   setAppearance(document.documentElement.dataset.theme==='dark'?'light':'dark');
 };
 function isMasterAdmin(){return state.profile?.role==='master'||(Array.isArray(state.cities)&&state.cities.some(city=>city?.role==='master'))}
-function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId&&hasActivePatrolShift(state.session.user.id,state.activeCityId))startPatrolLocation();else stopPatrolLocation()}
+function syncPatrolLocation(){if(state.session?.user?.id&&state.cityContextReady&&!state.cityAccessError&&state.activeCityId)void startPatrolLocation();else void stopPatrolLocation()}
 function isAdmin(){return state.cityContextReady?['admin','master'].includes(state.cityRole):state.profile?.role==='admin'}
 function canManageWarrantIntake(){return !isReadOnlyViewer()&&(['operator','admin','master'].includes(state.cityRole)||['operator','admin'].includes(state.profile?.role)||isAdmin())}
 function isReadOnlyViewer(){return state.profile?.role==='viewer'||state.cityRole==='viewer'}
