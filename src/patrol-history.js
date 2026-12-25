@@ -49,7 +49,7 @@ function normalizeAddress(data) {
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}) {
   let activeShift=readActiveShift();
   if (activeShift && (activeShift.userId!==userId || activeShift.cityId!==cityId)) activeShift=null;
-  let map=null,routeLine=null,disposed=false,lastSavedPoint=null,lastAddress={street:'',neighborhood:''};
+  let map=null,routeLine=null,disposed=false,lastSavedPoint=null,lastAddress={street:'',neighborhood:''},livePoints=[];
   let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0;
   // Estado do turno: distância acumulada e geocodificação da fila nativa.
   let totalDistanceMeters=0,lastQueueGeocodeAt=0;
@@ -125,7 +125,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     const previousPoint=lastSavedPoint;
     if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
     lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
+    livePoints.push({latitude:point.lat,longitude:point.lng,recorded_at:recordedAt});
     countNode.textContent=String(Number(countNode.textContent||0)+1);
+    void showSessionOnMap(livePoints);
     setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
     updateStatsFromLast();
     return true;
@@ -159,7 +161,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
       const maxTimestamp=locations.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
-      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');}
+      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length)void showSessionOnMap(livePoints);}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
   }
   async function startShift() {
@@ -170,7 +172,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       const {data,error}=await client.from('patrol_sessions').insert({city_id:cityId}).select('id,started_at').single();
       if(error)throw error;
       activeShift={id:data.id,userId,cityId,startedAt:data.started_at||new Date().toISOString()};
-      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;totalDistanceMeters=0;lastAddress={street:'',neighborhood:''};
+      saveActiveShift(activeShift);lastSavedPoint=null;lastSavedAt=0;totalDistanceMeters=0;livePoints=[];lastAddress={street:'',neighborhood:''};
       const trackingStarted=await startPatrolLocation();
       if(trackingStarted===false)throw new Error('O GPS não foi iniciado. Verifique as permissões e a localização do aparelho.');
       unsubscribe=subscribePatrolLocation(onLocation);
@@ -227,13 +229,13 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       card.append(title,summary,toggle,list);host.append(card);
     }
     const active=activeShift;
-    if(active){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',active.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);if(data?.length)showSessionOnMap(data);}
+    if(active){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',active.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);livePoints=data||[];if(livePoints.length)showSessionOnMap(livePoints);}
   }
   async function showSessionOnMap(points) {
     if(!points.length)return;
     try {
       const L=await loadLeaflet();if(disposed)return;
-      if(!map){map=L.map($('#patrolHistoryMap')).setView([points[0].latitude,points[0].longitude],15);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);}
+      if(!map){$('#patrolHistoryMap').innerHTML='';map=L.map($('#patrolHistoryMap')).setView([points[0].latitude,points[0].longitude],15);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);}
       const latlngs=points.map(p=>[Number(p.latitude),Number(p.longitude)]);
       if(routeLine)routeLine.remove();
       routeLine=L.polyline(latlngs,{color:'#27845c',weight:5,opacity:.85}).addTo(map);
