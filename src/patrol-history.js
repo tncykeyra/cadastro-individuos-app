@@ -51,6 +51,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if (activeShift && (activeShift.userId!==userId || activeShift.cityId!==cityId)) activeShift=null;
   let map=null,routeLine=null,disposed=false,lastSavedPoint=null,lastAddress={street:'',neighborhood:''};
   let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0;
+  // Estado do turno: distância acumulada e geocodificação da fila nativa.
+  let totalDistanceMeters=0,lastQueueGeocodeAt=0;
   let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false;
   root.innerHTML=`
     <section class="patrol-history-page">
