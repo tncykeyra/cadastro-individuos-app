@@ -61,3 +61,9 @@ test('controle de seguir GPS permanece acima da camada Leaflet', () => {
   assert.match(historyStyles, /patrol-history-map-follow/);
   assert.match(historyStyles, /z-index:1200/);
 });
+
+test('menu lateral e backdrop ficam acima das camadas Leaflet do mapa', async () => {
+  const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(styles, /#drawer\.drawer\{z-index:1400!important/);
+  assert.match(styles, /#drawerBackdrop\.drawer-backdrop\{z-index:1390!important/);
+});
