@@ -161,7 +161,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
       const maxTimestamp=locations.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
-      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');}
+      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length)void showSessionOnMap(livePoints);}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
   }
   async function startShift() {
