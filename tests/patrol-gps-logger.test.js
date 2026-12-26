@@ -21,7 +21,7 @@ test('trajeto do turno pode ser exportado em GPX com coordenadas e horários', (
   assert.match(history, /textContent='Exportar GPX'/);
   assert.match(history, /function downloadSessionGpx\(session\)/);
   assert.match(history, /<trkpt lat=/);
-  assert.match(history, /<time>\$\{new Date\(p\.recorded_at\)\.toISOString\(\)<\/time>/);
+  assert.match(history, /<time>\$\{new Date\(p\.recorded_at\)\.toISOString\(\)\}<\/time>/);
   assert.match(history, /application\/gpx\+xml/);
 });
 
