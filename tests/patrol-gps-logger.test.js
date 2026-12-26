@@ -33,3 +33,10 @@ test('distância e último ponto são reconstruídos ao reabrir um turno em anda
 test('fila nativa suporta turnos longos sem descartar pontos cedo demais', () => {
   assert.match(nativeService, /MAX_QUEUED_POINTS = 20000/);
 });
+
+test('coleta e sincronização não executam gravações concorrentes', () => {
+  assert.match(history, /disposed \|\| saveInProgress/);
+  assert.match(history, /finally \{ saveInProgress=false; \}/);
+  assert.match(history, /flushInProgress\)return;/);
+  assert.match(history, /finally \{ flushInProgress=false; \}/);
+});
