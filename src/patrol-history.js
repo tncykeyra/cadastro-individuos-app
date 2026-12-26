@@ -151,7 +151,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     else if(snapshot.status==='denied')setFeedback('Permissão de localização negada. Autorize o GPS para registrar o turno.','error');
   }
   async function flushNativeQueue() {
-    if(!activeShift||!Capacitor.isNativePlatform())return;
+    if(!activeShift||!Capacitor.isNativePlatform()||flushInProgress)return;
+    flushInProgress=true;
     const plugin=registerPlugin('PatrolBackground');
     try {
       const result=await plugin.getPendingLocations();
@@ -172,6 +173,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
       if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length){lastSavedPoint={lat:Number(livePoints.at(-1).latitude),lng:Number(livePoints.at(-1).longitude),timestamp:Date.parse(livePoints.at(-1).recorded_at)};lastSavedAt=lastSavedPoint.timestamp;totalDistanceMeters=0;for(let i=1;i<livePoints.length;i++)totalDistanceMeters+=metersBetween({lat:Number(livePoints[i-1].latitude),lng:Number(livePoints[i-1].longitude)},{lat:Number(livePoints[i].latitude),lng:Number(livePoints[i].longitude)});updateStatsFromLast();void showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
+    finally { flushInProgress=false; }
   }
   async function startShift() {
     if(busy||activeShift)return;
