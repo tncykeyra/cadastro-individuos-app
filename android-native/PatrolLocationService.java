@@ -24,7 +24,7 @@ public class PatrolLocationService extends Service implements LocationListener {
     public static final String ACTION_START = "br.com.cadastrocriminal.app.PATROL_START";
     private static final String CHANNEL_ID = "patrol-location";
     private static final int NOTIFICATION_ID = 25302;
-    private static final int MAX_QUEUED_POINTS = 5000;
+    private static final int MAX_QUEUED_POINTS = 20000;
     private static final long MIN_UPDATE_MS = 3000L;
     private LocationManager locationManager;
 
@@ -89,7 +89,7 @@ public class PatrolLocationService extends Service implements LocationListener {
     }
 
     @Override public void onLocationChanged(Location location) {
-        if (location == null || (location.hasAccuracy() && location.getAccuracy() > 100f)) return;
+        if (location == null || (location.hasAccuracy() && location.getAccuracy() > 50f)) return;
         long timestamp = location.getTime();
         android.content.SharedPreferences prefs = getSharedPreferences("patrol_location", MODE_PRIVATE);
         prefs.edit().putString("lat", Double.toString(location.getLatitude()))

@@ -3,6 +3,10 @@ import { startPatrolLocation, stopPatrolLocation, subscribePatrolLocation } from
 import './patrol-history.css';
 
 const ACTIVE_KEY = 'cadastro-patrol-active-v1';
+// Coleta no padrão de um logger: grava por tempo OU por deslocamento.
+const MIN_RECORD_INTERVAL_MS = 10000;
+const MIN_RECORD_DISTANCE_METERS = 15;
+const MAX_ACCEPTED_ACCURACY_METERS = 50;
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 let leafletPromise;
@@ -53,7 +57,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0,lastHourlyBucket=null;
   // Estado do turno: distância acumulada e geocodificação da fila nativa.
   let totalDistanceMeters=0,lastQueueGeocodeAt=0;
-  let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false;
+  let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false,saveInProgress=false,flushInProgress=false;
   root.innerHTML=`
     <section class="patrol-history-page">
       <header class="patrol-history-header">
@@ -106,31 +110,34 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     return lastGeocodePromise;
   }
   async function savePoint(point,{force=false}={}) {
-    if (!activeShift || !point || disposed) return false;
+    if (!activeShift || !point || disposed || saveInProgress) return false;
     const recordedAt=new Date(Number(point.timestamp)||Date.now()).toISOString();
-    if (Number(point.accuracy)>100) return false;
+    if (Number(point.accuracy)>MAX_ACCEPTED_ACCURACY_METERS) return false;
     if (lastSavedPoint && !force) {
       const elapsed=Number(point.timestamp)-lastSavedAt;
-      if (elapsed<60000 && metersBetween(lastSavedPoint,point)<100) return false;
+      if (elapsed<MIN_RECORD_INTERVAL_MS && metersBetween(lastSavedPoint,point)<MIN_RECORD_DISTANCE_METERS) return false;
     }
-    let address=lastAddress;
-    if (!lastGeocodePoint || metersBetween(lastGeocodePoint,point)>=45 || Date.now()-lastGeocodeAt>=60000) address=await reverseGeocode(point);
-    const payload={
-      session_id:activeShift.id, latitude:point.lat, longitude:point.lng,
-      accuracy_m:Math.round(Number(point.accuracy)||0), recorded_at:recordedAt,
-      street:address.street||null, neighborhood:address.neighborhood||null
-    };
-    const {error}=await client.from('patrol_points').upsert(payload,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});
-    if(error){setFeedback('Ponto ainda não sincronizado: '+(error.message||'erro de conexão')+'. O próximo ponto será tentado novamente.','error');return false;}
-    const previousPoint=lastSavedPoint;
-    if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
-    lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
-    livePoints.push({latitude:point.lat,longitude:point.lng,recorded_at:recordedAt});
-    countNode.textContent=String(Number(countNode.textContent||0)+1);
-    void showSessionOnMap(livePoints,{followDevice:true,devicePosition:point});
-    setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
-    updateStatsFromLast();
-    return true;
+    saveInProgress=true;
+    try {
+      let address=lastAddress;
+      if (!lastGeocodePoint || metersBetween(lastGeocodePoint,point)>=45 || Date.now()-lastGeocodeAt>=60000) address=await reverseGeocode(point);
+      const payload={
+        session_id:activeShift.id, latitude:point.lat, longitude:point.lng,
+        accuracy_m:Math.round(Number(point.accuracy)||0), recorded_at:recordedAt,
+        street:address.street||null, neighborhood:address.neighborhood||null
+      };
+      const {error}=await client.from('patrol_points').upsert(payload,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});
+      if(error){setFeedback('Ponto ainda não sincronizado: '+(error.message||'erro de conexão')+'. O próximo ponto será tentado novamente.','error');return false;}
+      const previousPoint=lastSavedPoint;
+      if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
+      lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
+      livePoints.push({latitude:point.lat,longitude:point.lng,recorded_at:recordedAt});
+      countNode.textContent=String(Number(countNode.textContent||0)+1);
+      void showSessionOnMap(livePoints,{followDevice:true,devicePosition:point});
+      setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
+      updateStatsFromLast();
+      return true;
+    } finally { saveInProgress=false; }
   }
   function updateStatsFromLast() {
     distanceNode.dataset.meters=String(totalDistanceMeters);
@@ -144,7 +151,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     else if(snapshot.status==='denied')setFeedback('Permissão de localização negada. Autorize o GPS para registrar o turno.','error');
   }
   async function flushNativeQueue() {
-    if(!activeShift||!Capacitor.isNativePlatform())return;
+    if(!activeShift||!Capacitor.isNativePlatform()||flushInProgress)return;
+    flushInProgress=true;
     const plugin=registerPlugin('PatrolBackground');
     try {
       const result=await plugin.getPendingLocations();
@@ -152,7 +160,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       if(!locations.length)return;
       const rawPoints=locations.filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Number(p.timestamp)>=Date.parse(activeShift.startedAt));
       const points=[];let sampledPoint=null;
-      for(const raw of rawPoints){const candidate={lat:Number(raw.lat),lng:Number(raw.lng),accuracy:Number(raw.accuracy)||0,timestamp:Number(raw.timestamp)};if(candidate.accuracy>100)continue;if(!sampledPoint||candidate.timestamp-sampledPoint.timestamp>=60000||metersBetween(sampledPoint,candidate)>=100){points.push(raw);sampledPoint=candidate;}}
+      for(const raw of rawPoints){const candidate={lat:Number(raw.lat),lng:Number(raw.lng),accuracy:Number(raw.accuracy)||0,timestamp:Number(raw.timestamp)};if(candidate.accuracy>MAX_ACCEPTED_ACCURACY_METERS)continue;if(!sampledPoint||candidate.timestamp-sampledPoint.timestamp>=MIN_RECORD_INTERVAL_MS||metersBetween(sampledPoint,candidate)>=MIN_RECORD_DISTANCE_METERS){points.push(raw);sampledPoint=candidate;}}
       const geocoded=[];let lastQueuePoint=null;
       for(const p of points){
         const point={lat:Number(p.lat),lng:Number(p.lng),accuracy:Number(p.accuracy)||0,timestamp:Number(p.timestamp)};
@@ -163,8 +171,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
       const maxTimestamp=locations.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
-      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length)void showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}
+      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length){lastSavedPoint={lat:Number(livePoints.at(-1).latitude),lng:Number(livePoints.at(-1).longitude),timestamp:Date.parse(livePoints.at(-1).recorded_at)};lastSavedAt=lastSavedPoint.timestamp;totalDistanceMeters=0;for(let i=1;i<livePoints.length;i++)totalDistanceMeters+=metersBetween({lat:Number(livePoints[i-1].latitude),lng:Number(livePoints[i-1].longitude)},{lat:Number(livePoints[i].latitude),lng:Number(livePoints[i].longitude)});updateStatsFromLast();void showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
+    finally { flushInProgress=false; }
   }
   async function startShift() {
     if(busy||activeShift)return;
@@ -267,15 +276,23 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       for(const session of daySessions){
         const section=document.createElement('section');section.className='patrol-history-day-session';
         const sessionInfo=document.createElement('p');sessionInfo.textContent=localTime(session.started_at)+' até '+(session.ended_at?localTime(session.ended_at):'em andamento')+' • '+session.points.length+' pontos';
-        const view=document.createElement('button');view.type='button';view.textContent='Ver trajeto';view.addEventListener('click',()=>showSessionOnMap(session.points,{followDevice:false}));
+        const view=document.createElement('button');view.type='button';view.textContent='Ver trajeto';view.addEventListener('click',()=>showSessionOnMap(session.points,{followDevice:false}));const exportGpx=document.createElement('button');exportGpx.type='button';exportGpx.textContent='Exportar GPX';exportGpx.addEventListener('click',()=>downloadSessionGpx(session));
         const list=document.createElement('ol');list.className='patrol-history-points';
         for(const point of session.points){const item=document.createElement('li');const time=document.createElement('time');time.textContent=new Date(point.recorded_at).toLocaleTimeString('pt-BR');const via=document.createElement('span');via.textContent=[point.street||'Via não identificada',point.neighborhood||'Bairro não identificado'].join(' • ');item.append(time,via);list.append(item);}
-        section.append(sessionInfo,view,list);details.append(section);
+        section.append(sessionInfo,view,exportGpx,list);details.append(section);
       }
       card.append(head,meta,neighborhoods,hourly,details);host.append(card);
     }
     updateDayActions();
-    if(activeShift){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);livePoints=data||[];if(livePoints.length)showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}
+    if(activeShift){const {data}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);countNode.textContent=String(data?.length||0);livePoints=data||[];lastSavedPoint=livePoints.length?{lat:Number(livePoints.at(-1).latitude),lng:Number(livePoints.at(-1).longitude),timestamp:Date.parse(livePoints.at(-1).recorded_at)}:null;lastSavedAt=lastSavedPoint?.timestamp||0;totalDistanceMeters=0;for(let i=1;i<livePoints.length;i++)totalDistanceMeters+=metersBetween({lat:Number(livePoints[i-1].latitude),lng:Number(livePoints[i-1].longitude)},{lat:Number(livePoints[i].latitude),lng:Number(livePoints[i].longitude)});updateStatsFromLast();if(livePoints.length)showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}
+  }
+  function downloadSessionGpx(session){
+    const points=(session.points||[]).filter(p=>Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude)));
+    if(!points.length){setFeedback('Este turno não possui coordenadas para exportar.','warning');return;}
+    const esc=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&apos;');
+    const trackPoints=points.map(p=>`<trkpt lat="${Number(p.latitude)}" lon="${Number(p.longitude)}"><time>${new Date(p.recorded_at).toISOString()}</time><extensions><accuracy>${Number(p.accuracy_m)||0}</accuracy><street>${esc(p.street)}</street><neighborhood>${esc(p.neighborhood)}</neighborhood></extensions></trkpt>`).join('');
+    const gpx=`<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Cadastro Criminal - Histórico de Patrulhamento" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Patrulhamento ${new Date(session.started_at).toLocaleDateString('pt-BR')}</name><trkseg>${trackPoints}</trkseg></trk></gpx>`;
+    const url=URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='patrulhamento-'+new Date(session.started_at).toISOString().slice(0,10)+'.gpx';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);setFeedback('Arquivo GPX do trajeto preparado.','success');
   }
   async function copyText(value){
     try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const area=document.createElement('textarea');area.value=value;root.append(area);area.select();document.execCommand('copy');area.remove();}setFeedback('Histórico copiado para a área de transferência.','success');}
