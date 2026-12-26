@@ -57,7 +57,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   let lastGeocodeAt=0,lastGeocodePoint=null,lastGeocodePromise=null,lastSavedAt=0,lastHourlyBucket=null;
   // Estado do turno: distância acumulada e geocodificação da fila nativa.
   let totalDistanceMeters=0,lastQueueGeocodeAt=0;
-  let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false;
+  let unsubscribe=()=>{},flushTimer=null,positionStatus='stopped',busy=false,saveInProgress=false,flushInProgress=false;
   root.innerHTML=`
     <section class="patrol-history-page">
       <header class="patrol-history-header">
@@ -110,31 +110,34 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     return lastGeocodePromise;
   }
   async function savePoint(point,{force=false}={}) {
-    if (!activeShift || !point || disposed) return false;
+    if (!activeShift || !point || disposed || saveInProgress) return false;
     const recordedAt=new Date(Number(point.timestamp)||Date.now()).toISOString();
     if (Number(point.accuracy)>MAX_ACCEPTED_ACCURACY_METERS) return false;
     if (lastSavedPoint && !force) {
       const elapsed=Number(point.timestamp)-lastSavedAt;
       if (elapsed<MIN_RECORD_INTERVAL_MS && metersBetween(lastSavedPoint,point)<MIN_RECORD_DISTANCE_METERS) return false;
     }
-    let address=lastAddress;
-    if (!lastGeocodePoint || metersBetween(lastGeocodePoint,point)>=45 || Date.now()-lastGeocodeAt>=60000) address=await reverseGeocode(point);
-    const payload={
-      session_id:activeShift.id, latitude:point.lat, longitude:point.lng,
-      accuracy_m:Math.round(Number(point.accuracy)||0), recorded_at:recordedAt,
-      street:address.street||null, neighborhood:address.neighborhood||null
-    };
-    const {error}=await client.from('patrol_points').upsert(payload,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});
-    if(error){setFeedback('Ponto ainda não sincronizado: '+(error.message||'erro de conexão')+'. O próximo ponto será tentado novamente.','error');return false;}
-    const previousPoint=lastSavedPoint;
-    if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
-    lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
-    livePoints.push({latitude:point.lat,longitude:point.lng,recorded_at:recordedAt});
-    countNode.textContent=String(Number(countNode.textContent||0)+1);
-    void showSessionOnMap(livePoints,{followDevice:true,devicePosition:point});
-    setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
-    updateStatsFromLast();
-    return true;
+    saveInProgress=true;
+    try {
+      let address=lastAddress;
+      if (!lastGeocodePoint || metersBetween(lastGeocodePoint,point)>=45 || Date.now()-lastGeocodeAt>=60000) address=await reverseGeocode(point);
+      const payload={
+        session_id:activeShift.id, latitude:point.lat, longitude:point.lng,
+        accuracy_m:Math.round(Number(point.accuracy)||0), recorded_at:recordedAt,
+        street:address.street||null, neighborhood:address.neighborhood||null
+      };
+      const {error}=await client.from('patrol_points').upsert(payload,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});
+      if(error){setFeedback('Ponto ainda não sincronizado: '+(error.message||'erro de conexão')+'. O próximo ponto será tentado novamente.','error');return false;}
+      const previousPoint=lastSavedPoint;
+      if(previousPoint)totalDistanceMeters+=metersBetween(previousPoint,point);
+      lastSavedPoint=point;lastSavedAt=Number(point.timestamp)||Date.now();
+      livePoints.push({latitude:point.lat,longitude:point.lng,recorded_at:recordedAt});
+      countNode.textContent=String(Number(countNode.textContent||0)+1);
+      void showSessionOnMap(livePoints,{followDevice:true,devicePosition:point});
+      setFeedback('GPS ativo • '+(address.street||'via não identificada')+' • '+(address.neighborhood||'bairro não identificado'),'success');
+      updateStatsFromLast();
+      return true;
+    } finally { saveInProgress=false; }
   }
   function updateStatsFromLast() {
     distanceNode.dataset.meters=String(totalDistanceMeters);
@@ -167,7 +170,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
       for(let i=0;i<geocoded.length;i+=100){const batch=geocoded.slice(i,i+100);if(batch.length){const {error}=await client.from('patrol_points').upsert(batch,{onConflict:'session_id,recorded_at',ignoreDuplicates:true});if(error)throw error;}}
       const maxTimestamp=locations.reduce((max,p)=>Math.max(max,Number(p.timestamp)||0),0);
       await plugin.clearPendingLocations({throughTimestamp:maxTimestamp});
-      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length)void showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}
+      if(points.length){countNode.textContent=String(Number(countNode.textContent||0)+points.length);setFeedback(points.length+' coordenadas do período em segundo plano sincronizadas.','success');const {data:allPoints}=await client.from('patrol_points').select('id,latitude,longitude,recorded_at').eq('session_id',activeShift.id).order('recorded_at',{ascending:true}).limit(5000);livePoints=allPoints||[];if(livePoints.length){lastSavedPoint={lat:Number(livePoints.at(-1).latitude),lng:Number(livePoints.at(-1).longitude),timestamp:Date.parse(livePoints.at(-1).recorded_at)};lastSavedAt=lastSavedPoint.timestamp;totalDistanceMeters=0;for(let i=1;i<livePoints.length;i++)totalDistanceMeters+=metersBetween({lat:Number(livePoints[i-1].latitude),lng:Number(livePoints[i-1].longitude)},{lat:Number(livePoints[i].latitude),lng:Number(livePoints[i].longitude)});updateStatsFromLast();void showSessionOnMap(livePoints,{followDevice:true,devicePosition:lastDevicePosition});}}
     } catch(error) { setFeedback('Há coordenadas aguardando sincronização. '+(error.message||''),'warning'); }
   }
   async function startShift() {
