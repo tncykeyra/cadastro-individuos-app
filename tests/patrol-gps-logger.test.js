@@ -6,7 +6,7 @@ const history = await readFile(new URL('../src/patrol-history.js', import.meta.u
 const nativeService = await readFile(new URL('../android-native/PatrolLocationService.java', import.meta.url), 'utf8');
 
 test('histórico registra percurso com intervalo e deslocamento semelhantes a um GPS logger', () => {
-  assert.match(history, /MIN_RECORD_INTERVAL_MS = 10000/);
+  assert.match(history, /MIN_RECORD_INTERVAL_MS = 30000/);
   assert.match(history, /MIN_RECORD_DISTANCE_METERS = 15/);
   assert.match(history, /elapsed<MIN_RECORD_INTERVAL_MS && metersBetween\(lastSavedPoint,point\)<MIN_RECORD_DISTANCE_METERS/);
   assert.match(history, /candidate\.timestamp-sampledPoint\.timestamp>=MIN_RECORD_INTERVAL_MS/);
