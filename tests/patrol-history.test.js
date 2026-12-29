@@ -33,7 +33,7 @@ test('nome da via é lido do valor apresentado pela aba Mapa', () => {
   assert.match(map, /distanceKm\([^;]+>0\.01/);
   assert.match(history, /cadastro-current-street-v1/);
   assert.match(history, /nearbyStreet/);
-  assert.match(history, /75\\*1000/);
+  assert.match(history, /75\*1000/);
 });
 
 test('histórico mantém retenção de 24 horas e permite exclusão manual', () => {
