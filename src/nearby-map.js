@@ -82,7 +82,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
     try{
      const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');
      const a=data.address||{},road=a.road||a.pedestrian||a.residential||a.footway||a.path||'',district=a.suburb||a.neighbourhood||a.city_district||'',streetName=[road,district].filter(Boolean).join(' · ');
-     const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent=streetName||data.name||data.display_name||'Rua não identificada';
+     const currentStreet=$('#nearbyStreet');const displayedStreet=streetName||data.name||data.display_name||'Rua não identificada';if(currentStreet)currentStreet.textContent=displayedStreet;try{localStorage.setItem('cadastro-current-street-v1',JSON.stringify({street:displayedStreet,updatedAt:Date.now()}))}catch{}
     }catch(e){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='GPS ativo · não foi possível consultar o nome da rua';status('Posição obtida. A consulta do nome da rua falhou; verifique a conexão com a internet.')}
    }
    status('Acompanhamento GPS ativo.');if(first&&nearbyState.following)activeMap.setZoom(17);
