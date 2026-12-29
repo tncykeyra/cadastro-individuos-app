@@ -7,6 +7,7 @@ const RECORD_INTERVAL_MS=30000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
 let recorderTimer=null;
+export function stopPatrolHistoryRecorder(){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}}
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'medium'}):'—';
 const clock=value=>value?new Date(value).toLocaleTimeString('pt-BR'): '—';
