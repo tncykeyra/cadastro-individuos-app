@@ -3,16 +3,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const history = await readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8');
-const map = await readFile(new URL('../src/nearby-map.js', import.meta.url), 'utf8');
+const map = await readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8');
 
 test('registro de patrulhamento usa intervalo fixo de 30 segundos', () => {
   assert.match(history, /RECORD_INTERVAL_MS=30000/);
   assert.match(history, /setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
+  assert.match(history, /await record\(\)/);
+  assert.match(history, /let recorderTimer=null/);
 });
 
 test('pausar interrompe o temporizador e retomar reinicia a gravação', () => {
-  assert.match(history, /if\(paused\)\{if\(timer\)\{clearInterval\(timer\)/);
-  assert.match(history, /timer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
+  assert.match(history, /if\(paused\)\{if\(recorderTimer\)\{clearInterval\(recorderTimer\)/);
+  assert.match(history, /if\(!recorderTimer\)recorderTimer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
 });
 
 test('turno encerra automaticamente ao completar 12 horas', () => {
@@ -21,7 +23,8 @@ test('turno encerra automaticamente ao completar 12 horas', () => {
 });
 
 test('fonte do nome da via é a rua apresentada no mapa, não a coordenada do GPS', () => {
-  assert.match(map, /localStorage\.setItem\('cadastro-current-street-v1'/);
+  assert.match(map, /cadastro-current-street-v1/);
+  assert.match(map, /cadastro-current-street-change/);
   assert.match(history, /function currentStreet\(\)/);
   assert.doesNotMatch(history, /navigator\.geolocation|latitude|longitude|accuracy_m/);
 });

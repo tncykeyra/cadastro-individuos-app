@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const moduleSource = await readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8');
-const mapSource = await readFile(new URL('../src/nearby-map.js', import.meta.url), 'utf8');
+const mapSource = await readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8');
 const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8');
 
@@ -13,8 +13,8 @@ test('histórico não importa nem coleta coordenadas GPS', () => {
 });
 
 test('histórico lê o nome da via exibido na aba Mapa', () => {
-  assert.match(mapSource, /localStorage\.setItem\('cadastro-current-street-v1'/);
-  assert.match(moduleSource, /nearbyStreet/);
+  assert.match(mapSource, /cadastro-current-street-v1/);
+  assert.match(mapSource, /cadastro-current-street-change/);
   assert.match(moduleSource, /function currentStreet\(\)/);
 });
 

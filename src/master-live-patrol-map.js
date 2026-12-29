@@ -67,11 +67,16 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   centerButton.addEventListener('click',centerOnPosition);
   updateFollowControl();
   const showAddress=({street,number,neighbourhood}={})=>{
-    lastStreet=street||'';
+    lastStreet=String(street||'').trim();
     streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
     const numberLabel=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';
     const neighbourhoodLabel=neighbourhood?String(neighbourhood).toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
     streetNumber.textContent=numberLabel+' • '+neighbourhoodLabel;
+    if(lastStreet&&!/via não identificada/i.test(lastStreet)){
+      const value={street:lastStreet,neighbourhood:String(neighbourhood||''),updatedAt:Date.now()};
+      try{localStorage.setItem('cadastro-current-street-v1',JSON.stringify(value));}catch{}
+      window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:value}));
+    }
   };
   async function reverseGeocode(point){
     const now=Date.now();
