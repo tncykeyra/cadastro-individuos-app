@@ -13,7 +13,7 @@ function read(key,fallback=null){try{return JSON.parse(localStorage.getItem(key)
 function write(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value))}catch{}}
 function currentStreet(){
  const saved=read(STREET_KEY);
- if(saved&&Date.now()-Number(saved.updatedAt||0)<5*60*1000&&String(saved.street||'').trim())return String(saved.street).trim();
+ if(saved&&Date.now()-Number(saved.updatedAt||0)<75*1000&&String(saved.street||'').trim())return String(saved.street).trim();
  const node=document.querySelector('#nearbyStreet');
  const value=String(node?.textContent||'').trim();
  return value&&!/aguardando|buscando|gps ativo|identificando|não foi possível|não disponível/i.test(value)?value:'';
