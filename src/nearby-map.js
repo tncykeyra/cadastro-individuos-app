@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { subscribePatrolLocation } from './patrol-location.js';
 
 const NOMINATIM='https://nominatim.openstreetmap.org';
-let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0,lastReverseAt=0,lastReverseCoords=null,lastPosition=null,patrolUnsubscribe=null;
+let leafletPromise=null,activeMap=null,watchId=null,nearbyState=null,lastGeoRequest=0,lastReverseAt=0,lastReverseCoords=null,lastPosition=null,patrolUnsubscribe=null,reverseRequestId=0;\nconst STREET_STORAGE_KEY='cadastro-current-street-v1';\nfunction publishDisplayedStreet(value){\n const street=String(value||'').trim();\n if(!street||/aguardando|buscando|gps ativo|identificando|não foi possível|não disponível|sinal impreciso/i.test(street))return;\n const payload={street,updatedAt:Date.now()};\n try{localStorage.setItem(STREET_STORAGE_KEY,JSON.stringify(payload))}catch{}\n try{window.dispatchEvent(new CustomEvent('cadastro:street-updated',{detail:payload}))}catch{}\n}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadLeaflet(){
