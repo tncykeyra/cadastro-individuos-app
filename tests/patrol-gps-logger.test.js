@@ -14,7 +14,7 @@ test('registro de patrulhamento usa intervalo fixo de 30 segundos', () => {
 
 test('pausar interrompe o temporizador e retomar reinicia a gravação', () => {
   assert.match(history, /if\(paused\)\{if\(recorderTimer\)\{clearInterval\(recorderTimer\)/);
-  assert.match(history, /timer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
+  assert.match(history, /if\(!recorderTimer\)recorderTimer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
 });
 
 test('turno encerra automaticamente ao completar 12 horas', () => {
