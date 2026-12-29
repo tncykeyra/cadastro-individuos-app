@@ -13,7 +13,7 @@ test('registro de patrulhamento usa intervalo fixo de 30 segundos', () => {
 });
 
 test('pausar interrompe o temporizador e retomar reinicia a gravação', () => {
-  assert.match(history, /if\(paused\)\{if\(timer\)\{clearInterval\(timer\)/);
+  assert.match(history, /if\(paused\)\{if\(recorderTimer\)\{clearInterval\(recorderTimer\)/);
   assert.match(history, /timer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
 });
 
