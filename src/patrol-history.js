@@ -153,8 +153,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
     else if(snapshot.status==='denied')setFeedback('Permissão de localização negada. Autorize o GPS para registrar o turno.','error');
   }
   async function flushNativeQueue() {
-    if(!activeShift||!Capacitor.isNativePlatform()||flushInProgress)return;
+    if(!activeShift||flushInProgress)return;
     if(Date.now()-Date.parse(activeShift.startedAt)>=MAX_SHIFT_DURATION_MS){setFeedback('Limite máximo de 12 horas atingido. Finalizando o turno automaticamente.','warning');await stopShift();return;}
+    if(!Capacitor.isNativePlatform())return;
     flushInProgress=true;
     const plugin=registerPlugin('PatrolBackground');
     try {
