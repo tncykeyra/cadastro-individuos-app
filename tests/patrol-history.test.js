@@ -27,9 +27,9 @@ test('histórico grava somente nome da via e horário a cada 30 segundos', () =>
 });
 
 test('nome da via é lido do valor apresentado pela aba Mapa', () => {
-  assert.match(map, /cadastro-current-street-v1/);
+  assert.match(map, /cadastro-current-street-v1/);\n  assert.match(map, /publishDisplayedStreet\(displayedStreet\)/);\n  assert.match(map, /Date\.now\(\)-lastReverseAt>=25000/);\n  assert.match(map, /distanceKm\([^;]+>0\.01/);
   assert.match(history, /cadastro-current-street-v1/);
-  assert.match(history, /nearbyStreet/);
+  assert.match(history, /nearbyStreet/);\n  assert.match(history, /75\\*1000/);
 });
 
 test('histórico mantém retenção de 24 horas e permite exclusão manual', () => {
