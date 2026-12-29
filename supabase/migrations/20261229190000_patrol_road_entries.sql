@@ -37,4 +37,6 @@ create policy patrol_road_entries_insert_active on public.patrol_road_entries
 
 grant select, insert on public.patrol_road_entries to authenticated;
 
+notify pgrst, 'reload schema';
+
 commit;
