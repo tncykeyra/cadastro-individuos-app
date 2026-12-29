@@ -89,7 +89,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const startedAt=new Date().toISOString();
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
-   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;saveShift();controls();
+   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;saveShift();busy=false;controls();
    say('Registro iniciado. Primeira leitura solicitada imediatamente; as próximas serão feitas a cada 30 segundos.','success');
    await record();
    if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);
