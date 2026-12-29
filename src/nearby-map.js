@@ -8,7 +8,7 @@ function publishDisplayedStreet(value){
  const street=String(value||'').trim();
  if(!street||/aguardando|buscando|gps ativo|identificando|não foi possível|não disponível|sinal impreciso/i.test(street))return;
  const payload={street,updatedAt:Date.now()};
- try{localStorage.setItem(STREET_STORAGE_KEY,JSON.stringify(payload))}catch{}
+ try{localStorage.setItem('cadastro-current-street-v1',JSON.stringify(payload))}catch{}
  try{window.dispatchEvent(new CustomEvent('cadastro:street-updated',{detail:payload}))}catch{}
 }
 const $=s=>document.querySelector(s);
@@ -84,7 +84,7 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
    const first=!nearbyState.user;firstFix=true;setUser(latitude,longitude,heading,speed);const immediateStreet=$('#nearbyStreet');if(first&&immediateStreet)immediateStreet.textContent='Posição obtida · identificando a rua…';
    const currentGps=gpsStatus();if(currentGps)currentGps.textContent='GPS ativo · precisão '+(Number.isFinite(accuracy)?Math.round(accuracy)+' m':'disponível')+(Number.isFinite(speed)&&speed>=0?' · '+(speed*3.6).toFixed(0)+' km/h':'');
    if(Number.isFinite(accuracy)&&accuracy>50){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='Sinal impreciso ('+Math.round(accuracy)+' m). Aguardando GPS mais preciso…';status('A posição recebida tem baixa precisão. O endereço da rua não será atualizado até melhorar o sinal.');return}
-   const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.03;
+   const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.01;
    if(moved||Date.now()-lastReverseAt>=25000){
     lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};
     try{
