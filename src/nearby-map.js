@@ -85,12 +85,12 @@ export async function wireNearbyMap(client,{cityId,cityName,onOpenPerson,resolve
    const currentGps=gpsStatus();if(currentGps)currentGps.textContent='GPS ativo · precisão '+(Number.isFinite(accuracy)?Math.round(accuracy)+' m':'disponível')+(Number.isFinite(speed)&&speed>=0?' · '+(speed*3.6).toFixed(0)+' km/h':'');
    if(Number.isFinite(accuracy)&&accuracy>50){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='Sinal impreciso ('+Math.round(accuracy)+' m). Aguardando GPS mais preciso…';status('A posição recebida tem baixa precisão. O endereço da rua não será atualizado até melhorar o sinal.');return}
    const moved=!lastReverseCoords||distanceKm({lat:latitude,lng:longitude},lastReverseCoords)>0.03;
-   if(moved||Date.now()-lastReverseAt>90000){
+   if(moved||Date.now()-lastReverseAt>=25000){
     lastReverseAt=Date.now();lastReverseCoords={lat:latitude,lng:longitude};
     try{
      const data=await nominatim('/reverse?format=jsonv2&lat='+latitude+'&lon='+longitude+'&zoom=18&addressdetails=1');
      const a=data.address||{},road=a.road||a.pedestrian||a.residential||a.footway||a.path||'',district=a.suburb||a.neighbourhood||a.city_district||'',streetName=[road,district].filter(Boolean).join(' · ');
-     const currentStreet=$('#nearbyStreet');const displayedStreet=streetName||data.name||data.display_name||'Rua não identificada';if(currentStreet)currentStreet.textContent=displayedStreet;try{localStorage.setItem('cadastro-current-street-v1',JSON.stringify({street:displayedStreet,updatedAt:Date.now()}))}catch{}
+     const currentStreet=$('#nearbyStreet');const displayedStreet=streetName||data.name||data.display_name||'Rua não identificada';if(currentStreet)currentStreet.textContent=displayedStreet;publishDisplayedStreet(displayedStreet);
     }catch(e){const currentStreet=$('#nearbyStreet');if(currentStreet)currentStreet.textContent='GPS ativo · não foi possível consultar o nome da rua';status('Posição obtida. A consulta do nome da rua falhou; verifique a conexão com a internet.')}
    }
    status('Acompanhamento GPS ativo.');if(first&&nearbyState.following)activeMap.setZoom(17);
