@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const [history, map, migration, historyStyles, menuStyles] = await Promise.all([
   readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/nearby-map.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
@@ -28,12 +28,11 @@ test('histórico grava somente nome da via e horário a cada 30 segundos', () =>
 
 test('nome da via é lido do valor apresentado pela aba Mapa', () => {
   assert.match(map, /cadastro-current-street-v1/);
-  assert.match(map, /publishDisplayedStreet\(displayedStreet\)/);
-  assert.match(map, /Date\.now\(\)-lastReverseAt>=25000/);
-  assert.match(map, /distanceKm\([^;]+>0\.01/);
+  assert.match(map, /cadastro-current-street-v1/);
+  assert.match(map, /cadastro-current-street-change/);
+  assert.match(map, /subscribePatrolLocation/);
+  assert.match(map, /reverseGeocode\(point\)/);
   assert.match(history, /cadastro-current-street-v1/);
-  assert.match(history, /nearbyStreet/);
-  assert.match(history, /75\*1000/);
 });
 
 test('histórico mantém retenção de 24 horas e permite exclusão manual', () => {

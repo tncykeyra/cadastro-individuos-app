@@ -6,6 +6,7 @@ const STREET_KEY='cadastro-current-street-v1';
 const RECORD_INTERVAL_MS=30000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
+let recorderTimer=null;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'medium'}):'—';
 const clock=value=>value?new Date(value).toLocaleTimeString('pt-BR'): '—';
@@ -20,7 +21,7 @@ function currentStreet(){
 }
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
- let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),timer=null,busy=false,entries=[];
+ let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,entries=[];
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
@@ -88,8 +89,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
    shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;saveShift();controls();
-   say('Registro iniciado. A primeira leitura será feita em 30 segundos.','success');
-   timer=setInterval(()=>void record(),RECORD_INTERVAL_MS);
+   say('Registro iniciado. Primeira leitura solicitada imediatamente; as próximas serão feitas a cada 30 segundos.','success');
+   await record();
+   if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);
    await load();
   }catch(error){say('Não foi possível iniciar: '+(error.message||'erro desconhecido'),'error');onError(error.message||'Falha ao iniciar histórico.')}
   finally{busy=false;controls()}
@@ -98,7 +100,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;busy=true;controls();
   const current=shift;
   try{
-   if(timer){clearInterval(timer);timer=null}
+   if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}
    const {error}=await client.from('patrol_sessions').update({status:'completed',ended_at:new Date().toISOString()}).eq('id',current.id).eq('user_id',userId);
    if(error)throw error;
    shift=null;paused=false;saveShift();say(auto?'Limite de 12 horas atingido. Registro finalizado automaticamente.':'Patrulhamento finalizado.','success');await load();
@@ -108,13 +110,14 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  function togglePause(){
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
-  if(paused){if(timer){clearInterval(timer);timer=null}say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{timer=setInterval(()=>void record(),RECORD_INTERVAL_MS);say('Registro retomado. Próxima leitura em até 30 segundos.','success')}
+  if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
+  else{void record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);say('Registro retomado. Primeira leitura solicitada; próximas em 30 segundos.','success')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());
- if(shift&&!paused&&remaining()>0)timer=setInterval(()=>void record(),RECORD_INTERVAL_MS);
+ if(shift&&!paused&&remaining()>0&&!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();
- const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);if(timer)clearInterval(timer);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
- return ()=>{if(timer)clearInterval(timer);clearInterval(ticker)};
+ const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
+ // O intervalo de gravação continua ativo após desmontar a tela.
+  return ()=>{clearInterval(ticker)};
 }
