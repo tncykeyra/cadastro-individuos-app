@@ -394,8 +394,8 @@ document.addEventListener('click',event=>{
     dialog.querySelector('[data-menu-save]').onclick=()=>{
       if(!side.length){feedback='Mantenha pelo menos um serviço no menu lateral.';renderEditor();return}
       if(!bottom.length){feedback='Mantenha pelo menos um atalho no menu do rodapé.';renderEditor();return}
-      if(bottom.length>5){feedback='O menu do rodapé comporta no máximo 5 atalhos.';renderEditor();return}
-      try{const saved=saveMenuPreferences(localStorage,{sideKey,bottomKey,side,bottom,validIds:valid,maxBottomItems:5});side=saved.side;bottom=saved.bottom}
+      if(bottom.length>6){feedback='O menu do rodapé comporta no máximo 6 atalhos.';renderEditor();return}
+      try{const saved=saveMenuPreferences(localStorage,{sideKey,bottomKey,side,bottom,validIds:valid,maxBottomItems:6});side=saved.side;bottom=saved.bottom}
       catch(error){feedback=error?.message||'Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
       dialog.close();nav();toast('Menus personalizados com sucesso.');
     };
