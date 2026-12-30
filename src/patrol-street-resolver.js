@@ -41,13 +41,24 @@ async function resolve(position){
   return pending;
 }
 export function getPatrolStreetSnapshot(){return {...snapshot}}
+async function waitForFirstPosition(timeoutMs=20000){
+  const current=getPatrolLocationSnapshot();
+  if(current.position)return current.position;
+  return new Promise(resolvePosition=>{
+    let unsubscribePosition=()=>{};
+    let settled=false;
+    const finish=position=>{if(settled)return;settled=true;clearTimeout(timeout);unsubscribePosition();resolvePosition(position||null)};
+    const timeout=setTimeout(()=>finish(null),timeoutMs);
+    unsubscribePosition=subscribePatrolLocation(({position})=>{if(position)finish(position)});
+  });
+}
 export async function refreshPatrolStreet(){
   const current=getPatrolLocationSnapshot();
   if(current.position)lastPosition=current.position;
   if(!lastPosition){
     await startPatrolLocation();
-    const latest=getPatrolLocationSnapshot();
-    if(latest.position)lastPosition=latest.position;
+    const first=await waitForFirstPosition();
+    if(first)lastPosition=first;
   }
   return resolve(lastPosition);
 }
