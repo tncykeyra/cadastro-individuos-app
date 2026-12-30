@@ -75,7 +75,7 @@ test('fichas continuam solicitando a rota original, separada da variante thumb=1
   const detail = main.slice(detailStart, detailEnd);
   assert.match(detail, /galleryPhotoUrls\(normalized\.map\(photo=>photo\.photo_path\)\)/);
   assert.match(main, /const variant=thumbnail\?'&thumb=1':''/);
-  assert.match(main, /const file = await driveFetch\([\s\S]*?\?alt=media/);
+  assert.match(edgeFunction, /const file = await driveFetch\([\s\S]*?\?alt=media/);
 });
 
 test('fotos legadas no Supabase Storage continuam acessíveis por URLs assinadas e miniaturas locais', () => {
@@ -89,7 +89,7 @@ test('fotos legadas no Supabase Storage continuam acessíveis por URLs assinadas
 test('cache de miniaturas é privado, segregado por usuário/cidade e invalida a resolução antiga', () => {
   assert.match(main, /function cardPhotoCacheKey\(path,kind='thumb'\)/);
   assert.match(main, /versionedKind=kind==='thumb'\?'thumb-v2':kind/);
-  assert.match(main, /userId\+':'+cityId\+':card-'\+versionedKind\+':'+String\(path\)/);
+  assert.ok(main.includes("return userId&&cityId&&path?userId+':'+cityId+':card-'+versionedKind+':'+String(path):''"));
   assert.match(main, /writeCachedPhoto\(key,blob,'card_thumbnails'\)/);
   assert.match(main, /async function resolveCachedCardPhoto\(path,url\)/);
   assert.match(main, /async function clearPhotoCache\(userId\)/);
@@ -99,7 +99,7 @@ test('cache de miniaturas é privado, segregado por usuário/cidade e invalida a
 
 test('cache offline reaproveita miniaturas sem transferir o original quando a rede está desligada', () => {
   assert.match(main, /if\(!navigator\.onLine\)[\s\S]*?readCachedPhoto\(cardKey,'card_thumbnails'\)/);
-  assert.match(main, /const original=await readCachedPhoto\(userId\+':'+path\)/);
+  assert.ok(main.includes("const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null"));
   assert.ok(main.indexOf('if(original)') < main.indexOf('if(!isWifiForPhotoPrefetch())return false'));
 });
 
