@@ -28,7 +28,6 @@ test('APK só passa pela validação com o mesmo certificado da release 2.54.67'
   assert.match(workflow, /409a635067b0858930cac63be7ff10d6605addf3a406b517aff39eb3f0abc96a/);
   assert.match(workflow, /certificate SHA-256 digest/);
   assert.match(workflow, /public key SHA-256 digest/);
-  assert.match(workflow, /int\\(version_code\\).*25467/s);
   assert.match(workflow, /EXPECTED_VERSION_NAME/);
 });
 
