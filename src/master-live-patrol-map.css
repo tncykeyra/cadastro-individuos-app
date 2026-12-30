@@ -40,3 +40,10 @@
  .patrol-street-footer strong{font-size:clamp(23px,5.5vh,30px);}
  .patrol-street-footer span{font-size:12px;}
 }
+
+/* Coordenadas acima do logradouro; a rua permanece como informação principal. */
+.patrol-street-address{gap:4px;}
+.patrol-street-footer .patrol-street-coordinates{font-size:clamp(12px,3.2vw,15px);font-weight:700;letter-spacing:.02em;color:var(--muted,#777);font-variant-numeric:tabular-nums;}
+.patrol-street-footer .patrol-street-neighborhood{font-size:clamp(12px,3.2vw,14px);font-weight:700;color:var(--muted,#777);}
+.patrol-street-footer strong{font-size:clamp(29px,7.5vw,42px);}
+@media(max-height:520px){.patrol-street-footer strong{font-size:clamp(23px,5.5vh,30px);}}
