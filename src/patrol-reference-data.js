@@ -20,7 +20,7 @@ export async function savePatrolReference(client,{entryId,userId,cityId,referenc
 }
 export function buildPatrolHistoryMapPoints(entries){
   return (entries||[]).map(entry=>({
-    lat:Number(entry.latitude),lng:Number(entry.longitude),
+    lat:entry.latitude===null||entry.latitude===undefined?null:Number(entry.latitude),lng:entry.longitude===null||entry.longitude===undefined?null:Number(entry.longitude),
     reference:String(entry.reference||'').trim(),
     referenceLat:entry.reference_latitude===null||entry.reference_latitude===undefined?null:Number(entry.reference_latitude),referenceLng:entry.reference_longitude===null||entry.reference_longitude===undefined?null:Number(entry.reference_longitude),
     street:String(entry.street||''),recordedAt:entry.recorded_at
