@@ -25,7 +25,7 @@ function distanceMeters(a,b){
   return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,disposed=false,lastPosition=null,followDevice=true;
+  let map=null,marker=null,accuracyCircle=null,referenceMarker=null,disposed=false,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{},releaseStreetResolver=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
@@ -38,14 +38,14 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         <div class="patrol-street-address">
           <span class="patrol-street-coordinates" id="patrolCoordinates">COORDENADAS: AGUARDANDO GPS</span>
           <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
-          <span class="patrol-street-neighborhood" id="patrolStreetNumber">BAIRRO NÃO IDENTIFICADO</span>
+          <span class="patrol-street-neighborhood" id="patrolStreetNumber">BAIRRO NÃO IDENTIFICADO</span>\n          <span class="patrol-street-reference" id="patrolStreetReference" hidden></span>
         </div>
       </footer>
     </section>`;
   const $=selector=>root.querySelector(selector);
-  const streetName=$('#patrolStreetName'),streetNeighborhood=$('#patrolStreetNumber'),coordinates=$('#patrolCoordinates'),loading=$('#patrolMapLoading');
+  const streetName=$('#patrolStreetName'),streetNeighborhood=$('#patrolStreetNumber'),streetReference=$('#patrolStreetReference'),coordinates=$('#patrolCoordinates'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
-  const renderStreet=({street,neighborhood,neighbourhood}={})=>{
+  const renderStreet=({street,neighborhood,neighbourhood,reference,referenceLat,referenceLng}={})=>{
     const currentStreet=String(street||'').trim();
     streetName.textContent=currentStreet||'VIA NÃO IDENTIFICADA';
     const area=String(neighborhood||neighbourhood||'').trim();
