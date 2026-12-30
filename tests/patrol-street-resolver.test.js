@@ -11,7 +11,7 @@ const [history,resolver,location,map,migration,pkg]=await Promise.all([
  readFile(new URL('../package.json',import.meta.url),'utf8')
 ]);
 test('map displays live GPS coordinates and the current street in large text',()=>{
- assert.match(map,/id="patrolCoordinates"/);assert.match(map,/coordinates\.textContent/);assert.match(map,/id="patrolStreetName"/);assert.match(map,/patrol-street-coordinates/);
+ assert.match(map,/id="patrolCoordinates"/);assert.match(map,/coordinates\.textContent/);assert.match(map,/id="patrolStreetName"/);assert.match(map,/streetName\.textContent=currentStreet/);assert.match(map,/patrol-street-coordinates/);
 });
 test('map and history use the same shared street snapshot',()=>{
  assert.match(map,/getPatrolStreetSnapshot/);assert.match(map,/cadastro-current-street-change/);
