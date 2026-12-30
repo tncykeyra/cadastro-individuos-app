@@ -5,7 +5,16 @@ function fakeClient(){
  return {rows,from(table){
   assert.equal(table,'patrol_road_entries');
   return {
-   select:()=>({eq:(_key,session)=>({order:()=>({limit:async()=>({data:[...rows.values()].filter(row=>row.session_id===session).sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at)).slice(0,1).map(row=>({street:row.street})),error:null})})}),
+   select: () => ({
+    eq: (_key, session) => ({
+     order: () => ({
+      limit: async () => ({
+       data: [...rows.values()].filter(row => row.session_id === session).sort((a,b) => b.recorded_at.localeCompare(a.recorded_at)).slice(0,1).map(row => ({street:row.street})),
+       error: null
+      })
+     })
+    })
+   }),
    upsert:async(payload,opts)=>{assert.equal(opts.onConflict,'session_id,source_event_id');assert.equal(opts.ignoreDuplicates,true);const key=payload.session_id+'|'+payload.source_event_id;if(!rows.has(key))rows.set(key,payload);return{error:null}}
   };
  }};
