@@ -14,6 +14,7 @@ function labelOf(tags){
   const name=String(tags?.name||tags?.['name:pt']||'').trim();
   if(!name)return '';
   const amenity=String(tags.amenity||'');
+  if(!ALLOWED_AMENITIES.has(amenity))return '';
   const type=amenity==='police'?'Delegacia de polícia':amenity==='hospital'?'Hospital':amenity==='fire_station'?'Corpo de Bombeiros':amenity==='school'?'Escola':amenity==='university'?'Universidade':amenity==='library'?'Biblioteca':amenity==='courthouse'?'Fórum':amenity==='townhall'?'Prefeitura':amenity==='post_office'?'Agência dos Correios':amenity==='community_centre'?'Centro comunitário':amenity==='place_of_worship'?'Templo religioso':'';
   return type?type+' '+name:name;
 }
