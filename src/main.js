@@ -865,19 +865,28 @@ async function clearPhotoCache(userId){
 }
 function drivePhotoId(path){try{const value=String(path||'');if(value.startsWith('drive:'))return value.slice(6).trim();const url=new URL(value);if(url.hostname==='drive.google.com'||url.hostname==='docs.google.com')return url.searchParams.get('id')||url.pathname.match(/\/d\/([^/]+)/)?.[1]||'';return ''}catch{return ''}}
 function externalPhotoUrl(path){try{const url=new URL(String(path||''));if(url.protocol!=='https:')return '';if(url.hostname==='drive.google.com'||url.hostname==='docs.google.com')return '';if(url.hostname==='storage.googleapis.com'||url.hostname.endsWith('.googleusercontent.com'))return url.href;return ''}catch{return ''}}
-async function galleryPhotoUrls(paths){
+async function galleryPhotoUrls(paths,{thumbnail=false}={}){
   const unique=[...new Set((paths||[]).filter(Boolean).map(String))],urls=new Map(),pending=[],drivePending=[];
   const userId=state.session?.user?.id;if(!userId)return urls;
   await Promise.all(unique.map(async path=>{
-    const key=userId+':'+path;
+    const key=thumbnail?cardPhotoCacheKey(path,'thumb'):userId+':'+path;
+    const storeName=thumbnail?'card_thumbnails':'photos';
     if(photoUrls.has(key)){const cachedUrl=photoUrls.get(key),expiresAt=photoUrlExpiresAt.get(key);if(cachedUrl.startsWith('blob:')||!expiresAt||expiresAt>Date.now()+30000){urls.set(path,cachedUrl);return}photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
-    const cached=await readCachedPhoto(key);
+    const cached=await readCachedPhoto(key,storeName);
     if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
-    // Sem conexão, usa a miniatura durável do card antes de desistir da foto.
+    if(thumbnail){
+      const original=await readCachedPhoto(userId+':'+path);
+      if(original){
+        await writeCachedPhoto(key,original,'card_thumbnails');
+        const saved=await readCachedPhoto(key,'card_thumbnails');
+        if(saved){const objectUrl=URL.createObjectURL(saved);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
+      }
+    }
+    // Sem conexão, usa uma miniatura privada já armazenada no IndexedDB.
     if(!navigator.onLine){
       const cardKey=cardPhotoCacheKey(path,'thumb');
-      const thumbnail=cardKey?await readCachedPhoto(cardKey,'card_thumbnails'):null;
-      if(thumbnail){const objectUrl=URL.createObjectURL(thumbnail);photoUrls.set(cardKey,objectUrl);photoCachedKeys.add(cardKey);urls.set(path,objectUrl)}
+      const localThumbnail=cardKey?await readCachedPhoto(cardKey,'card_thumbnails'):null;
+      if(localThumbnail){const objectUrl=URL.createObjectURL(localThumbnail);photoUrls.set(cardKey,objectUrl);photoCachedKeys.add(cardKey);urls.set(path,objectUrl)}
       return;
     }
     const external=externalPhotoUrl(path);if(external){
@@ -890,7 +899,19 @@ async function galleryPhotoUrls(paths){
   for(let offset=0;offset<drivePending.length;offset+=6){
     await Promise.all(drivePending.slice(offset,offset+6).map(async item=>{
       const {path,id}=item;
-      try{const response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});if(!response.ok)throw new Error('Google Drive respondeu HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('O arquivo do Google Drive não retornou uma imagem válida.');const key=userId+':'+path;await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao carregar foto privada do Google Drive:',error)}
+      try{
+        const variant=thumbnail?'&thumb=1':'';
+        const response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(id)+variant,{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
+        if(!response.ok)throw new Error('Google Drive respondeu HTTP '+response.status);
+        const blob=await response.blob();
+        if(!blob.size||!blob.type.startsWith('image/'))throw new Error('O arquivo do Google Drive não retornou uma imagem válida.');
+        const key=thumbnail?cardPhotoCacheKey(path,'thumb'):userId+':'+path;
+        const storeName=thumbnail?'card_thumbnails':'photos';
+        await writeCachedPhoto(key,blob,storeName);
+        const cached=await readCachedPhoto(key,storeName);
+        const objectUrl=URL.createObjectURL(cached||blob);
+        photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);
+      }catch(error){console.warn('Falha ao carregar foto privada do Google Drive:',error)}
     }));
   }
   const batches=[];for(let offset=0;offset<pending.length;offset+=100)batches.push(pending.slice(offset,offset+100));
@@ -916,7 +937,7 @@ async function galleryCardPhotoUrls(paths){
   else missing.push(path);
  }));
  if(missing.length){
-  const originals=await galleryPhotoUrls(missing);
+  const originals=await galleryPhotoUrls(missing,{thumbnail:true});
   for(const path of missing)urls.set(path,originals.get(path)||'');
  }
  return urls;
@@ -1100,7 +1121,7 @@ async function cacheCityCardThumbnail(path,url=''){
    if(source.startsWith('drive:'))driveId=source.slice(6);
    else{try{const parsed=new URL(source);if(parsed.hostname==='drive.google.com')driveId=parsed.searchParams.get('id')||parsed.pathname.match(/\/d\/([^/]+)/)?.[1]||''}catch{}}
    if(driveId){
-    response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(driveId),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
+    response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(driveId)+'&thumb=1',{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
    }else{
     let downloadUrl=String(url||'');
     if(!downloadUrl){
