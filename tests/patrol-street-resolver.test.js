@@ -69,8 +69,13 @@ test('deslocamento ao longo da avenida mantém o mesmo nome sem produzir altern�
  assert.equal(current,'Avenida 25 de Janeiro');
 });
 test('mudança efetiva para outra rua é confirmada após observações e deslocamento curto consistente',()=>{
- const originPosition=point(0,2),newPosition=point(0,14);
- assert.equal(isStreetChangeConfirmed('Avenida 25 de Janeiro','Rua Nova',originPosition,newPosition,2,10),true);
+ const originPosition=point(60,2),newPosition=point(60,14);
+ const changedRoads=[{tags:{name:'Rua Nova',highway:'residential'},geometry:[point(60,-100),point(60,120)]}];
+ const first=point(60,2);first.heading=0;
+ const second=point(60,14);second.heading=0;
+ const match=matchPatrolRoad(second,[first],changedRoads,'Avenida 25 de Janeiro');
+ assert.equal(match?.street,'Rua Nova');
+ assert.equal(isStreetChangeConfirmed('Avenida 25 de Janeiro',match.street,originPosition,newPosition,2,10),true);
 });
 test('ruas paralelas com distância indistinguível sem rumo são tratadas como ambíguas',()=>{
  const closeRoads=[{tags:{name:'Avenida 25 de Janeiro',highway:'primary'},geometry:[point(-100,0),point(100,0)]},{tags:{name:'Rua Paralela',highway:'residential'},geometry:[point(-100,14),point(100,14)]}];

@@ -39,7 +39,7 @@ async function loadRoadNetwork(position){
   const insideCache=networkCenter&&distanceBetweenPositionsMeters(networkCenter,position)<=NETWORK_REFRESH_DISTANCE_METERS&&roadNetwork.length&&now-lastNetworkFetchAt<NETWORK_CACHE_MAX_AGE_MS;
   if(insideCache)return roadNetwork;
   if(networkFetchPending)return networkFetchPending;
-  if(now-lastNetworkFetchAt<NETWORK_REFRESH_INTERVAL_MS&&roadNetwork.length)return roadNetwork;
+  if(now-lastNetworkFetchAt<NETWORK_REFRESH_INTERVAL_MS)return roadNetwork;
   lastNetworkFetchAt=now;
   const query='[out:json][timeout:12];way(around:'+NETWORK_RADIUS_METERS+','+Number(position.lat)+','+Number(position.lng)+')["highway"]["name"];out tags geom;';
   networkFetchPending=(async()=>{
