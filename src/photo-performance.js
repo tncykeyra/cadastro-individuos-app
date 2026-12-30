@@ -35,9 +35,9 @@ function remember(key, entry) {
 
 /**
  * Signs a resized rendition of a private Storage object for list cards.
- * The caller supplies the already-authorized bucket client and a valid original
- * signed URL. If server-side transformations are unavailable, the original
- * signed URL remains the fallback. Nothing is written to the public Cache API.
+ * The caller supplies the already-authorized bucket client. The original signed
+ * URL may be supplied as a fallback, or signed in a single bulk request by the
+ * caller when transformations are unavailable. Nothing enters the public cache.
  */
 export async function getOptimizedCardPhotoUrl({
   storage,
@@ -85,13 +85,11 @@ export async function getOptimizedCardPhotoUrl({
     }
 
     if ((userCacheEpochs.get(owner) || 0) !== epoch) return fallbackUrl;
-    if (fallbackUrl) {
-      remember(key, {
-        url: fallbackUrl,
-        expiresAt: now() + FALLBACK_CACHE_MS,
-        transformed: false,
-      });
-    }
+    remember(key, {
+      url: fallbackUrl,
+      expiresAt: now() + FALLBACK_CACHE_MS,
+      transformed: false,
+    });
     return fallbackUrl;
   })();
 
