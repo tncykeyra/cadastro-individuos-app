@@ -98,16 +98,16 @@ function createStorage(initial={}){
   };
 }
 
-test('adicionar Serviço ao rodapé e salvar persiste a escolha após reabrir',()=>{
-  const valid=new Set(['dashboard','people','vehicles','service','patrolMap']);
+test('adicionar qualquer item ao rodapé e salvar persiste a escolha após reabrir',()=>{
+  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","patrolMap"]'});
-  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','service','patrolMap'],validIds:valid});
+  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','service','patrolMap','warrants'],validIds:valid});
   assert.deepEqual(saved.bottom,['people','vehicles','service','patrolMap']);
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','service','patrolMap']);
 });
 
-test('remover Serviço do rodapé e salvar persiste a remoção após recarregar',()=>{
-  const valid=new Set(['dashboard','people','vehicles','service','patrolMap']);
+test('remover qualquer item do rodapé e salvar persiste a remoção após recarregar',()=>{
+  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","service","patrolMap"]'});
   saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','patrolMap'],validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','patrolMap']);
@@ -137,4 +137,18 @@ test('falha na segunda gravação restaura as duas preferências anteriores',()=
   assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard','people'],bottom:['vehicles'],validIds:new Set(['dashboard','people','vehicles'])}),/quota/);
   assert.equal(values.get('side'),'["dashboard"]');
   assert.equal(values.get('bottom'),'["people"]');
+});
+
+test('seis atalhos são aceitos e persistem no rodapé',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap','warrants','senatran']);
+  const storage=createStorage();
+  const bottom=['people','vehicles','service','patrolMap','warrants','senatran'];
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom,validIds:valid,maxBottomItems:6});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),bottom);
+});
+test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap','warrants','senatran','dashboard']);
+  const storage=createStorage({side:'["people"]',bottom:'["people","vehicles"]'});
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','service','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
 });
