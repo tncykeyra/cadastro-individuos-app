@@ -9,7 +9,6 @@ import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
 import { mountPatrolHistory, stopPatrolHistoryRecorder } from './patrol-history.js';
-import { getOptimizedCardPhotoUrl, isCardPhotoUrlTransformed, rememberCardPhotoFallback, clearCardPhotoUrlCache } from './photo-performance.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
 import { readMenuPreference, saveMenuPreferences } from './menu-preferences.js';
 
@@ -703,7 +702,7 @@ function loadingPage(text='Preparando sua área de trabalho…'){
   const cityName=state.cities.find(city=>city.id===state.activeCityId)?.name||'sua cidade';
   frame('<main class="city-react-loading-screen" role="status" aria-live="polite" aria-busy="true" aria-label="Carregando aplicativo"><section class="city-react-loading-card"><div class="city-react-loader-visual" aria-hidden="true"><span class="city-react-loader-orbit city-react-loader-orbit-one"></span><span class="city-react-loader-orbit city-react-loader-orbit-two"></span><span class="city-react-loader-core"><svg class="city-react-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4M10 13h5m-5 4h5"/></svg></span><i class="city-react-loader-dot city-react-loader-dot-one"></i><i class="city-react-loader-dot city-react-loader-dot-two"></i><i class="city-react-loader-dot city-react-loader-dot-three"></i></div><span class="city-react-loading-eyebrow">CADASTRO DE INDIVÍDUOS</span><h1>Preparando sua área de trabalho</h1><p>Estamos organizando os dados de <strong>'+esc(cityName)+'</strong>.</p><div class="city-react-loading-track" aria-hidden="true"><span></span></div><span class="city-react-loading-caption">'+esc(text)+'</span><div class="city-react-loading-skeletons" aria-hidden="true"><i></i><i></i><i></i><i></i></div></section></main>');
 }
-async function loadUser(session){const oldUserId=state.session?.user?.id;if(oldUserId&&oldUserId!==session?.user?.id){clearCardPhotoUrlCache(oldUserId);await clearPhotoCache(oldUserId)}state.session=session;state.cities=[];state.activeCityId=null;state.cityRole=null;state.cityContextReady=false;state.cityAccessError='';state.offlineContextRestored=false;if(session?.user?.user_metadata?.must_change_password)state.passwordSetup=true;nav();if(!session){stopPatrolHistoryRecorder();stopPatrolLocation();if(state.masterActivityRefreshTimer){clearInterval(state.masterActivityRefreshTimer);state.masterActivityRefreshTimer=null}state.masterActivityPendingCount=null;state.profile=null;nav();authPage();return}loadingPage('Validando acesso…');let {data,error}=await state.client.from('profiles').select('id,email,display_name,role').eq('id',session.user.id).single();if(error&&!navigator.onLine){const cachedContext=await getAppContext(session.user.id);if(cachedContext?.profile&&cachedContext.activeCityId){data=cachedContext.profile;error=null;state.cities=cachedContext.cities||[];state.activeCityId=cachedContext.activeCityId;state.cityRole=cachedContext.cityRole||null;state.cityContextReady=true;state.offlineContextRestored=true}}if(error){state.profile=null;authPage('Não foi possível consultar seu perfil. Conecte-se à internet para validar seu acesso.');return}state.profile=data;if(state.passwordSetup){setupPasswordPage();return}nav();if(data.role==='pending'||data.role==='disabled'){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Acesso pendente</h1><p class="auth-caption">Sua conta foi criada. O administrador precisa liberar o acesso antes de você consultar cadastros.</p><button class="button auth-submit" id="pendingSignOut">Sair</button></section></div>');$('#pendingSignOut').onclick=()=>state.client.auth.signOut();return}if(state.offlineContextRestored){state.offlineContextRestored=false}else await loadCityContext();syncPatrolLocation();updatePhotoOfflineReadiness();if(navigator.onLine&&state.cityContextReady&&!state.cityAccessError)void cacheAppContext(session.user.id,{profile:data,cities:state.cities,activeCityId:state.activeCityId,cityRole:state.cityRole});nav();if(state.cityAccessError||(state.cityContextReady&&!state.cities.length)){const lookupFailed=Boolean(state.cityAccessError);frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>'+(lookupFailed?'Acesso à cidade indisponível':'Cidade não atribuída')+'</h1><p class="auth-caption">'+esc(lookupFailed?state.cityAccessError:'O administrador master ainda precisa vincular sua conta a uma cidade.')+'</p><button class="button auth-submit" id="retryCityAccess" type="button">Tentar novamente</button><button class="button secondary auth-submit" id="cityPendingSignOut" type="button">Sair</button></section></div>');$('#retryCityAccess').onclick=()=>location.reload();$('#cityPendingSignOut').onclick=()=>state.client.auth.signOut();return}void refreshWarrantReviewBadge();void refreshEntitySuggestionBadges();void refreshMasterActivityBadge();scheduleMasterActivityRefresh();const resumeWarrantImport=consumeWarrantPdfPickerResume(session.user.id),restoredWarrantQueue=await restoreWarrantPdfQueue(session.user.id),lastView=getLastView(session.user.id);state.page=(resumeWarrantImport||restoredWarrantQueue)?'warrants':(!navigator.onLine&&!['people','vehicles'].includes(lastView?.page)?'people':(lastView?.page||'dashboard'));state.selected=null;if(lastView){state.query=lastView.query;state.searchInput=lastView.searchInput;state.listPage=lastView.listPage;state.letter=lastView.letter;state.listPageSize=lastView.listPageSize;state.warrantTab=lastView.warrantTab;state.warrantQuery=lastView.warrantQuery;state.teamPage=lastView.teamPage}if(resumeWarrantImport||restoredWarrantQueue)state.warrantTab='include';const deepLinkParams=new URLSearchParams(location.search),deepLinkPersonId=deepLinkParams.get('openPerson'),deepLinkCityId=deepLinkParams.get('openPersonCity');if(!resumeWarrantImport&&!restoredWarrantQueue&&deepLinkPersonId){const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deepLinkPersonId),allowedCity=(state.cities||[]).some(city=>city.id===deepLinkCityId);if(validId&&allowedCity){await openPerson(deepLinkPersonId,true,false);maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}toast('Este cadastro não pertence a uma das cidades autorizadas para sua conta.');await loadPage();void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}if(!resumeWarrantImport&&!restoredWarrantQueue&&lastView?.selected&&lastView.page==='people'){await openPerson(lastView.selected);void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}if(!resumeWarrantImport&&!restoredWarrantQueue&&lastView?.selected&&lastView.page==='vehicles'){await openVehicle(lastView.selected);void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}await loadPage();if(restoredWarrantQueue){await resumeWarrantPdfBatch();await renderWarrants();toast('Fila de PDFs recuperada neste aparelho. Confira os arquivos antes de salvar.')}void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id)}
+async function loadUser(session){const oldUserId=state.session?.user?.id;if(oldUserId&&oldUserId!==session?.user?.id){await clearPhotoCache(oldUserId)}state.session=session;state.cities=[];state.activeCityId=null;state.cityRole=null;state.cityContextReady=false;state.cityAccessError='';state.offlineContextRestored=false;if(session?.user?.user_metadata?.must_change_password)state.passwordSetup=true;nav();if(!session){stopPatrolHistoryRecorder();stopPatrolLocation();if(state.masterActivityRefreshTimer){clearInterval(state.masterActivityRefreshTimer);state.masterActivityRefreshTimer=null}state.masterActivityPendingCount=null;state.profile=null;nav();authPage();return}loadingPage('Validando acesso…');let {data,error}=await state.client.from('profiles').select('id,email,display_name,role').eq('id',session.user.id).single();if(error&&!navigator.onLine){const cachedContext=await getAppContext(session.user.id);if(cachedContext?.profile&&cachedContext.activeCityId){data=cachedContext.profile;error=null;state.cities=cachedContext.cities||[];state.activeCityId=cachedContext.activeCityId;state.cityRole=cachedContext.cityRole||null;state.cityContextReady=true;state.offlineContextRestored=true}}if(error){state.profile=null;authPage('Não foi possível consultar seu perfil. Conecte-se à internet para validar seu acesso.');return}state.profile=data;if(state.passwordSetup){setupPasswordPage();return}nav();if(data.role==='pending'||data.role==='disabled'){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Acesso pendente</h1><p class="auth-caption">Sua conta foi criada. O administrador precisa liberar o acesso antes de você consultar cadastros.</p><button class="button auth-submit" id="pendingSignOut">Sair</button></section></div>');$('#pendingSignOut').onclick=()=>state.client.auth.signOut();return}if(state.offlineContextRestored){state.offlineContextRestored=false}else await loadCityContext();syncPatrolLocation();updatePhotoOfflineReadiness();if(navigator.onLine&&state.cityContextReady&&!state.cityAccessError)void cacheAppContext(session.user.id,{profile:data,cities:state.cities,activeCityId:state.activeCityId,cityRole:state.cityRole});nav();if(state.cityAccessError||(state.cityContextReady&&!state.cities.length)){const lookupFailed=Boolean(state.cityAccessError);frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>'+(lookupFailed?'Acesso à cidade indisponível':'Cidade não atribuída')+'</h1><p class="auth-caption">'+esc(lookupFailed?state.cityAccessError:'O administrador master ainda precisa vincular sua conta a uma cidade.')+'</p><button class="button auth-submit" id="retryCityAccess" type="button">Tentar novamente</button><button class="button secondary auth-submit" id="cityPendingSignOut" type="button">Sair</button></section></div>');$('#retryCityAccess').onclick=()=>location.reload();$('#cityPendingSignOut').onclick=()=>state.client.auth.signOut();return}void refreshWarrantReviewBadge();void refreshEntitySuggestionBadges();void refreshMasterActivityBadge();scheduleMasterActivityRefresh();const resumeWarrantImport=consumeWarrantPdfPickerResume(session.user.id),restoredWarrantQueue=await restoreWarrantPdfQueue(session.user.id),lastView=getLastView(session.user.id);state.page=(resumeWarrantImport||restoredWarrantQueue)?'warrants':(!navigator.onLine&&!['people','vehicles'].includes(lastView?.page)?'people':(lastView?.page||'dashboard'));state.selected=null;if(lastView){state.query=lastView.query;state.searchInput=lastView.searchInput;state.listPage=lastView.listPage;state.letter=lastView.letter;state.listPageSize=lastView.listPageSize;state.warrantTab=lastView.warrantTab;state.warrantQuery=lastView.warrantQuery;state.teamPage=lastView.teamPage}if(resumeWarrantImport||restoredWarrantQueue)state.warrantTab='include';const deepLinkParams=new URLSearchParams(location.search),deepLinkPersonId=deepLinkParams.get('openPerson'),deepLinkCityId=deepLinkParams.get('openPersonCity');if(!resumeWarrantImport&&!restoredWarrantQueue&&deepLinkPersonId){const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deepLinkPersonId),allowedCity=(state.cities||[]).some(city=>city.id===deepLinkCityId);if(validId&&allowedCity){await openPerson(deepLinkPersonId,true,false);maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}toast('Este cadastro não pertence a uma das cidades autorizadas para sua conta.');await loadPage();void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}if(!resumeWarrantImport&&!restoredWarrantQueue&&lastView?.selected&&lastView.page==='people'){await openPerson(lastView.selected);void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}if(!resumeWarrantImport&&!restoredWarrantQueue&&lastView?.selected&&lastView.page==='vehicles'){await openVehicle(lastView.selected);void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id);return}await loadPage();if(restoredWarrantQueue){await resumeWarrantPdfBatch();await renderWarrants();toast('Fila de PDFs recuperada neste aparelho. Confira os arquivos antes de salvar.')}void refreshPendingIdentitySuggestionPopup();maybeShowOperatorTour(session.user.id,data.role);showMenuHint(session.user.id)}
 function maybeShowOperatorTour(userId,role,force=false){if(!['operator','admin'].includes(role)||!userId)return;const key='cadastro-operator-tour-seen:'+userId;if(!force&&role!=='operator')return;try{if(!force&&localStorage.getItem(key)==='1')return}catch{}let dialog=$('#operatorTourDialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='operatorTourDialog';dialog.className='operator-tour-dialog';document.body.append(dialog)}const steps=[{icon:'⌂',label:'Orientação rápida',title:'Seu ponto de partida',text:'O Dashboard resume os cadastros e pendências. Alertas vermelhos indicam itens que precisam da atenção do administrador.'},{icon:'⌕',label:'Pesquisa',title:'Encontre cadastros rapidamente',text:'Em Indivíduos, pesquise por nome, CPF ou RG. Em Veículos, use a placa. Toque no minicard para abrir os detalhes.'},{icon:'✦',label:'Cadastro inteligente',title:'Registre informações no campo',text:'Use o botão flutuante ou o menu lateral. Digite os dados em texto, revise os campos identificados e confirme antes de salvar.'},{icon:'▧',label:'Fotos e associações',title:'Complete o cadastro com cuidado',text:'Adicione fotos pela câmera ou galeria. Para associar pessoa e veículo, pesquise o registro e confirme o vínculo antes de concluir.'},{icon:'⚖',label:'Mandados e fiscalização',title:'Consulte e confira',text:'Use a busca para localizar mandados e materiais de fiscalização. Confira os dados e documentos disponíveis antes de orientar qualquer ação.'}];let index=0,dontShowAgain=false;const finish=(completed=false)=>{if(completed||dontShowAgain){try{localStorage.setItem(key,'1')}catch{}}if(dialog.open)dialog.close()};const render=()=>{const step=steps[index];dialog.innerHTML='<section class="operator-tour-card" aria-labelledby="operatorTourTitle"><header class="operator-tour-head"><div><span class="operator-tour-eyebrow">PRIMEIRO ACESSO · GUIA DO OPERADOR</span><span class="operator-tour-count">'+(index+1)+' de '+steps.length+'</span></div><button class="operator-tour-close" type="button" data-tour-action="finish" aria-label="Fechar tour">×</button></header><div class="operator-tour-progress" aria-label="Etapa '+(index+1)+' de '+steps.length+'">'+steps.map((_,i)=>'<span class="'+(i<=index?'is-active':'')+'"></span>').join('')+'</div><div class="operator-tour-content"><div class="operator-tour-icon" aria-hidden="true">'+step.icon+'</div><p class="operator-tour-eyebrow">'+step.label+'</p><h2 id="operatorTourTitle">'+step.title+'</h2><p class="operator-tour-description">'+step.text+'</p></div><label class="operator-tour-optout"><input id="operatorTourDontShow" type="checkbox" '+(dontShowAgain?'checked':'')+'><span>Não mostrar novamente neste aparelho</span></label><footer class="operator-tour-actions">'+(index>0?'<button class="button secondary" type="button" data-tour-action="back">Voltar</button>':'<button class="button secondary" type="button" data-tour-action="finish">Pular</button>')+'<button class="button primary" type="button" data-tour-action="'+(index===steps.length-1?'finish':'next')+'">'+(index===steps.length-1?'Concluir e não mostrar novamente':'Próximo')+'</button></footer><p class="operator-tour-foot">Este guia aparece uma vez neste aparelho. Você pode fechá-lo agora.</p></section>';};dialog.onchange=event=>{if(event.target.id==='operatorTourDontShow')dontShowAgain=event.target.checked};dialog.onclick=event=>{const action=event.target.closest('[data-tour-action]')?.dataset.tourAction;if(!action)return;if(action==='next'){index=Math.min(index+1,steps.length-1);render()}else if(action==='back'){index=Math.max(0,index-1);render()}else finish(index===steps.length-1)};dialog.oncancel=event=>{event.preventDefault();finish(false)};render();if(!dialog.open)dialog.showModal()}
 
 function showMenuHint(userId){if(!userId)return;const key='cadastro-menu-logo-hint-seen:'+userId;try{if(localStorage.getItem(key)==='1')return}catch{}const show=()=>{let dialog=$('#menuHintDialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='menuHintDialog';dialog.className='menu-hint-dialog';document.body.append(dialog)}if(dialog.open)return;dialog.innerHTML='<section class="menu-hint-card" aria-labelledby="menuHintTitle"><header class="menu-hint-head"><span class="menu-hint-mark" aria-hidden="true">⌂</span><button type="button" class="operator-tour-close" data-menu-hint-close aria-label="Fechar aviso">×</button></header><p class="operator-tour-eyebrow">DICA DE NAVEGAÇÃO</p><h2 id="menuHintTitle">Abra o menu pelo logotipo</h2><p class="operator-tour-description">Para abrir o menu lateral, toque no logotipo do Cadastro Criminal no canto superior esquerdo. Ele funciona assim no celular e no computador.</p><label class="operator-tour-optout"><input type="checkbox" data-menu-hint-optout><span>Não mostrar novamente neste aparelho</span></label><footer class="menu-hint-actions"><button class="button primary" type="button" data-menu-hint-close>Entendi</button></footer></section>';dialog.onclick=event=>{if(!event.target.closest('[data-menu-hint-close]'))return;const checked=Boolean(dialog.querySelector('[data-menu-hint-optout]')?.checked);if(checked){try{localStorage.setItem(key,'1')}catch{}}dialog.close()};dialog.oncancel=event=>{event.preventDefault();dialog.close()};dialog.showModal()};const tour=$('#operatorTourDialog');if(tour?.open)tour.addEventListener('close',show,{once:true});else show()}
@@ -746,6 +745,35 @@ async function makeCardThumbnail(blob){
   const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
   return await canvas.convertToBlob({type:'image/webp',quality:.68})
  }catch{return blob}
+}
+async function cacheLoadedCardThumbnail(path,image){
+ const key=cardPhotoCacheKey(path,'thumb');
+ if(!key||!image?.naturalWidth||!image?.naturalHeight)return false;
+ if(await readCachedPhoto(key,'card_thumbnails'))return true;
+ if(photoBlobInflight.has(key))return photoBlobInflight.get(key);
+ const task=(async()=>{
+  let bitmap;
+  try{
+   if(typeof createImageBitmap!=='function'||typeof OffscreenCanvas==='undefined')return false;
+   bitmap=await createImageBitmap(image);
+   const max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+   const width=Math.max(1,Math.round(bitmap.width*scale));
+   const height=Math.max(1,Math.round(bitmap.height*scale));
+   const canvas=new OffscreenCanvas(width,height);
+   const context=canvas.getContext('2d');
+   if(!context)return false;
+   context.drawImage(bitmap,0,0,width,height);
+   const blob=await canvas.convertToBlob({type:'image/webp',quality:.68});
+   if(!blob?.size||!blob.type.startsWith('image/'))return false;
+   await writeCachedPhoto(key,blob,'card_thumbnails');
+   return Boolean(await readCachedPhoto(key,'card_thumbnails'));
+  }catch(error){
+   console.debug('Não foi possível gerar a miniatura local a partir da foto exibida.',error);
+   return false;
+  }finally{bitmap?.close?.()}
+ })();
+ photoBlobInflight.set(key,task);
+ try{return await task}finally{if(photoBlobInflight.get(key)===task)photoBlobInflight.delete(key)}
 }
 async function makePhotoPreview(blob){
  try{
@@ -880,41 +908,16 @@ async function galleryPhotoUrls(paths){
   }
   return urls
 }
-let cardPhotoTransformSupport=null;
 async function galleryCardPhotoUrls(paths){
- const unique=[...new Set((paths||[]).filter(Boolean).map(String))],urls=new Map(),fallbackPaths=[],privatePaths=[];
- const userId=state.session?.user?.id;
- if(!userId)return urls;
+ const unique=[...new Set((paths||[]).filter(Boolean).map(String))],urls=new Map(),missing=[];
  await Promise.all(unique.map(async path=>{
   const cached=await resolveCachedCardPhoto(path,'');
-  if(cached){urls.set(path,{url:cached,transformed:false});return}
-  if(externalPhotoUrl(path)||drivePhotoId(path)){fallbackPaths.push(path);return}
-  privatePaths.push(path);
+  if(cached)urls.set(path,cached);
+  else missing.push(path);
  }));
- const signTransformed=async path=>{
-  const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path});
-  if(url)urls.set(path,{url,transformed:isCardPhotoUrlTransformed({userId,path,url})});
-  else fallbackPaths.push(path);
- };
- if(privatePaths.length&&cardPhotoTransformSupport===null){
-  const [probe,...remaining]=privatePaths;
-  const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path:probe});
-  if(url){
-   cardPhotoTransformSupport=true;
-   urls.set(probe,{url,transformed:isCardPhotoUrlTransformed({userId,path:probe,url})});
-   await Promise.all(remaining.map(signTransformed));
-  }else{
-   cardPhotoTransformSupport=false;
-   fallbackPaths.push(...privatePaths);
-  }
- }else if(privatePaths.length&&cardPhotoTransformSupport===true){
-  await Promise.all(privatePaths.map(signTransformed));
- }else{
-  fallbackPaths.push(...privatePaths);
- }
- if(fallbackPaths.length){
-  const originals=await galleryPhotoUrls(fallbackPaths);
-  for(const path of fallbackPaths)urls.set(path,{url:originals.get(path)||'',transformed:false});
+ if(missing.length){
+  const originals=await galleryPhotoUrls(missing);
+  for(const path of missing)urls.set(path,originals.get(path)||'');
  }
  return urls;
 }
@@ -2967,11 +2970,7 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
  await cacheCardPhotoRefs(entity,records);
  const urls=coverOnly?await galleryCardPhotoUrls(pending):await galleryPhotoUrls(pending);
  for(const record of records){
-  const resolved=(record.photos||[]).map(photo=>{
-   const entry=urls.get(String(photo.photo_path));
-   const url=entry&&typeof entry==='object'?entry.url:entry||'';
-   return {...photo,url,...(entry?.transformed?{transformed:true}:{})};
-  });
+  const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
   if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
   record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
@@ -3599,9 +3598,9 @@ async function renderRecordsNative(){
  const loadPhotoBatch=async(photoEntity,batch)=>{
   try{
    await galleryPhotosForRecords(photoEntity,batch,{coverOnly:true});
-   // A capa já chega como miniatura assinada ou como Blob do cache local.
-   // O pré-carregamento persistente continua restrito ao Wi-Fi confirmado.
-   if(isWifiForPhotoPrefetch())for(const record of batch){
+   // O original já foi baixado e armazenado, ou a imagem já foi entregue ao card.
+   // Tenta gerar a cópia local sem iniciar nova transferência em rede móvel.
+   for(const record of batch){
     const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
     if(cover?.photo_path&&cover.url)void cacheCityCardThumbnail(cover.photo_path,cover.url);
    }
@@ -3610,25 +3609,15 @@ async function renderRecordsNative(){
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
  listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
+ listProps.onPhotoLoaded=(record,photoEntity,path,image)=>{if(path&&image)void cacheLoadedCardThumbnail(path,image)};
  // Uma URL assinada pode falhar por expiração ou oscilação de rede. Em vez de
  // deixar o card definitivamente sem foto, invalida somente a URL em memória
  // e solicita uma nova assinatura, sem repetir tentativas ilimitadas.
- listProps.onPhotoRetry=async(record,photoEntity,failedUrl)=>{
+ listProps.onPhotoRetry=(record,photoEntity,failedUrl)=>{
   const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
   const userId=state.session?.user?.id,path=cover?.photo_path;
   if(!userId||!path||!failedUrl||String(failedUrl).startsWith('blob:'))return;
   const key=userId+':'+path;
-  if(cover?.transformed&&cover.url===failedUrl){
-   const fallbackUrl=await galleryPhotoUrl(path);
-   if(fallbackUrl){
-    rememberCardPhotoFallback({userId,path,failedUrl,fallbackUrl});
-    cover.url=fallbackUrl;
-    delete cover.transformed;
-    record.photosLoaded=true;
-    renderRoot.render(React.createElement(RecordsList,listProps));
-    return;
-   }
-  }
   if(photoUrls.get(key)===failedUrl){photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
   record.photosLoaded=false;
   enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,3,photoRenderToken);
