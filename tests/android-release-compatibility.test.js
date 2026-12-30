@@ -29,6 +29,9 @@ test('APK só passa pela validação com o mesmo certificado da release 2.54.67'
   assert.match(workflow, /certificate SHA-256 digest/);
   assert.match(workflow, /public key SHA-256 digest/);
   assert.match(workflow, /EXPECTED_VERSION_NAME/);
+  assert.match(workflow, /Alinhar tag da release ao commit final da main/);
+  assert.ok(workflow.includes('git/refs/tags/${TAG}'));
+  assert.match(workflow, /overwrite_files: true/);
 });
 
 test('APK mantém a identidade de atualização e o carregamento de fotos sem alterar a segurança', () => {
