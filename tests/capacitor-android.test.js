@@ -174,7 +174,7 @@ test('fichas de indivíduos e veículos carregam dados associados e fotos em par
 
 test('pré-carregamento de capas reutiliza a foto original e evita transferência duplicada', () => {
   assert.match(main, /const originalKey=String\(state\.session\?\.user\?\.id\|\|'\'\)\+':'\+String\(path\),original=originalKey!==':'\?await readCachedPhoto\(originalKey\):null/);
-  assert.match(main, /if\(original\)\{await writeCachedPhoto\(key,original,'card_thumbnails'\)/);
+  assert.match(main, /if\(original\)\{await writeCachedPhoto\(key,await makeCardThumbnail\(original\),'card_thumbnails'\)/);
 });
 
 test('APK e PWA usam package.json como fonte única de versão', () => {
