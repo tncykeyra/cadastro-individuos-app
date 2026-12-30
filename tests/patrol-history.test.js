@@ -91,7 +91,7 @@ test('histórico permite buscar via, bairro e referência e ordenar turnos sem a
   assert.match(history, /Mais recentes primeiro/);
   assert.match(history, /Mais antigos primeiro/);
   assert.match(history, /applyHistoryFilters/);
-  assert.match(history, /toLocaleLowerCase\('pt-BR'\)/);
+  assert.match(history, /matchesPatrolHistoryQuery/);
   assert.match(history, /data-started-at|dataset\.startedAt/);
   assert.match(history, /patrolFilterEmpty/);
   assert.match(history, /addEventListener\('input',applyHistoryFilters\)/);
