@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [history, map, migration, landmarkMigration, historyStyles, menuStyles, referenceMigration] = await Promise.all([
+const [history, map, migration, landmarkMigration, historyStyles, menuStyles, referenceMigration, migrationWorkflow] = await Promise.all([
   readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8'),
@@ -10,6 +10,7 @@ const [history, map, migration, landmarkMigration, historyStyles, menuStyles, re
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/deploy-supabase-migrations.yml', import.meta.url), 'utf8'),
 ]);
 
 test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
@@ -80,3 +81,5 @@ test('estilos do histórico preservam a linha do tempo e controles responsivos',
   assert.match(historyStyles, /patrol-history-points/);
   assert.match(historyStyles, /@media\(max-width:600px\)/);
 });
+
+test('workflow remoto inclui a migration que cria coordenadas e edição da referência',()=>{assert.match(migrationWorkflow,/20261230120000_patrol_reference_map_and_edit\.sql/)});
