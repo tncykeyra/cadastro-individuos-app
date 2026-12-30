@@ -1,5 +1,5 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
-import { isStreetChangeConfirmed } from './patrol-road-change.js';
+import { isStreetChangeConfirmed, normalizePatrolStreetName } from './patrol-road-change.js';
 
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=1000;
@@ -19,7 +19,6 @@ function publish(value){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(snapshot))}catch{}
   window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:snapshot}));
 }
-function normalizeStreetName(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim()}
 function normalizeAddress(data){
   const a=data?.address||{};
   return {
@@ -38,12 +37,12 @@ async function resolve(position){
       if(!response.ok)throw new Error('Consulta de endereço indisponível');
       const address=normalizeAddress(await response.json());
       if(request!==generation||!address.street)return snapshot;
-      if(!snapshot.street||normalizeStreetName(address.street)===normalizeStreetName(snapshot.street)){
+      if(!snapshot.street||normalizePatrolStreetName(address.street)===normalizePatrolStreetName(snapshot.street)){
         candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
         if(address.street!==snapshot.street||address.neighborhood!==snapshot.neighborhood)publish(address);
         return snapshot;
       }
-      if(normalizeStreetName(address.street)!==normalizeStreetName(candidateStreet)){
+      if(normalizePatrolStreetName(address.street)!==normalizePatrolStreetName(candidateStreet)){
         candidateStreet=address.street;candidateNeighborhood=address.neighborhood;candidateOrigin={lat:Number(position.lat),lng:Number(position.lng)};candidateObservations=1;
         return snapshot;
       }
