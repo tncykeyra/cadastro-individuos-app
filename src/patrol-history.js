@@ -4,7 +4,7 @@ const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
 const STREET_KEY='cadastro-current-street-v1';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
-const RECORD_INTERVAL_MS=30000;
+const RECORD_INTERVAL_MS=1000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
 let recorderTimer=null;
@@ -15,9 +15,11 @@ const clock=value=>value?new Date(value).toLocaleTimeString('pt-BR'): '—';
 function read(key,fallback=null){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function write(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value))}catch{}}
 function currentStreet(){const saved=read(STREET_KEY);return String(saved?.street||'').trim();}
+function normalizeStreet(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()}
+function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:itude)?|lon(?:gitude)?|lng)\s*[:=]?\s*-?\d+(?:\.\d+)?/gi,'').replace(/-?\d{1,3}\.\d{4,}\s*[,;/]\s*-?\d{1,3}\.\d{4,}/g,'').replace(/\s{2,}/g,' ').trim()}
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
- let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,entries=[];
+ let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,recording=false,entries=[],lastRecordedStreet=null;
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
@@ -25,7 +27,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  <div class="patrol-history-controls"><button class="patrol-history-start" id="patrolStart" type="button">▶ INICIAR</button><button class="patrol-history-stop" id="patrolPause" type="button" disabled>Ⅱ PAUSAR</button><button class="patrol-history-stop" id="patrolFinish" type="button" disabled>■ FINALIZAR</button></div>
  <div class="patrol-history-feedback" id="patrolFeedback" role="status" aria-live="polite">Registro parado. Toque em Iniciar para começar.</div>
  <div class="patrol-history-stats"><article><small>Início do turno</small><strong id="patrolStartedAt">—</strong></article><article><small>Registros</small><strong id="patrolPointCount">0</strong></article><article><small>Tempo restante</small><strong id="patrolRemaining">12h</strong></article></div>
- <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><button id="patrolRefresh" type="button">Atualizar</button></div><p class="patrol-history-help">Cada linha contém o horário, a via e o bairro identificados pelo GPS. Não armazena coordenadas. Os registros podem ser excluídos pelo operador.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
+ <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém o horário, a via e o bairro identificados pelo GPS. Não armazena coordenadas. Os registros podem ser excluídos pelo operador.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
  </section>`;
  const $=selector=>root.querySelector(selector);
  const feedback=$('#patrolFeedback'),start=$('#patrolStart'),pause=$('#patrolPause'),finish=$('#patrolFinish'),status=$('#patrolShiftStatus');
@@ -49,11 +51,15 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   const {data,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:false}).limit(100);
   if(error){$('#patrolTimeline').textContent='Não foi possível carregar: '+error.message;return}
   const list=$('#patrolTimeline');list.innerHTML='';
+  entries=[];
   let total=0;
   for(const session of data||[]){
    const {data:points,error:pointError}=await client.from('patrol_road_entries').select('id,street,neighborhood,recorded_at').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(1500);
    if(pointError){say('Falha ao carregar registros: '+pointError.message,'error');continue}
    total+=points?.length||0;
+   const safePoints=(points||[]).map(p=>({street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),recorded_at:p.recorded_at}));
+   entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
+   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=normalizeStreet(safePoints[safePoints.length-1].street);
    const card=document.createElement('article');card.className='patrol-history-day';
    const head=document.createElement('div');head.className='patrol-history-day-head';
    const title=document.createElement('strong');title.textContent=time(session.started_at)+' — '+(session.ended_at?time(session.ended_at):'em andamento');
@@ -62,23 +68,29 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    head.append(title,del);
    const meta=document.createElement('p');meta.textContent=(points?.length||0)+' registro(s) • '+session.status;
    const ol=document.createElement('ol');ol.className='patrol-history-points';
-   for(const p of points||[]){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street||'Via não identificada',p.neighborhood||''].filter(Boolean).join(' • ');li.append(t,via);ol.append(li)}
+   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood].filter(Boolean).join(' • ');li.append(t,via);ol.append(li)}
    card.append(head,meta,ol);list.append(card);
   }
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
   $('#patrolPointCount').textContent=String(total);
  }
  async function record(){
-  if(!shift||paused||busy)return;
+  if(!shift||paused||busy||recording)return;
   if(remaining()<=0){await finishShift(true);return}
-  const address=getPatrolStreetSnapshot();
-  const street=String(address.street||currentStreet()||'').trim();
-  const neighborhood=String(address.neighborhood||'').trim();
-  if(!street){say('Aguardando a identificação da via pelo GPS. A resolução ocorre independentemente da aba aberta.','warning');return}
-  const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,recorded_at:new Date().toISOString()});
-  if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
-  say('Registrado: '+street+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
-  await load();
+  recording=true;
+  try{
+   const address=getPatrolStreetSnapshot();
+   const street=sanitizeHistoryText(address.street||currentStreet()).trim();
+   const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
+   if(!street)return;
+   const normalized=normalizeStreet(street);
+   if(lastRecordedStreet===normalized)return;
+   const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,recorded_at:new Date().toISOString()});
+   if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
+   lastRecordedStreet=normalized;
+   say('Nova via registrada: '+street+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
+   await load();
+  }finally{recording=false}
  }
  async function startShift(){
   if(busy||shift)return;busy=true;controls();
@@ -86,7 +98,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const startedAt=new Date().toISOString();
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
-   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;saveShift();busy=false;controls();
+   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();busy=false;controls();
    say('GPS iniciado. Identificando a primeira via, independentemente da aba aberta.','success');
    startPatrolStreetResolver();
    await refreshPatrolStreet();
@@ -112,13 +124,31 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);say('Registro retomado. Primeira leitura solicitada; próximas em 30 segundos.','success')}
+  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada segundo.','success')}
  }
- start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());
- if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);}
+ async function primeLastRecordedStreet(){
+  if(!shift)return;
+  const {data,error}=await client.from('patrol_road_entries').select('street').eq('session_id',shift.id).order('recorded_at',{ascending:false}).limit(1);
+  if(!error)lastRecordedStreet=data?.[0]?.street?normalizeStreet(sanitizeHistoryText(data[0].street)):'';
+ }
+ async function copyHistory(){
+  const lines=['HISTÓRICO DE PATRULHAMENTO'];
+  for(const session of entries){
+   lines.push('',`Turno: ${time(session.started_at)} — ${session.ended_at?time(session.ended_at):'em andamento'} (${session.status})`);
+   for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood].filter(Boolean).join(' • ')}`);
+  }
+  const content=lines.join('\n');
+  try{
+   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(content);
+   else{const area=document.createElement('textarea');area.value=content;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('A cópia não foi autorizada pelo navegador.')}
+   say('Histórico completo copiado. O texto contém somente horários, vias e bairros.','success');
+  }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
+ }
+ start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
+ if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();
  const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
- // O intervalo de gravação continua ativo após desmontar a tela.
+ // A verificação de mudança de via continua ativa após desmontar a tela.
   return ()=>{clearInterval(ticker)};
 }

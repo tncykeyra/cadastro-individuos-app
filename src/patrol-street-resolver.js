@@ -1,7 +1,7 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
 
 const STORAGE_KEY='cadastro-current-street-v1';
-const REFRESH_INTERVAL_MS=30000;
+const REFRESH_INTERVAL_MS=1000;
 let leases=0, timer=null, unsubscribe=()=>{}, lastPosition=null, pending=null, generation=0;
 let snapshot=readSnapshot();
 

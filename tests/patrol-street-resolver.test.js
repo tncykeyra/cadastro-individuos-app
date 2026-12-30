@@ -17,10 +17,10 @@ test('INICIAR resolve e grava a primeira via sem depender da aba Mapa',()=>{
  assert.match(history,/await record\(\)/);
  assert.doesNotMatch(history,/Aguardando o nome da via na aba Mapa/);
 });
-test('resolvedor compartilhado usa localização e renova a cada 30 segundos',()=>{
+test('resolvedor compartilhado usa localização e renova a cada um segundo',()=>{
  assert.match(resolver,/subscribePatrolLocation/);
  assert.match(resolver,/startPatrolLocation/);
- assert.match(resolver,/REFRESH_INTERVAL_MS=30000/);
+ assert.match(resolver,/REFRESH_INTERVAL_MS=1000/);
  assert.match(resolver,/reverse\?format=jsonv2/);
 });
 test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
@@ -32,6 +32,6 @@ test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
 test('pausa e finalização liberam o resolvedor compartilhado',()=>{
  assert.match(history,/stopPatrolStreetResolver\(\)/);
 });
-test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.50"/));
+test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.51"/));
 
 test('deploy Supabase aplica migration da coluna bairro',()=>assert.match(deployWorkflow,/20261229210000_patrol_road_neighborhood\.sql/));

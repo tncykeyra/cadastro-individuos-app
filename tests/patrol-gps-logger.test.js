@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises';
 const history = await readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8');
 const map = await readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8');
 
-test('registro de patrulhamento usa intervalo fixo de 30 segundos', () => {
-  assert.match(history, /RECORD_INTERVAL_MS=30000/);
+test('registro de patrulhamento verifica a rua a cada segundo', () => {
+  assert.match(history, /RECORD_INTERVAL_MS=1000/);
   assert.match(history, /setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
   assert.match(history, /await record\(\)/);
   assert.match(history, /let recorderTimer=null/);
