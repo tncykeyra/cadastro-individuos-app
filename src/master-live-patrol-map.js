@@ -1,5 +1,6 @@
 import './master-live-patrol-map.css';
 import { getPatrolLocationSnapshot, subscribePatrolLocation } from './patrol-location.js';
+import { startPatrolStreetResolver, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
 
 const LEAFLET_CSS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -34,6 +35,11 @@ function addressFromReverseGeocode(result){
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{};
+  const releaseStreetResolver=startPatrolStreetResolver();
+  const handleStreetChange=event=>showAddress(event.detail||getPatrolStreetSnapshot());
+  window.addEventListener('cadastro-current-street-change',handleStreetChange);
+  const savedAddress=getPatrolStreetSnapshot();
+  if(savedAddress.street)showAddress(savedAddress);
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
@@ -78,22 +84,6 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:value}));
     }
   };
-  async function reverseGeocode(point){
-    const now=Date.now();
-    if(now-lastGeocodeAt<12000&&lastGeocodePoint&&distanceMeters(lastGeocodePoint,point)<35)return;
-    lastGeocodeAt=now;lastGeocodePoint=point;
-    const requestId=++geocodeRequest;
-    try{
-      const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat='+encodeURIComponent(point.lat)+'&lon='+encodeURIComponent(point.lng);
-      const response=await fetch(url,{headers:{Accept:'application/json'}});
-      if(!response.ok)throw new Error('Consulta de endereço indisponível');
-      const data=await response.json();
-      if(disposed||requestId!==geocodeRequest)return;
-      showAddress(addressFromReverseGeocode(data));
-    }catch(error){
-      if(!disposed&&requestId===geocodeRequest&&!lastStreet)showAddress({street:'VIA NÃO IDENTIFICADA'});
-    }
-  }
   const applyPosition=(position)=>{
     if(!map||disposed||!position)return;
     lastPosition=position;
@@ -111,7 +101,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
       if(distanceMeters({lat:center.lat,lng:center.lng},point)>2)map.panTo(latlng,{animate:true,duration:.4});
     }
     loading.hidden=true;
-    void reverseGeocode(point);
+
   };
   function handleLocation(snapshot){
     if(disposed)return;
@@ -146,6 +136,8 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   return ()=>{
     disposed=true;
     unsubscribeLocation();
+    window.removeEventListener('cadastro-current-street-change',handleStreetChange);
+    releaseStreetResolver();
     if(map){map.remove();map=null}
     root.innerHTML='';
   };
