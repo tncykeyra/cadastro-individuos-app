@@ -1,5 +1,5 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
-import { extractPatrolStreetName, normalizePatrolStreetName } from './patrol-road-change.js';
+import { extractPatrolStreetName, normalizePatrolStreetName, distanceBetweenPatrolPositions } from './patrol-road-change.js';
 import { findNearbyPatrolLandmark, samePatrolLandmark } from './patrol-landmarks.js';
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=5000,MIN_REQUEST_INTERVAL_MS=5000,LANDMARK_REFRESH_MS=30000;
@@ -8,11 +8,11 @@ let leases=0,timer=null,unsubscribe=()=>{},lastPosition=null,pending=null,lastRe
 let lastLandmarkCheckAt=0,landmarkCandidate=null,landmarkCandidateCount=0,landmarkRequest=null;
 let snapshot=readSnapshot();
 function readSnapshot(){
-  try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');return value&&typeof value==='object'?{street:String(value.street||''),neighborhood:String(value.neighborhood||''),reference:String(value.reference||''),referenceLat:Number.isFinite(Number(value.referenceLat))?Number(value.referenceLat):null,referenceLng:Number.isFinite(Number(value.referenceLng))?Number(value.referenceLng):null,updatedAt:Number(value.updatedAt)||0}:{street:'',neighborhood:'',reference:'',referenceLat:null,referenceLng:null,updatedAt:0}}
+  try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');return value&&typeof value==='object'?{street:String(value.street||''),neighborhood:String(value.neighborhood||''),reference:String(value.reference||''),referenceLat:value.referenceLat!==null&&value.referenceLat!==undefined&&Number.isFinite(Number(value.referenceLat))?Number(value.referenceLat):null,referenceLng:value.referenceLng!==null&&value.referenceLng!==undefined&&Number.isFinite(Number(value.referenceLng))?Number(value.referenceLng):null,updatedAt:Number(value.updatedAt)||0}:{street:'',neighborhood:'',reference:'',referenceLat:null,referenceLng:null,updatedAt:0}}
   catch{return {street:'',neighborhood:'',reference:'',referenceLat:null,referenceLng:null,updatedAt:0}}
 }
 function publish(value){
-  const next={street:String(value.street||'').trim(),neighborhood:String(value.neighborhood||'').trim(),reference:String(value.reference||'').trim(),referenceLat:Number.isFinite(Number(value.referenceLat))?Number(value.referenceLat):null,referenceLng:Number.isFinite(Number(value.referenceLng))?Number(value.referenceLng):null,updatedAt:Date.now()};
+  const next={street:String(value.street||'').trim(),neighborhood:String(value.neighborhood||'').trim(),reference:String(value.reference||'').trim(),referenceLat:value.referenceLat!==null&&value.referenceLat!==undefined&&Number.isFinite(Number(value.referenceLat))?Number(value.referenceLat):null,referenceLng:value.referenceLng!==null&&value.referenceLng!==undefined&&Number.isFinite(Number(value.referenceLng))?Number(value.referenceLng):null,updatedAt:Date.now()};
   if(next.street===snapshot.street&&next.neighborhood===snapshot.neighborhood&&next.reference===snapshot.reference&&next.referenceLat===snapshot.referenceLat&&next.referenceLng===snapshot.referenceLng)return;
   snapshot=next;
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(snapshot))}catch{}
@@ -52,6 +52,10 @@ async function resolve(position){
   if(!position||!Number.isFinite(Number(position.lat))||!Number.isFinite(Number(position.lng)))return snapshot;
   if(pending)return pending;
   const now=Date.now();
+  if(snapshot.referenceLat!==null&&snapshot.referenceLng!==null){
+    const away=distanceBetweenPatrolPositions(position,{lat:snapshot.referenceLat,lng:snapshot.referenceLng});
+    if(away>260){landmarkCandidate=null;landmarkCandidateCount=0;publish({...snapshot,reference:'',referenceLat:null,referenceLng:null})}
+  }
   if(now-lastRequestAt<MIN_REQUEST_INTERVAL_MS)return snapshot;
   lastRequestAt=now;
   pending=(async()=>{
