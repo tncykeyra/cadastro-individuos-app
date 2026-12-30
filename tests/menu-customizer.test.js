@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
+const menuPreferences = await readFile(new URL('../src/menu-preferences.js', import.meta.url), 'utf8');
 
 test('personalização de menus suporta arraste por toque no Android e mantém setas acessíveis', () => {
   assert.match(main, /data-menu-drag-handle/);
@@ -85,3 +86,79 @@ test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o 
 test('atalho Mapas de Lençóis Pta é acionável no menu lateral React', () => {
   assert.match(sidebar, /data-open-lencois-maps=\{item\.id === 'lencoisMaps' \? 'true' : undefined\}/);
 });
+
+import { readMenuPreference, saveMenuPreferences } from '../src/menu-preferences.js';
+
+function createStorage(initial={}){
+  const values=new Map(Object.entries(initial));
+  return{
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem:(key,value)=>values.set(key,String(value)),
+    removeItem:key=>values.delete(key),
+    snapshot:()=>Object.fromEntries(values)
+  };
+}
+
+test('adicionar qualquer item ao rodapé e salvar persiste a escolha após reabrir',()=>{
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
+  const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","patrolMap"]'});
+  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','senatran','patrolMap'],validIds:valid});
+  assert.deepEqual(saved.bottom,['people','vehicles','senatran','patrolMap']);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','senatran','patrolMap']);
+});
+
+test('remover qualquer item do rodapé e salvar persiste a remoção após recarregar',()=>{
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
+  const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","service","patrolMap"]'});
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','patrolMap'],validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','patrolMap']);
+});
+
+test('salvar outros itens personalizáveis mantém a ordem e a escolha persistidas',()=>{
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
+  const storage=createStorage();
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['warrants','senatran','people'],validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['warrants','senatran','people']);
+});
+
+test('preferências antigas válidas continuam carregando e IDs duplicados ou removidos são saneados',()=>{
+  const valid=new Set(['people','vehicles','senatran','patrolMap']);
+  const storage=createStorage({bottom:'["people","senatran","senatran","legacy-item"]'});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','senatran']);
+});
+
+test('falha na segunda gravação restaura as duas preferências anteriores',()=>{
+  const values=new Map([['side','["dashboard"]'],['bottom','["people"]']]);
+  let fail=true;
+  const storage={
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem(key,value){if(key==='bottom'&&fail){fail=false;throw new Error('quota')}values.set(key,String(value))},
+    removeItem:key=>values.delete(key)
+  };
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard','people'],bottom:['vehicles'],validIds:new Set(['dashboard','people','vehicles'])}),/quota/);
+  assert.equal(values.get('side'),'["dashboard"]');
+  assert.equal(values.get('bottom'),'["people"]');
+});
+
+test('seis atalhos são aceitos por padrão e persistem no rodapé',()=>{
+  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','lencoisMaps']);
+  const storage=createStorage();
+  const bottom=['people','vehicles','senatran','patrolMap','warrants','lencoisMaps'];
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom,validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),bottom);
+});
+test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
+  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','lencoisMaps','dashboard']);
+  const storage=createStorage({side:'["people"]',bottom:'["people","vehicles"]'});
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','senatran','patrolMap','warrants','lencoisMaps','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
+});
+
+test('editor visual permite seis atalhos e bloqueia o sétimo com mensagem clara',()=>{
+  assert.match(main,/bottom\.length>=6/);
+  assert.match(main,/bottom\.length>6/);
+  assert.ok(main.includes("'+bottom.length+'/6 atalhos"));
+  assert.match(main,/comporta até 6 atalhos/);
+});
+
+test('limite padrão de atalhos do rodapé é seis',()=>assert.match(menuPreferences,/maxBottomItems=6/));

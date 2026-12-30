@@ -10,6 +10,7 @@ import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, forma
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
 import { mountPatrolHistory, stopPatrolHistoryRecorder } from './patrol-history.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
+import { readMenuPreference, saveMenuPreferences } from './menu-preferences.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
 import { preserveRecordText } from './record-text.js';
@@ -271,7 +272,7 @@ document.addEventListener('click',event=>{
   const userId=String(state.session?.user?.id||'anonymous');
   const bottomKey='cadastro-bottom-menu-v1:'+userId,sideKey='cadastro-side-menu-v1:'+userId;
   const valid=new Set(options.map(([id])=>id));
-  const read=(key)=>{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(id=>valid.has(id)):[]}catch{return []}};
+  const read=(key)=>readMenuPreference(localStorage,key,valid,[]);
   let side=read(sideKey),bottom=read(bottomKey);
   if(!side.length)side=options.map(([id])=>id);
   if(!bottom.length)bottom=['people','vehicles','warrants','patrolMap'].filter(id=>valid.has(id));
@@ -289,14 +290,14 @@ document.addEventListener('click',event=>{
   };
   const renderEditor=()=>{
     const available=options.map(([id])=>id).filter(id=>!side.includes(id)&&!bottom.includes(id));
-    const markup='<div class="dialog-inner menu-customizer"><div class="dialog-head"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Organizar menus</h2></div><button class="close" type="button" data-close aria-label="Fechar">×</button></div><p class="muted">No celular, use as setas ou arraste pelo ícone ⠿. No computador, arraste os serviços. As escolhas ficam salvas neste dispositivo e nesta conta.</p><div class="menu-customizer-toolbar"><button class="button secondary small" type="button" data-menu-reset>Restaurar ordem padrão</button><span class="muted">Painel da cidade é o primeiro item da organização padrão.</span></div><div class="menu-customizer-grid"><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu lateral</h3><span>'+side.length+' serviço(s)</span></div><ol class="menu-customizer-list" data-menu-list="side">'+side.map(id=>renderRow(id,'side')).join('')+'</ol><p class="menu-customizer-empty" '+(side.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu do rodapé</h3><span>'+bottom.length+'/5 atalhos</span></div><ol class="menu-customizer-list" data-menu-list="bottom">'+bottom.map(id=>renderRow(id,'bottom')).join('')+'</ol><p class="menu-customizer-empty" '+(bottom.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section></div><section class="menu-customizer-panel menu-customizer-available-panel"><div class="menu-customizer-heading"><h3>Serviços disponíveis</h3><span>'+available.length+' serviço(s)</span></div><ul class="menu-customizer-list menu-customizer-available-list" data-menu-list="available">'+available.map(renderAvailable).join('')+'</ul><p class="menu-customizer-empty" '+(available.length?'hidden':'')+'>Todos os serviços disponíveis já estão em pelo menos um menu.</p></section><p class="bottom-menu-feedback menu-customizer-feedback" role="status" aria-live="polite">'+escapeHtml(feedback)+'</p><div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancelar</button><button class="button primary" type="button" data-menu-save>Salvar organização</button></div></div>';
+    const markup='<div class="dialog-inner menu-customizer"><div class="dialog-head"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Organizar menus</h2></div><button class="close" type="button" data-close aria-label="Fechar">×</button></div><p class="muted">No celular, use as setas ou arraste pelo ícone ⠿. No computador, arraste os serviços. As escolhas ficam salvas neste dispositivo e nesta conta.</p><div class="menu-customizer-toolbar"><button class="button secondary small" type="button" data-menu-reset>Restaurar ordem padrão</button><span class="muted">Painel da cidade é o primeiro item da organização padrão.</span></div><div class="menu-customizer-grid"><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu lateral</h3><span>'+side.length+' serviço(s)</span></div><ol class="menu-customizer-list" data-menu-list="side">'+side.map(id=>renderRow(id,'side')).join('')+'</ol><p class="menu-customizer-empty" '+(side.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section><section class="menu-customizer-panel"><div class="menu-customizer-heading"><h3>Menu do rodapé</h3><span>'+bottom.length+'/6 atalhos</span></div><ol class="menu-customizer-list" data-menu-list="bottom">'+bottom.map(id=>renderRow(id,'bottom')).join('')+'</ol><p class="menu-customizer-empty" '+(bottom.length?'hidden':'')+'>Arraste um serviço para cá ou adicione pela lista disponível.</p></section></div><section class="menu-customizer-panel menu-customizer-available-panel"><div class="menu-customizer-heading"><h3>Serviços disponíveis</h3><span>'+available.length+' serviço(s)</span></div><ul class="menu-customizer-list menu-customizer-available-list" data-menu-list="available">'+available.map(renderAvailable).join('')+'</ul><p class="menu-customizer-empty" '+(available.length?'hidden':'')+'>Todos os serviços disponíveis já estão em pelo menos um menu.</p></section><p class="bottom-menu-feedback menu-customizer-feedback" role="status" aria-live="polite">'+escapeHtml(feedback)+'</p><div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancelar</button><button class="button primary" type="button" data-menu-save>Salvar organização</button></div></div>';
     renderRecordDialog(markup);
     const dialog=$('#recordDialog');
     dialog.querySelectorAll('[data-close]').forEach(el=>el.onclick=()=>dialog.close());
     dialog.querySelectorAll('[data-menu-add]').forEach(el=>el.onclick=()=>{
       const id=el.dataset.menuId,target=el.dataset.menuAdd,targetList=target==='side'?side:bottom;
       if(targetList.includes(id))return;
-      if(target==='bottom'&&bottom.length>=5){feedback='O menu do rodapé comporta até 5 atalhos. Remova um serviço antes de adicionar outro.';renderEditor();return}
+      if(target==='bottom'&&bottom.length>=6){feedback='O menu do rodapé comporta até 6 atalhos. Remova um serviço antes de adicionar outro.';renderEditor();return}
       targetList.push(id);feedback='';renderEditor();
     });
     dialog.querySelectorAll('[data-menu-remove]').forEach(el=>el.onclick=()=>{
@@ -310,8 +311,8 @@ document.addEventListener('click',event=>{
         if(origin==='bottom')bottom=bottom.filter(item=>item!==id);
       }else{
         const targetList=target==='side'?side:bottom;
-        if(target==='bottom'&&origin!=='bottom'&&bottom.length>=5){
-          feedback='O menu do rodapé comporta até 5 atalhos. Remova um serviço antes de adicionar outro.';
+        if(target==='bottom'&&origin!=='bottom'&&bottom.length>=6){
+          feedback='O menu do rodapé comporta até 6 atalhos. Remova um serviço antes de adicionar outro.';
           renderEditor();return;
         }
         if(origin==='side')side=side.filter(item=>item!==id);
@@ -393,9 +394,9 @@ document.addEventListener('click',event=>{
     dialog.querySelector('[data-menu-save]').onclick=()=>{
       if(!side.length){feedback='Mantenha pelo menos um serviço no menu lateral.';renderEditor();return}
       if(!bottom.length){feedback='Mantenha pelo menos um atalho no menu do rodapé.';renderEditor();return}
-      if(bottom.length>5){feedback='O menu do rodapé comporta no máximo 5 atalhos.';renderEditor();return}
-      try{localStorage.setItem(sideKey,JSON.stringify(side));localStorage.setItem(bottomKey,JSON.stringify(bottom))}
-      catch{feedback='Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
+      if(bottom.length>6){feedback='O menu do rodapé comporta no máximo 6 atalhos.';renderEditor();return}
+      try{const saved=saveMenuPreferences(localStorage,{sideKey,bottomKey,side,bottom,validIds:valid,maxBottomItems:6});side=saved.side;bottom=saved.bottom}
+      catch(error){feedback=error?.message||'Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
       dialog.close();nav();toast('Menus personalizados com sucesso.');
     };
   };

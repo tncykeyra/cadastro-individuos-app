@@ -1,9 +1,9 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
-import { extractPatrolStreetName, distanceBetweenPatrolPositions } from './patrol-road-change.js';
+import { extractPatrolStreetName, normalizePatrolStreetName } from './patrol-road-change.js';
 const STORAGE_KEY='cadastro-current-street-v1';
-const REFRESH_INTERVAL_MS=1000,MIN_REQUEST_INTERVAL_MS=1100,MIN_MOVEMENT_METERS=3,MAX_IDLE_REFRESH_MS=15000;
+const REFRESH_INTERVAL_MS=5000,MIN_REQUEST_INTERVAL_MS=5000;
 const REVERSE_URL='https://nominatim.openstreetmap.org/reverse';
-let leases=0,timer=null,unsubscribe=()=>{},lastPosition=null,pending=null,lastRequestAt=0,lastResolvedPosition=null;
+let leases=0,timer=null,unsubscribe=()=>{},lastPosition=null,pending=null,lastRequestAt=0,candidateStreet='',candidateNeighborhood='',candidateCount=0;
 let snapshot=readSnapshot();
 function readSnapshot(){
   try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');return value&&typeof value==='object'?{street:String(value.street||''),neighborhood:String(value.neighborhood||''),updatedAt:Number(value.updatedAt)||0}:{street:'',neighborhood:'',updatedAt:0}}
@@ -26,18 +26,27 @@ async function waitForFirstPosition(timeoutMs=20000){
 async function resolve(position){
   if(!position||!Number.isFinite(Number(position.lat))||!Number.isFinite(Number(position.lng)))return snapshot;
   if(pending)return pending;
-  const now=Date.now(),moved=lastResolvedPosition?distanceBetweenPatrolPositions(lastResolvedPosition,position):Infinity;
+  const now=Date.now();
   if(now-lastRequestAt<MIN_REQUEST_INTERVAL_MS)return snapshot;
-  if(lastResolvedPosition&&moved<MIN_MOVEMENT_METERS&&now-lastRequestAt<MAX_IDLE_REFRESH_MS)return snapshot;
   lastRequestAt=now;
   pending=(async()=>{
     const params=new URLSearchParams({format:'jsonv2',lat:String(position.lat),lon:String(position.lng),zoom:'18',addressdetails:'1','accept-language':'pt-BR'});
     try{
       const response=await fetch(REVERSE_URL+'?'+params.toString(),{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Geocodificação reversa indisponível ('+response.status+')');
-      const data=await response.json();lastResolvedPosition={lat:Number(position.lat),lng:Number(position.lng)};
+      const data=await response.json();
       const address=data?.address||{};
-      publish({street:extractPatrolStreetName(data),neighborhood:String(address.suburb||address.neighbourhood||address.city_district||address.borough||'').trim()});
+      const street=extractPatrolStreetName(data).trim();
+      const neighborhood=String(address.suburb||address.neighbourhood||address.city_district||address.borough||'').trim();
+      if(!street){candidateStreet='';candidateNeighborhood='';candidateCount=0;return snapshot;}
+      if(normalizePatrolStreetName(street)===normalizePatrolStreetName(candidateStreet)){
+        candidateCount++;
+        if(neighborhood)candidateNeighborhood=neighborhood;
+      }else{
+        candidateStreet=street;candidateNeighborhood=neighborhood;candidateCount=1;
+      }
+      // Exige duas verificações consecutivas (intervalo de 5 s) para confirmar permanência na via.
+      if(candidateCount>=2)publish({street:candidateStreet,neighborhood:candidateNeighborhood});
     }catch(error){console.warn('Não foi possível identificar a rua atual:',error)}
     return snapshot;
   })();
@@ -61,5 +70,5 @@ export function startPatrolStreetResolver(){
 }
 export function stopPatrolStreetResolver(){
   leases=Math.max(0,leases-1);
-  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{}}
+  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{};candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0;}
 }

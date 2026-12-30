@@ -20,7 +20,7 @@ test('map and history use the same shared street snapshot',()=>{
 });
 test('resolver directly uses the road name returned by reverse geocoding',()=>{
  assert.match(resolver,/nominatim\.openstreetmap\.org\/reverse/);assert.match(resolver,/extractPatrolStreetName\(data\)/);
- assert.doesNotMatch(resolver,/matchPatrolRoad|isStreetChangeConfirmed|ambiguous|OVERPASS|candidateStreet|heading|accuracy/);
+ assert.doesNotMatch(resolver,/matchPatrolRoad|isStreetChangeConfirmed|ambiguous|OVERPASS|heading|accuracy/);
 });
 test('Avenida 25 de Janeiro is selected from the reverse-geocoder road field',()=>{
  const response={address:{road:'Avenida 25 de Janeiro',pedestrian:'Rua transversal',suburb:'Centro',house_number:'120'}};
@@ -51,7 +51,18 @@ test('copy history contains street and neighborhood without coordinates',()=>{
  assert.match(history,/Copiar histórico completo/);assert.match(history,/navigator\.clipboard\?\.writeText/);
  assert.doesNotMatch(history,/latitude|longitude/);
 });
-test('GPS check remains every second and reverse-geocoding respects request interval',()=>{
- assert.match(resolver,/REFRESH_INTERVAL_MS=1000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=1100/);
+test('GPS e geocodificação verificam a rua a cada cinco segundos e exigem permanência',()=>{
+ assert.match(resolver,/REFRESH_INTERVAL_MS=5000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=5000/);
+ assert.match(resolver,/candidateCount>=2/);assert.match(resolver,/normalizePatrolStreetName\(street\)===normalizePatrolStreetName\(candidateStreet\)/);
+ assert.match(history,/RECORD_INTERVAL_MS=5000/);
+ assert.match(resolver,/candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0/);
 });
-test('version is incremented to 2.54.54',()=>assert.ok(pkg.includes('"version": "2.54.54"')));
+test('rua atravessada rapidamente não é publicada, rua confirmada em duas leituras é publicada',()=>{
+ assert.match(resolver,/candidateCount=1/);assert.match(resolver,/candidateCount\+\+/);assert.match(resolver,/if\(candidateCount>=2\)publish/);
+});
+test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
+ assert.match(resolver,/candidateNeighborhood/);
+ assert.match(history,/\[p\.street,p\.neighborhood\]\.filter\(Boolean\)\.join\(' — '\)/);
+ assert.match(history,/\[point\.street,point\.neighborhood\]\.filter\(Boolean\)\.join\(' — '\)/);
+});
+test('version is incremented to 2.54.55',()=>assert.ok(pkg.includes('"version": "2.54.55"')));
