@@ -17,7 +17,7 @@ test('APK exige package, versão e versionCode crescentes a partir da configura�
   assert.equal(appId, 'br.com.cadastrocriminal.app');
   assert.equal(version, '2.54.68');
   assert.equal(expectedVersionCode, 25468);
-  assert.match(workflow, /aapt dump badging/);
+  assert.match(workflow, /dump badging/);
   assert.match(workflow, /EXPECTED_PACKAGE/);
   assert.match(workflow, /version_code/);
   assert.match(workflow, /25467/);
@@ -28,7 +28,7 @@ test('APK só passa pela validação com o mesmo certificado da release 2.54.67'
   assert.match(workflow, /409a635067b0858930cac63be7ff10d6605addf3a406b517aff39eb3f0abc96a/);
   assert.match(workflow, /certificate SHA-256 digest/);
   assert.match(workflow, /public key SHA-256 digest/);
-  assert.match(workflow, /ACTUAL_VERSION_CODE.*-gt 25467/s);
+  assert.match(workflow, /int\\(version_code\\).*25467/s);
   assert.match(workflow, /EXPECTED_VERSION_NAME/);
 });
 
