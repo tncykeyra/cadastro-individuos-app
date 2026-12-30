@@ -2965,18 +2965,12 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   pending.push(...record.photos.map(photo=>photo.photo_path));
  }
  await cacheCardPhotoRefs(entity,records);
- const cachedThumbs=new Map();
- if(coverOnly)await Promise.all([...new Set(pending)].map(async path=>{
-  const cached=await resolveCachedCardPhoto(path,'');
-  if(cached)cachedThumbs.set(String(path),cached);
- }));
- const remainingPaths=pending.filter(path=>!cachedThumbs.has(String(path)));
- const urls=coverOnly?await galleryCardPhotoUrls(remainingPaths):await galleryPhotoUrls(remainingPaths);
+ const urls=coverOnly?await galleryCardPhotoUrls(pending):await galleryPhotoUrls(pending);
  for(const record of records){
   const resolved=(record.photos||[]).map(photo=>{
-   const path=String(photo.photo_path),cachedUrl=cachedThumbs.get(path),entry=urls.get(path);
-   const url=cachedUrl||(entry&&typeof entry==='object'?entry.url:entry)||'';
-   return {...photo,url,...(!cachedUrl&&entry?.transformed?{transformed:true}:{})};
+   const entry=urls.get(String(photo.photo_path));
+   const url=entry&&typeof entry==='object'?entry.url:entry||'';
+   return {...photo,url,...(entry?.transformed?{transformed:true}:{})};
   });
   if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
