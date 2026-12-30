@@ -12,6 +12,7 @@ export const CARD_PHOTO_TRANSFORM = Object.freeze({
 
 const signedPhotoUrls = new Map();
 const pendingPhotoUrls = new Map();
+const userCacheEpochs = new Map();
 
 function cacheKey(userId, path) {
   return userId && path ? String(userId) + ':' + String(path) : '';
@@ -48,6 +49,8 @@ export async function getOptimizedCardPhotoUrl({
   const key = cacheKey(userId, path);
   if (!key || !storage || !isPrivateStoragePath(path)) return fallbackUrl;
 
+  const owner = String(userId);
+  const epoch = userCacheEpochs.get(owner) || 0;
   const timestamp = now();
   const cached = signedPhotoUrls.get(key);
   if (cached && cached.expiresAt > timestamp) {
@@ -68,6 +71,7 @@ export async function getOptimizedCardPhotoUrl({
         { transform: { ...CARD_PHOTO_TRANSFORM } },
       );
       const signedUrl = !error ? String(data?.signedUrl || '') : '';
+      if ((userCacheEpochs.get(owner) || 0) !== epoch) return fallbackUrl;
       if (signedUrl) {
         remember(key, {
           url: signedUrl,
@@ -80,6 +84,7 @@ export async function getOptimizedCardPhotoUrl({
       // The original signed URL remains usable when image transforms are disabled.
     }
 
+    if ((userCacheEpochs.get(owner) || 0) !== epoch) return fallbackUrl;
     if (fallbackUrl) {
       remember(key, {
         url: fallbackUrl,
@@ -94,7 +99,7 @@ export async function getOptimizedCardPhotoUrl({
   try {
     return (await request) || fallbackUrl;
   } finally {
-    pendingPhotoUrls.delete(key);
+    if (pendingPhotoUrls.get(key) === request) pendingPhotoUrls.delete(key);
   }
 }
 
@@ -124,7 +129,9 @@ export function rememberCardPhotoFallback({
 
 export function clearCardPhotoUrlCache(userId) {
   if (!userId) return;
-  const prefix = String(userId) + ':';
+  const owner = String(userId);
+  userCacheEpochs.set(owner, (userCacheEpochs.get(owner) || 0) + 1);
+  const prefix = owner + ':';
   for (const key of signedPhotoUrls.keys()) {
     if (key.startsWith(prefix)) signedPhotoUrls.delete(key);
   }
