@@ -36,7 +36,8 @@ jobs:
             supabase/migrations/20261213190000_activate_malquatt_city_roles.sql \
             supabase/migrations/20261220130000_person_characteristics_proposals.sql \
             supabase/migrations/20261222100000_restore_vehicle_search_and_lockdown_rpc.sql \
-            supabase/migrations/20261229190000_patrol_road_entries.sql; do
+            supabase/migrations/20261229190000_patrol_road_entries.sql \
+            supabase/migrations/20261229210000_patrol_road_neighborhood.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \
