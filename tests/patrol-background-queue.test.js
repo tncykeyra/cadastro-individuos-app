@@ -24,7 +24,7 @@ test('app removido dos recentes mantém eventos no serviço vivo até a retomada
 test('eventos da sessão concluída sincronizam ao reabrir mesmo sem sessão ativa local',async()=>{const client=fakeClient(),completed={...event,eventId:'gps-completed-session',sessionId:'completed-session',timestamp:event.timestamp+5000};const native={getPendingLocations:async()=>({locations:[completed]}),acknowledgePendingLocations:async()=>{}};const fetcher=async()=>({ok:true,json:async()=>({address:{road:'Rua Concluída'}})});const result=await syncPendingPatrolEvents({client,userId:'u1',cityId:'c1',nativeBridge:native,fetcher});assert.equal(result.synced,1);assert.equal([...client.rows.values()][0].session_id,'completed-session')});
 
 test('fila grava somente transições de rua e mantém a rua nova',async()=>{
- const client=fakeClient(),events=[{...event,lat:-22.7,lng:-48.9,eventId:'road-a',timestamp:event.timestamp},{...event,lat:-22.702,lng:-48.9,eventId:'road-a2',timestamp:event.timestamp+3000},{...event,lat:-22.704,lng:-48.9,eventId:'road-b',timestamp:event.timestamp+6000}];
+ const client=fakeClient(),events=[{...event,lat:-22.70001,lng:-48.90001,eventId:'road-a',timestamp:event.timestamp},{...event,lat:-22.70002,lng:-48.90002,eventId:'road-a2',timestamp:event.timestamp+3000},{...event,lat:-22.70003,lng:-48.90003,eventId:'road-b',timestamp:event.timestamp+6000}];
  const roads=['Avenida Principal','Avenida Principal','Rua Nova'];let index=0;
  const native={getPendingLocations:async()=>({locations:events}),acknowledgePendingLocations:async()=>{}};
  const result=await syncPendingPatrolEvents({client,sessionId:'s1',userId:'u1',cityId:'c1',nativeBridge:native,fetcher:async()=>({ok:true,json:async()=>({address:{road:roads[index++]}})})});
