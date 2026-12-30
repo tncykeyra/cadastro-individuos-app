@@ -31,7 +31,7 @@ test('nome da via é lido do valor apresentado pela aba Mapa', () => {
   assert.match(map, /cadastro-current-street-v1/);
   assert.match(map, /cadastro-current-street-change/);
   assert.match(map, /subscribePatrolLocation/);
-  assert.match(map, /reverseGeocode\(point\)/);
+  assert.match(map, /startPatrolStreetResolver/);
   assert.match(history, /cadastro-current-street-v1/);
 });
 
