@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [history, map, migration, historyStyles, menuStyles] = await Promise.all([
+const [history, map, migration, landmarkMigration, historyStyles, menuStyles] = await Promise.all([
   readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
 ]);
@@ -20,7 +21,9 @@ test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
 
 test('histórico verifica a via a cada cinco segundos e grava somente quando a rua muda', () => {
   assert.match(history, /RECORD_INTERVAL_MS=5000/);
-  assert.match(history, /hasPatrolStreetChanged\(lastRecordedStreet,street\)/);
+  assert.match(history, /hasPatrolStreetChanged\(lastRecordedStreet,signature\)/);
+  assert.match(history, /const signature=\[street,neighborhood,reference\]/);
+  assert.match(history, /reference:reference\.slice/);
   assert.match(history, /hasPatrolStreetChanged/);
   assert.match(history, /patrol_road_entries/);
   assert.match(history, /street:street\.slice/);
@@ -56,6 +59,8 @@ test('tabela de vias não armazena coordenadas GPS e aplica RLS por operador e c
   assert.match(migration, /create table if not exists public\.patrol_road_entries/);
   assert.match(migration, /street text not null/);
   assert.match(migration, /recorded_at timestamptz not null/);
+  assert.match(landmarkMigration, /add column if not exists neighborhood text/i);
+  assert.match(landmarkMigration, /add column if not exists reference text/i);
   assert.doesNotMatch(migration, /latitude|longitude/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/i);
