@@ -35,3 +35,11 @@ test('sincronização de eventos antigos não bloqueia a gravação da via atual
  assert.doesNotMatch(record,/await syncBackgroundQueue\(shift\.id\)/);
  assert.ok(record.indexOf('getPatrolStreetSnapshot()')<record.indexOf("client.from('patrol_road_entries').insert"));
 });
+
+test('deduplicação do gravador considera somente o nome da via, não bairro ou referência',()=>{
+ assert.match(history,/const signature=street/);
+ assert.match(history,/hasPatrolStreetChanged\(lastRecordedStreet,signature\)/);
+ assert.match(history,/lastRecordedStreet=signature/);
+ assert.match(history,/lastRecordedStreet=safePoints\[safePoints\.length-1\]\.street/);
+ assert.doesNotMatch(history,/lastRecordedStreet=\[safePoints/);
+});
