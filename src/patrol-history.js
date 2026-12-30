@@ -16,7 +16,7 @@ function read(key,fallback=null){try{return JSON.parse(localStorage.getItem(key)
 function write(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value))}catch{}}
 function currentStreet(){const saved=read(STREET_KEY);return String(saved?.street||'').trim();}
 function normalizeStreet(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()}
-function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:itude)?|lon(?:gitude)?|lng)\s*[:=]?\s*-?\d+(?:\\.\d+)?/gi,'').replace(/-?\d{1,3}\\.\d{4,}\s*[,;/]\s*-?\d{1,3}\\.\d{4,}/g,'').replace(/\s{2,}/g,' ').trim()}
+function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:itude)?|lon(?:gitude)?|lng)\s*[:=]?\s*-?\d+(?:\.\d+)?/gi,'').replace(/-?\d{1,3}\.\d{4,}\s*[,;/]\s*-?\d{1,3}\.\d{4,}/g,'').replace(/\s{2,}/g,' ').trim()}
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
  let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,recording=false,entries=[],lastRecordedStreet=null;
