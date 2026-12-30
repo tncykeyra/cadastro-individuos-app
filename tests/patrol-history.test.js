@@ -20,8 +20,8 @@ test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
 
 test('histórico verifica a via a cada segundo e grava somente quando a rua muda', () => {
   assert.match(history, /RECORD_INTERVAL_MS=1000/);
-  assert.match(history, /lastRecordedStreet===normalized/);
-  assert.match(history, /normalizeStreet/);
+  assert.match(history, /hasPatrolStreetChanged\(lastRecordedStreet,street\)/);
+  assert.match(history, /hasPatrolStreetChanged/);
   assert.match(history, /patrol_road_entries/);
   assert.match(history, /street:street\.slice/);
   assert.match(history, /recorded_at:new Date\(\)\.toISOString\(\)/);
@@ -34,7 +34,7 @@ test('nome da via é lido do valor apresentado pela aba Mapa', () => {
   assert.match(map, /cadastro-current-street-change/);
   assert.match(map, /subscribePatrolLocation/);
   assert.match(map, /startPatrolStreetResolver/);
-  assert.match(history, /cadastro-current-street-v1/);
+  assert.match(history, /getPatrolStreetSnapshot/);
 });
 
 test('histórico oferece cópia completa sem coordenadas',()=>{
