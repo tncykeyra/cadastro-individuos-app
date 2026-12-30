@@ -54,4 +54,4 @@ test('copy history contains street and neighborhood without coordinates',()=>{
 test('GPS check remains every second and reverse-geocoding respects request interval',()=>{
  assert.match(resolver,/REFRESH_INTERVAL_MS=1000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=1100/);
 });
-test('version is incremented to 2.54.54',()=>assert.ok(pkg.includes('"version": "2.54.54"')));
+test('version is incremented to 2.54.55',()=>assert.ok(pkg.includes('"version": "2.54.55"')));
