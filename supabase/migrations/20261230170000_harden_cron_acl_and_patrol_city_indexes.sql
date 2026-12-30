@@ -10,5 +10,7 @@ create index if not exists patrol_road_entries_city_id_idx
   on public.patrol_road_entries(city_id);
 create index if not exists patrol_sessions_city_id_idx
   on public.patrol_sessions(city_id);
+create index if not exists patrol_points_city_id_idx
+  on public.patrol_points(city_id);
 
 commit;
