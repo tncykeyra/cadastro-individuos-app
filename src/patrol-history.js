@@ -132,7 +132,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   const lines=['HISTÓRICO DE PATRULHAMENTO'];
   for(const session of entries){
    lines.push('',`Turno: ${time(session.started_at)} — ${session.ended_at?time(session.ended_at):'em andamento'} (${session.status})`);
-   for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood].filter(Boolean).join(' • ')}`);
+   for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood].filter(Boolean).join(' — ')}`);
   }
   const content=lines.join('\n');
   try{
