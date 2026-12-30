@@ -99,7 +99,7 @@ function createStorage(initial={}){
 }
 
 test('adicionar Serviço ao rodapé e salvar persiste a escolha após reabrir',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const valid=new Set(['dashboard','people','vehicles','service','patrolMap']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","patrolMap"]'});
   const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','service','patrolMap'],validIds:valid});
   assert.deepEqual(saved.bottom,['people','vehicles','service','patrolMap']);
@@ -114,7 +114,7 @@ test('remover Serviço do rodapé e salvar persiste a remoção após recarregar
 });
 
 test('salvar outros itens personalizáveis mantém a ordem e a escolha persistidas',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap','warrants']);
+  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
   const storage=createStorage();
   saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['warrants','service','people'],validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['warrants','service','people']);
