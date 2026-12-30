@@ -81,5 +81,5 @@ test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo complet
 
 test('nova versão invalida o cache offline antigo e força atualização do Service Worker', () => {
   assert.match(worker, /CACHE = 'cadastro-app-shell-v257'/);
-  assert.match(mainSource, /sw\.js\?v=198/);
+  assert.match(mainSource, /sw\.js\?v=199/);
 });
