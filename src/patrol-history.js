@@ -9,6 +9,7 @@ import { findNearbyPatrolLandmark } from './patrol-landmarks.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
+import { matchesPatrolHistoryQuery, comparePatrolSessionOrder } from './patrol-history-filters.js';
 const RECORD_INTERVAL_MS=5000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
@@ -31,7 +32,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  <div class="patrol-history-controls"><button class="patrol-history-start" id="patrolStart" type="button">▶ INICIAR</button><button class="patrol-history-stop" id="patrolPause" type="button" disabled>Ⅱ PAUSAR</button><button class="patrol-history-stop" id="patrolFinish" type="button" disabled>■ FINALIZAR</button></div>
  <div class="patrol-history-feedback" id="patrolFeedback" role="status" aria-live="polite">Registro parado. Toque em Iniciar para começar.</div>
  <div class="patrol-history-stats"><article><small>Início do turno</small><strong id="patrolStartedAt">—</strong></article><article><small>Registros</small><strong id="patrolPointCount">0</strong></article><article><small>Tempo restante</small><strong id="patrolRemaining">12h</strong></article></div>
- <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém horário, via, bairro e referência textual. No PWA, eventos recebidos enquanto o navegador executa ficam em fila local e são sincronizados quando a página retorna; durante suspensão ou fechamento, o navegador pode deixar de coletar GPS. No APK Android, o serviço em primeiro plano mantém uma fila local durável e sincroniza vias, horários e referências quando o app reabre. O Android ainda pode interromper o serviço por força de parada, reinicialização do aparelho, revogação de permissões ou restrições de bateria.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
+ <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém horário, via, bairro e referência textual. No PWA, eventos recebidos enquanto o navegador executa ficam em fila local e são sincronizados quando a página retorna; durante suspensão ou fechamento, o navegador pode deixar de coletar GPS. No APK Android, o serviço em primeiro plano mantém uma fila local durável e sincroniza vias, horários e referências quando o app reabre. O Android ainda pode interromper o serviço por força de parada, reinicialização do aparelho, revogação de permissões ou restrições de bateria.</p><div class="patrol-history-filters"><label for="patrolSearch">Buscar via, bairro ou referência</label><input id="patrolSearch" type="search" autocomplete="off" placeholder="Ex.: Avenida, Centro, praça…"><label for="patrolSort">Ordenar turnos</label><select id="patrolSort"><option value="newest">Mais recentes primeiro</option><option value="oldest">Mais antigos primeiro</option></select><p id="patrolFilterSummary" class="patrol-history-filter-summary" aria-live="polite"></p></div><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
  </section>`;
  const $=selector=>root.querySelector(selector);
  const feedback=$('#patrolFeedback'),start=$('#patrolStart'),pause=$('#patrolPause'),finish=$('#patrolFinish'),status=$('#patrolShiftStatus');
@@ -50,6 +51,19 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   const {error}=await client.from('patrol_sessions').delete().eq('user_id',userId).eq('city_id',cityId).neq('status','active').lt('started_at',cutoff);
   if(error)console.warn('Retenção de 24h não aplicada:',error.message);
  }
+ function applyHistoryFilters(){
+  const list=$('#patrolTimeline');
+  const query=String($('#patrolSearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
+  const direction=$('#patrolSort')?.value==='oldest'?'oldest':'newest';
+  const cards=[...list.querySelectorAll('.patrol-history-day')].sort((a,b)=>comparePatrolSessionOrder(a.dataset.startedAt,b.dataset.startedAt,direction));
+  for(const card of cards){card.hidden=!matchesPatrolHistoryQuery(card.textContent,query);list.append(card)}
+  const visible=cards.filter(card=>!card.hidden).length;
+  let empty=$('#patrolFilterEmpty');
+  if(!empty){empty=document.createElement('p');empty.id='patrolFilterEmpty';empty.className='patrol-history-empty';list.append(empty)}
+  empty.hidden=visible>0;
+  empty.textContent=cards.length?'Nenhum turno contém esse texto.':'Nenhum registro nas últimas 24 horas.';
+  $('#patrolFilterSummary').textContent=query?visible+' de '+cards.length+' turno(s) correspondente(s).':visible+' turno(s) exibido(s).';
+ }
  async function load(){
   await cleanupExpired();
   const {data,error}=await client.from('patrol_sessions').select('id,started_at,ended_at,status').eq('user_id',userId).eq('city_id',cityId).order('started_at',{ascending:false}).limit(100);
@@ -64,7 +78,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const safePoints=(points||[]).map(p=>({id:p.id,street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),recorded_at:p.recorded_at}));
    entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
    if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=[safePoints[safePoints.length-1].street,safePoints[safePoints.length-1].neighborhood,safePoints[safePoints.length-1].reference].join('|');
-   const card=document.createElement('article');card.className='patrol-history-day';
+   const card=document.createElement('article');card.className='patrol-history-day';card.dataset.startedAt=String(Date.parse(session.started_at)||0);
    const head=document.createElement('div');head.className='patrol-history-day-head';
    const title=document.createElement('strong');title.textContent=time(session.started_at)+' — '+(session.ended_at?time(session.ended_at):'em andamento');
    const del=document.createElement('button');del.type='button';del.textContent='Excluir';del.disabled=session.status==='active';
@@ -76,7 +90,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const mapButton=document.createElement('button');mapButton.type='button';mapButton.className='patrol-history-open-map';mapButton.textContent='Abrir trajeto e referências';const mapPanel=document.createElement('div');mapPanel.className='patrol-history-map';mapPanel.hidden=true;mapButton.addEventListener('click',()=>{mapPanel.hidden=!mapPanel.hidden;if(!mapPanel.hidden){mapPanel.innerHTML='';mountPatrolHistoryMap(mapPanel,safePoints)}});
    card.append(head,meta,mapButton,mapPanel,ol);list.append(card);
   }
-  if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
+  applyHistoryFilters();
   $('#patrolPointCount').textContent=String(total);
  }
  async function syncBackgroundQueue(sessionId=shift?.id){
@@ -160,7 +174,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    say('Histórico completo copiado. O texto contém horários, vias, bairros e pontos de referência.','success');
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
- start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
+ start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);$('#patrolSearch').addEventListener('input',applyHistoryFilters);$('#patrolSort').addEventListener('change',applyHistoryFilters);
  if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true,shift.id);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();void syncBackgroundQueue().then(result=>{if(result.synced)void load()});

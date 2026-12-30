@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { matchesPatrolHistoryQuery, comparePatrolSessionOrder } from '../src/patrol-history-filters.js';
 
 const [history, map, migration, landmarkMigration, historyStyles, menuStyles, referenceMigration] = await Promise.all([
   readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8'),
@@ -80,4 +81,28 @@ test('estilos do histórico preservam a linha do tempo e controles responsivos',
   assert.match(historyStyles, /patrol-history-controls/);
   assert.match(historyStyles, /patrol-history-points/);
   assert.match(historyStyles, /@media\(max-width:600px\)/);
+});
+
+
+test('histórico permite buscar via, bairro e referência e ordenar turnos sem alterar os dados', () => {
+  assert.match(history, /id="patrolSearch"/);
+  assert.match(history, /Buscar via, bairro ou referência/);
+  assert.match(history, /id="patrolSort"/);
+  assert.match(history, /Mais recentes primeiro/);
+  assert.match(history, /Mais antigos primeiro/);
+  assert.match(history, /applyHistoryFilters/);
+  assert.match(history, /matchesPatrolHistoryQuery/);
+  assert.match(history, /data-started-at|dataset\.startedAt/);
+  assert.match(history, /patrolFilterEmpty/);
+  assert.match(history, /addEventListener\('input',applyHistoryFilters\)/);
+  assert.match(history, /addEventListener\('change',applyHistoryFilters\)/);
+});
+
+
+test('filtro de patrulhamento pesquisa texto sem diferenciar acentos e ordena os turnos', () => {
+  assert.equal(matchesPatrolHistoryQuery('Avenida São João — Centro — referência: Praça da Matriz', 'sao joao'), true);
+  assert.equal(matchesPatrolHistoryQuery('Avenida São João — Centro', 'jardim'), false);
+  assert.equal(matchesPatrolHistoryQuery('Rua das Flores', ''), true);
+  assert.ok(comparePatrolSessionOrder('200','100','newest') < 0);
+  assert.ok(comparePatrolSessionOrder('200','100','oldest') > 0);
 });
