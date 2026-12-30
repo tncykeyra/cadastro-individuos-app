@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const REDIRECT_URI = "https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive/oauth/callback";
 const APP_RETURN = "https://tncykeyra.github.io/cadastro-individuos-app/?drive=connected#";
-const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "https://localhost", "capacitor://localhost", "http://localhost:5173", "http://127.0.0.1:5173"]);
+const ALLOWED_ORIGINS = new Set(["https://tncykeyra.github.io", "http://localhost:5173", "http://127.0.0.1:5173"]);
 const jsonHeaders = { "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin" };
 
 function response(body: unknown, status = 200, origin = "") {
@@ -79,11 +79,11 @@ async function userClient(request: Request) {
 }
 async function driveCredentials(admin: ReturnType<typeof clients>["admin"]) {
   const [{ data: config }, { data: refreshToken }] = await Promise.all([
-    admin.from("drive_storage_config").select("folder_id").eq("id", true).maybeSingle(),
+    admin.from("drive_storage_config").select("folder_id,warrants_folder_id").eq("id", true).maybeSingle(),
     admin.rpc("drive_get_refresh_token"),
   ]);
   if (!config?.folder_id || typeof refreshToken !== "string") throw new Error("Google Drive não está conectado.");
-  return { folderId: String(config.folder_id), accessToken: await googleAccessToken(refreshToken) };
+  return { folderId: String(config.folder_id), warrantsFolderId: String(config.warrants_folder_id || ""), accessToken: await googleAccessToken(refreshToken) };
 }
 async function digest(bytes: Uint8Array) {
   const value = await crypto.subtle.digest("SHA-256", bytes);
@@ -361,7 +361,7 @@ Deno.serve(async (request: Request) => {
     } else {
       master = await requireMaster(request);
     }
-    if (!master && !["photo", "upload", "status", "pdf", "pdf-migrate-one"].includes(route)) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
+    if (!master && !["photo", "upload", "status", "pdf", "pdf-migrate-one", "pdf-organize", "pdf-folders-inspect", "pdf-folders-consolidate"].includes(route)) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
 
     if (route === "oauth/start" && request.method === "POST") {
       const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
@@ -552,7 +552,8 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
     if (route === "pdf-migrate-batch" && request.method === "POST") {
       if (!master) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
       const { admin, userId } = master;
-      const { folderId, accessToken } = await driveCredentials(admin);
+      const { warrantsFolderId: folderId, accessToken } = await driveCredentials(admin);
+      if (!folderId) return response({ error: "A pasta dedicada de mandados não está configurada." }, 409, origin);
       await admin.rpc("drive_enqueue_existing_pdfs");
       const payload = await request.json().catch(() => ({}));
       const limit = Math.max(1, Math.min(3, Number(payload.limit) || 2));
@@ -596,7 +597,8 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
         sourcePath = String(data.storage_path || ""); fileName = String(data.document_name || fileName);
       } else return response({ error: "Informe um documento salvo." }, 400, origin);
       if (!sourcePath || sourcePath.startsWith("drive:")) return response({ ok: true, already_migrated: true }, 200, origin);
-      const { folderId, accessToken } = await driveCredentials(actor.admin);
+      const { warrantsFolderId: folderId, accessToken } = await driveCredentials(actor.admin);
+      if (!folderId) return response({ error: "A pasta dedicada de mandados não está configurada." }, 409, origin);
       const { data: queued, error: queueError } = await actor.admin.from("drive_pdf_migration_queue").upsert({ source_path: sourcePath, file_name: fileName, status: "pending", requested_by: actor.userId }, { onConflict: "source_path", ignoreDuplicates: true }).select("source_path").maybeSingle();
       if (queueError) return response({ error: "Não foi possível preparar a cópia do PDF." }, 500, origin);
       const { data: row, error: readError } = await actor.admin.from("drive_pdf_migration_queue").select("source_path,file_name,attempts,status").eq("source_path", sourcePath).maybeSingle();
@@ -612,6 +614,224 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
         }
       }
       return response({ ok: true, pdfs: await drivePdfProgress(actor.admin) }, 200, origin);
+    }
+    if (route === "pdf-folders-consolidate" && request.method === "POST") {
+      const consolidator = master || await requireMigrationCron(request);
+      if (!consolidator) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
+      const { admin } = consolidator;
+      const { warrantsFolderId, accessToken } = await driveCredentials(admin);
+      if (!warrantsFolderId) return response({ error: "A pasta oficial de mandados não está configurada." }, 409, origin);
+      const canonicalResponse = await driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(warrantsFolderId) + "?fields=id,name,mimeType,trashed&supportsAllDrives=true", accessToken);
+      const canonical = await canonicalResponse.json().catch(() => ({}));
+      if (!canonicalResponse.ok || canonical.mimeType !== "application/vnd.google-apps.folder" || canonical.trashed) return response({ error: "A pasta oficial não pôde ser validada; nada foi movido." }, 409, origin);
+      const folderUrl = new URL("https://www.googleapis.com/drive/v3/files");
+      folderUrl.searchParams.set("q", "mimeType = 'application/vnd.google-apps.folder' and trashed = false and name = '" + String(canonical.name).replace(/'/g, "\\'") + "'");
+      folderUrl.searchParams.set("fields", "files(id,name,mimeType)");
+      folderUrl.searchParams.set("pageSize", "100");
+      folderUrl.searchParams.set("supportsAllDrives", "true");
+      folderUrl.searchParams.set("includeItemsFromAllDrives", "true");
+      const folderResponse = await driveFetch(folderUrl.toString(), accessToken);
+      const folderData = await folderResponse.json().catch(() => ({}));
+      if (!folderResponse.ok || !Array.isArray(folderData.files)) return response({ error: "Não foi possível localizar as pastas repetidas; nada foi movido." }, 502, origin);
+      const duplicates = folderData.files.filter((f: any) => f.id !== warrantsFolderId && f.name === canonical.name);
+      if (!duplicates.length) return response({ ok: true, folder: canonical.name, consolidatedFolders: 0, movedFiles: 0, remainingFiles: 0, archivedFolders: 0, complete: true }, 200, origin);
+      const payload = await request.json().catch(() => ({}));
+      const limit = Math.max(1, Math.min(25, Number(payload.limit) || 25));
+      let movedFiles = 0, moveFailed = 0, remainingFiles = 0, archivedFolders = 0;
+      const folders = [];
+      for (const duplicate of duplicates) {
+        const listUrl = new URL("https://www.googleapis.com/drive/v3/files");
+        listUrl.searchParams.set("q", "'" + String(duplicate.id).replace(/'/g, "") + "' in parents and trashed = false");
+        listUrl.searchParams.set("fields", "files(id,mimeType)");
+        listUrl.searchParams.set("pageSize", String(limit));
+        listUrl.searchParams.set("supportsAllDrives", "true");
+        listUrl.searchParams.set("includeItemsFromAllDrives", "true");
+        const childrenResponse = await driveFetch(listUrl.toString(), accessToken);
+        const childrenData = await childrenResponse.json().catch(() => ({}));
+        if (!childrenResponse.ok || !Array.isArray(childrenData.files)) {
+          folders.push({ id: String(duplicate.id), moved: 0, remaining: null, archived: false, error: "children_unavailable" });
+          moveFailed++;
+          continue;
+        }
+        let movedHere = 0;
+        for (const child of childrenData.files) {
+          const moveUrl = new URL("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(String(child.id)));
+          moveUrl.searchParams.set("addParents", warrantsFolderId);
+          moveUrl.searchParams.set("removeParents", String(duplicate.id));
+          moveUrl.searchParams.set("fields", "id,parents");
+          moveUrl.searchParams.set("supportsAllDrives", "true");
+          const moveResponse = await driveFetch(moveUrl.toString(), accessToken, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" });
+          const moved = await moveResponse.json().catch(() => ({}));
+          if (moveResponse.ok && Array.isArray(moved.parents) && moved.parents.includes(warrantsFolderId) && !moved.parents.includes(String(duplicate.id))) {
+            movedFiles++; movedHere++;
+          } else moveFailed++;
+        }
+        const checkUrl = new URL("https://www.googleapis.com/drive/v3/files");
+        checkUrl.searchParams.set("q", "'" + String(duplicate.id).replace(/'/g, "") + "' in parents and trashed = false");
+        checkUrl.searchParams.set("fields", "files(id)");
+        checkUrl.searchParams.set("pageSize", "1");
+        checkUrl.searchParams.set("supportsAllDrives", "true");
+        checkUrl.searchParams.set("includeItemsFromAllDrives", "true");
+        const checkResponse = await driveFetch(checkUrl.toString(), accessToken);
+        const checkData = await checkResponse.json().catch(() => ({}));
+        if (!checkResponse.ok || !Array.isArray(checkData.files)) {
+          folders.push({ id: String(duplicate.id), moved: movedHere, remaining: null, archived: false, error: "verification_failed" });
+          moveFailed++;
+          continue;
+        }
+        const remaining = checkData.files.length;
+        remainingFiles += remaining;
+        let archived = false;
+        if (remaining === 0 && moveFailed === 0) {
+          const trashResponse = await driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(String(duplicate.id)) + "?supportsAllDrives=true", accessToken, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+          const trashResult = await trashResponse.json().catch(() => ({}));
+          if (trashResponse.ok && trashResult.trashed === true) { archived = true; archivedFolders++; }
+          else moveFailed++;
+        }
+        folders.push({ id: String(duplicate.id), moved: movedHere, remaining, archived });
+      }
+      return response({ ok: moveFailed === 0 && remainingFiles === 0, folder: canonical.name, canonicalFolderId: warrantsFolderId, movedFiles, moveFailed, remainingFiles, archivedFolders, folders, complete: moveFailed === 0 && remainingFiles === 0 }, moveFailed ? 207 : 200, origin);
+    }
+    if (route === "pdf-folders-inspect" && request.method === "POST") {
+      const inspector = master || await requireMigrationCron(request);
+      if (!inspector) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
+      const { admin } = inspector;
+      const { warrantsFolderId, accessToken } = await driveCredentials(admin);
+      const foldersResponse = await driveFetch("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent("mimeType = 'application/vnd.google-apps.folder' and trashed = false and name contains 'mandado'") + "&fields=files(id,name,mimeType)&pageSize=100", accessToken);
+      const folderSearch = await foldersResponse.json().catch(() => ({}));
+      if (!foldersResponse.ok || !Array.isArray(folderSearch.files)) return response({ error: "Não foi possível listar as pastas do Drive." }, 502, origin);
+      const folders = [];
+      for (const folder of folderSearch.files) {
+        let nextPageToken = "", fileCount = 0, pdfCount = 0, folderCount = 0, pages = 0;
+        do {
+          const query = "'" + String(folder.id).replace(/'/g, "") + "' in parents and trashed = false";
+          const listUrl = new URL("https://www.googleapis.com/drive/v3/files");
+          listUrl.searchParams.set("q", query);
+          listUrl.searchParams.set("fields", "nextPageToken,files(id,mimeType)");
+          listUrl.searchParams.set("pageSize", "1000");
+          listUrl.searchParams.set("supportsAllDrives", "true");
+          listUrl.searchParams.set("includeItemsFromAllDrives", "true");
+          if (nextPageToken) listUrl.searchParams.set("pageToken", nextPageToken);
+          const childResponse = await driveFetch(listUrl.toString(), accessToken);
+          const children = await childResponse.json().catch(() => ({}));
+          if (!childResponse.ok) { pages = -1; break; }
+          const items = Array.isArray(children.files) ? children.files : [];
+          fileCount += items.length;
+          pdfCount += items.filter((item: any) => item.mimeType === "application/pdf").length;
+          folderCount += items.filter((item: any) => item.mimeType === "application/vnd.google-apps.folder").length;
+          nextPageToken = String(children.nextPageToken || "");
+          pages++;
+        } while (nextPageToken && pages < 100);
+        folders.push({ id: String(folder.id), name: String(folder.name), canonical: String(folder.id) === warrantsFolderId, fileCount, pdfCount, nestedFolderCount: folderCount, readable: pages >= 0 });
+      }
+      return response({ folders }, 200, origin);
+    }
+    if (route === "pdf-organize" && request.method === "POST") {
+      const organizer = master || await requireMigrationCron(request);
+      if (!organizer) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
+      const { admin } = organizer;
+      const { folderId: photoFolderId, warrantsFolderId, accessToken } = await driveCredentials(admin);
+      if (!warrantsFolderId) return response({ error: "A pasta dedicada de mandados não está configurada." }, 409, origin);
+      const payload = await request.json().catch(() => ({}));
+      const offset = Math.max(0, Number(payload.offset) || 0);
+      const limit = Math.max(1, Math.min(25, Number(payload.limit) || 25));
+      const [documentsResult, submissionsResult] = await Promise.all([
+        admin.from("arrest_warrant_documents").select("storage_path").like("storage_path", "drive:%"),
+        admin.from("arrest_warrant_duplicate_submissions").select("storage_path").like("storage_path", "drive:%"),
+      ]);
+      if (documentsResult.error) throw documentsResult.error;
+      if (submissionsResult.error) throw submissionsResult.error;
+      const linkedDriveIds = [...new Set([...(documentsResult.data || []), ...(submissionsResult.data || [])]
+        .map((row) => String(row.storage_path || "").slice(6))
+        .filter((id) => /^[A-Za-z0-9_-]{10,200}$/.test(id)))];
+      const [{ data: mappings, error: mappingError, count }, photoFolderResponse, warrantsFolderResponse, foldersResponse] = await Promise.all([
+        linkedDriveIds.length
+          ? admin.from("drive_pdf_migrations").select("source_path,drive_file_id,file_name,sha256", { count: "exact" }).eq("status", "active").in("drive_file_id", linkedDriveIds).order("source_path").range(offset, offset + limit - 1)
+          : Promise.resolve({ data: [], error: null, count: 0 }),
+        driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(photoFolderId) + "?fields=id,name,mimeType,trashed", accessToken),
+        driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(warrantsFolderId) + "?fields=id,name,mimeType,trashed", accessToken),
+        driveFetch("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent("mimeType = 'application/vnd.google-apps.folder' and trashed = false and name contains 'mandado'") + "&fields=files(id,name,mimeType)&pageSize=100", accessToken),
+      ]);
+      if (mappingError) throw mappingError;
+      const photoFolder = await photoFolderResponse.json();
+      const warrantsFolder = await warrantsFolderResponse.json();
+      const folderSearch = await foldersResponse.json().catch(() => ({}));
+      if (!photoFolderResponse.ok || !warrantsFolderResponse.ok ||
+          photoFolder.mimeType !== "application/vnd.google-apps.folder" ||
+          warrantsFolder.mimeType !== "application/vnd.google-apps.folder" ||
+          photoFolder.trashed || warrantsFolder.trashed) {
+        return response({ error: "Não foi possível validar as pastas do Drive. Nenhum arquivo foi movido." }, 409, origin);
+      }
+      let moved = 0, alreadyThere = 0, repaired = 0, failed = 0, metadataDenied = 0, invalidPdf = 0, missingParents = 0, updateFailed = 0;
+      const metadataStatuses: Record<string, number> = {};
+      for (const mapping of mappings || []) {
+        const fileId = String(mapping.drive_file_id || "");
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) { failed++; continue; }
+        const metaResponse = await driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?fields=id,name,mimeType,parents,trashed&supportsAllDrives=true", accessToken);
+        const meta = await metaResponse.json().catch(() => ({}));
+        if (!metaResponse.ok && metaResponse.status === 404) {
+          const sourcePath = String(mapping.source_path || "");
+          const fileName = String(mapping.file_name || "mandado.pdf");
+          const { data: sourceBlob, error: sourceError } = await admin.storage.from("warrant-documents").download(sourcePath);
+          if (!sourceError && sourceBlob) {
+            const bytes = new Uint8Array(await sourceBlob.arrayBuffer());
+            const sha = await digest(bytes);
+            if (bytes.length && bytes.length <= 25 * 1024 * 1024 && new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-" && (!mapping.sha256 || mapping.sha256 === sha)) {
+              let safeName = fileName.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100);
+              if (!safeName.toLowerCase().endsWith(".pdf")) safeName += ".pdf";
+              const replacementId = await uploadDriveFile(accessToken, warrantsFolderId, "mandado-" + sha.slice(0, 12) + "-" + safeName, "application/pdf", bytes);
+              const verify = await driveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(replacementId) + "?alt=media", accessToken);
+              if (verify.ok && await digest(new Uint8Array(await verify.arrayBuffer())) === sha) {
+                const oldPath = "drive:" + fileId, newPath = "drive:" + replacementId;
+                const docUpdate = await admin.from("arrest_warrant_documents").update({ storage_path: newPath }).eq("storage_path", oldPath).select("id");
+                const submissionUpdate = await admin.from("arrest_warrant_duplicate_submissions").update({ storage_path: newPath }).eq("storage_path", oldPath).select("id");
+                const mapUpdate = !docUpdate.error && !submissionUpdate.error
+                  ? await admin.from("drive_pdf_migrations").update({ drive_file_id: replacementId, sha256: sha, byte_size: bytes.length }).eq("source_path", sourcePath).eq("drive_file_id", fileId).select("source_path")
+                  : { error: docUpdate.error || submissionUpdate.error, data: null };
+                if (!mapUpdate.error && mapUpdate.data?.length) { moved++; repaired++; continue; }
+                await admin.from("arrest_warrant_documents").update({ storage_path: oldPath }).eq("storage_path", newPath);
+                await admin.from("arrest_warrant_duplicate_submissions").update({ storage_path: oldPath }).eq("storage_path", newPath);
+              }
+            }
+          }
+          failed++; metadataDenied++; metadataStatuses["404_repair_failed"] = (metadataStatuses["404_repair_failed"] || 0) + 1; continue;
+        }
+        if (!metaResponse.ok) { failed++; metadataDenied++; metadataStatuses[String(metaResponse.status)] = (metadataStatuses[String(metaResponse.status)] || 0) + 1; continue; }
+        if (meta.trashed || meta.mimeType !== "application/pdf") { failed++; invalidPdf++; continue; }
+        if (!Array.isArray(meta.parents)) { failed++; missingParents++; continue; }
+        if (meta.parents.includes(warrantsFolderId)) { alreadyThere++; continue; }
+        const removeParents = meta.parents.filter((parent: string) => parent !== warrantsFolderId).join(",");
+        const updateUrl = new URL("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId));
+        updateUrl.searchParams.set("addParents", warrantsFolderId);
+        if (removeParents) updateUrl.searchParams.set("removeParents", removeParents);
+        updateUrl.searchParams.set("fields", "id,parents");
+        updateUrl.searchParams.set("supportsAllDrives", "true");
+        const update = await driveFetch(updateUrl.toString(), accessToken, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const result = await update.json().catch(() => ({}));
+        if (update.ok && Array.isArray(result.parents) && result.parents.includes(warrantsFolderId) &&
+            result.parents.every((parent: string) => parent === warrantsFolderId)) moved++;
+        else { failed++; updateFailed++; }
+      }
+      return response({
+        ok: failed === 0,
+        folder: String(warrantsFolder.name),
+        photoFolder: String(photoFolder.name),
+        matchingFolders: Array.isArray(folderSearch.files) ? folderSearch.files.map((item: any) => ({ id: String(item.id), name: String(item.name) })) : [],
+        offset,
+        processed: (mappings || []).length,
+        moved,
+        repaired,
+        alreadyThere,
+        failed,
+        metadataDenied,
+        metadataStatuses,
+        invalidPdf,
+        missingParents,
+        updateFailed,
+        total: Number(count || 0),
+        next_offset: offset + (mappings || []).length,
+        complete: offset + (mappings || []).length >= Number(count || 0),
+      }, failed ? 207 : 200, origin);
     }
     if (route === "pdf-migrate-rollback" && request.method === "POST") {
       if (!master) return response({ error: "Acesso exclusivo do administrador master." }, 403, origin);
@@ -716,25 +936,72 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
       const fileId = url.searchParams.get("id") || "";
       if (!actor || !/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return response({ error: "Acesso não autorizado." }, 401, origin);
       const drivePath = `drive:${fileId}`;
-      // A leitura de record_photos pode ser bloqueada por RLS em perfis de consulta.
-      // A autorização da foto deve aceitar qualquer vínculo visível do próprio cadastro.
-      let allowed = false;
-      const galleryReference = await actor.client.from("record_photos").select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
-      allowed = Boolean(galleryReference.data);
+      const { data: galleryReference, error: galleryError } = await actor.client.from("record_photos").select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
+      if (galleryError) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
+      let allowed = Boolean(galleryReference);
       if (!allowed) {
-        for (const table of ["people", "vehicles"] as const) {
-          const result = await actor.client.from(table).select("id").eq("photo_path", drivePath).limit(1).maybeSingle();
-          if (result.data) { allowed = true; break; }
-        }
+        // Some existing covers are stored only in the record's canonical photo_path/photo_paths fields.
+        // Query through the authenticated client so each lookup remains constrained by the existing RLS policies.
+        const references = await Promise.all(([["people", "photo_path"], ["vehicles", "photo_path"]] as const).map(([table, column]) =>
+          actor.client.from(table).select("id").eq(column, drivePath).limit(1).maybeSingle()
+        ));
+        if (references.some((result) => result.error)) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
+        allowed = references.some((result) => Boolean(result.data));
       }
       if (!allowed) {
-        for (const table of ["people", "vehicles"] as const) {
-          const result = await actor.client.from(table).select("id").contains("photo_paths", [drivePath]).limit(1).maybeSingle();
-          if (result.data) { allowed = true; break; }
-        }
+        const legacyReferences = await Promise.all((["people", "vehicles"] as const).map((table) =>
+          actor.client.from(table).select("id").contains("photo_paths", [drivePath]).limit(1).maybeSingle()
+        ));
+        if (legacyReferences.some((result) => result.error)) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
+        allowed = legacyReferences.some((result) => Boolean(result.data));
       }
       if (!allowed) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
       const { accessToken } = await driveCredentials(actor.admin);
+
+      // A listagem solicita uma miniatura privada da API do Drive. A ficha completa
+      // continua usando alt=media. O mesmo vínculo/RLS acima autoriza ambas as variantes.
+      if (url.searchParams.get("thumb") === "1") {
+        try {
+          const metadataResponse = await driveFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=thumbnailLink`,
+            accessToken,
+          );
+          if (metadataResponse.ok) {
+            const metadata = await metadataResponse.json().catch(() => ({}));
+            const thumbnailLink = typeof metadata.thumbnailLink === "string" ? metadata.thumbnailLink : "";
+            if (thumbnailLink) {
+              const thumbnailUrl = new URL(thumbnailLink);
+              const thumbnailHost = thumbnailUrl.hostname.toLowerCase();
+              const allowedThumbnailHost = thumbnailUrl.protocol === "https:" &&
+                (thumbnailHost === "lh3.googleusercontent.com" || thumbnailHost.endsWith(".googleusercontent.com"));
+              if (allowedThumbnailHost) {
+                const thumbnailResponse = await driveFetch(thumbnailUrl.toString(), accessToken);
+                const thumbnailType = (thumbnailResponse.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+                const declaredSize = Number(thumbnailResponse.headers.get("Content-Length") || 0);
+                if (thumbnailResponse.ok && thumbnailType.startsWith("image/") &&
+                    thumbnailType !== "image/svg+xml" && (!declaredSize || declaredSize <= 2 * 1024 * 1024)) {
+                  const thumbnailBytes = new Uint8Array(await thumbnailResponse.arrayBuffer());
+                  if (thumbnailBytes.length > 0 && thumbnailBytes.length <= 2 * 1024 * 1024) {
+                    const headers = new Headers({
+                      "Cache-Control": "private, no-store",
+                      "X-Content-Type-Options": "nosniff",
+                      "Content-Type": thumbnailType,
+                      "Content-Length": String(thumbnailBytes.length),
+                      "Vary": "Origin, Authorization",
+                      "X-Photo-Variant": "thumbnail",
+                    });
+                    if (ALLOWED_ORIGINS.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
+                    return new Response(thumbnailBytes, { status: 200, headers });
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          // Some Drive files have no thumbnailLink. Fall through to the original.
+        }
+      }
+
       const file = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, accessToken);
       if (!file.ok) return response({ error: "Não foi possível carregar a foto." }, 404, origin);
       const headers = new Headers({ "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Type": file.headers.get("Content-Type") || "application/octet-stream" });
