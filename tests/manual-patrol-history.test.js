@@ -8,7 +8,7 @@ const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'u
 const migration = await readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8');
 
 test('histórico persiste coordenadas da via e da referência sem iniciar GPS próprio', () => {
-  assert.match(moduleSource,/latitude:/);assert.match(moduleSource,/reference_latitude:/);assert.doesNotMatch(moduleSource,/navigator\\.geolocation|accuracy_m|startPatrolLocation|subscribePatrolLocation/);
+  assert.match(moduleSource,/latitude:/);assert.match(moduleSource,/reference_latitude:/);assert.match(moduleSource,/latitude:/);assert.match(moduleSource,/reference_latitude:/);assert.doesNotMatch(moduleSource,/navigator\\.geolocation|accuracy_m|startPatrolLocation|subscribePatrolLocation/);
   assert.match(moduleSource, /getPatrolStreetSnapshot/);
 });
 

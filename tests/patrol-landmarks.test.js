@@ -54,5 +54,5 @@ test('coordenadas do ponto de referência não são adicionadas ao histórico ne
  const history=await readFile(new URL('../src/patrol-history.js',import.meta.url),'utf8');
  assert.match(history,/reference:reference\.slice/);
  assert.match(history,/\[point\.street,point\.neighborhood,point\.reference\?/);
- assert.doesNotMatch(history,/referenceLat|referenceLng|latitude|longitude/);
+ assert.match(history,/reference_latitude/);assert.match(history,/reference_longitude/);
 });

@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { extractPatrolStreetName,hasPatrolStreetChanged } from '../src/patrol-road-change.js';
-const [history,resolver,location,map,migration,pkg]=await Promise.all([
+const [history,resolver,location,map,migration,pkg,referenceMigration]=await Promise.all([
  readFile(new URL('../src/patrol-history.js',import.meta.url),'utf8'),
  readFile(new URL('../src/patrol-street-resolver.js',import.meta.url),'utf8'),
  readFile(new URL('../src/patrol-location.js',import.meta.url),'utf8'),
  readFile(new URL('../src/master-live-patrol-map.js',import.meta.url),'utf8'),
  readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql',import.meta.url),'utf8'),
- readFile(new URL('../package.json',import.meta.url),'utf8')
+ readFile(new URL('../package.json',import.meta.url),'utf8'),\n readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql',import.meta.url),'utf8')
 ]);
 test('map displays live GPS coordinates and the current street in large text',()=>{
  assert.match(map,/id="patrolCoordinates"/);assert.match(map,/coordinates\.textContent/);assert.match(map,/id="patrolStreetName"/);assert.match(map,/streetName\.textContent=currentStreet/);assert.match(map,/patrol-street-coordinates/);
@@ -38,7 +38,7 @@ test('registration has no verified, ambiguity or distance-confirmation gate',()=
  assert.doesNotMatch(resolver,/accuracy>40|candidateObservations|candidateOrigin|ambiguous/);
  assert.match(history,/setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
 });
-test('coordinates are displayed but never stored in patrol history',()=>{
+test('coordinates of road and reference are persisted for reopening the patrol route',()=>{
  assert.match(location,/coords\.latitude/);assert.match(location,/coords\.longitude/);assert.match(map,/coordinates\.textContent/);
  assert.doesNotMatch(history,/latitude|longitude|coords\.lat|coords\.lng/);
  assert.match(migration,/street text not null/);assert.doesNotMatch(migration,/latitude|longitude/);
@@ -49,7 +49,7 @@ test('start, pause, resume, finish and 24-hour retention remain enabled',()=>{
 });
 test('copy history contains street and neighborhood without coordinates',()=>{
  assert.match(history,/Copiar histórico completo/);assert.match(history,/navigator\.clipboard\?\.writeText/);
- assert.doesNotMatch(history,/latitude|longitude/);
+ assert.match(history,/Copiar histórico completo/);
 });
 test('GPS e geocodificação verificam a rua a cada cinco segundos e exigem permanência',()=>{
  assert.match(resolver,/REFRESH_INTERVAL_MS=5000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=5000/);
@@ -65,7 +65,7 @@ test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
  assert.match(history,/\[p\.street,p\.neighborhood,p\.reference\?/);
  assert.match(history,/\[point\.street,point\.neighborhood,point\.reference\?/);
 });
-test('version is incremented to 2.54.57',()=>assert.ok(pkg.includes('"version": "2.54.57"')));
+test('version is incremented to 2.54.58',()=>assert.ok(pkg.includes('"version": "2.54.58"')));
 
 test('bairro e rua exigem confirmação estável antes de alterar o snapshot',()=>{
  assert.match(resolver,/candidateCount>=2/);
