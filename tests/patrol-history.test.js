@@ -61,6 +61,7 @@ test('tabela de vias não armazena coordenadas GPS e aplica RLS por operador e c
   assert.match(migration, /recorded_at timestamptz not null/);
   assert.match(landmarkMigration, /add column if not exists neighborhood text/i);
   assert.match(landmarkMigration, /add column if not exists reference text/i);
+  assert.match(landmarkMigration, /notify pgrst, 'reload schema'/i);
   assert.doesNotMatch(migration, /latitude|longitude/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/i);
