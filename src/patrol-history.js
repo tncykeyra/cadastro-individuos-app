@@ -9,6 +9,7 @@ import { findNearbyPatrolLandmark } from './patrol-landmarks.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
+import { matchesPatrolHistoryQuery, comparePatrolSessionOrder } from './patrol-history-filters.js';
 const RECORD_INTERVAL_MS=5000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
@@ -54,8 +55,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   const list=$('#patrolTimeline');
   const query=String($('#patrolSearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
   const direction=$('#patrolSort')?.value==='oldest'?'oldest':'newest';
-  const cards=[...list.querySelectorAll('.patrol-history-day')].sort((a,b)=>direction==='oldest'?Number(a.dataset.startedAt)-Number(b.dataset.startedAt):Number(b.dataset.startedAt)-Number(a.dataset.startedAt));
-  for(const card of cards){card.hidden=Boolean(query&&!card.textContent.toLocaleLowerCase('pt-BR').includes(query));list.append(card)}
+  const cards=[...list.querySelectorAll('.patrol-history-day')].sort((a,b)=>comparePatrolSessionOrder(a.dataset.startedAt,b.dataset.startedAt,direction));
+  for(const card of cards){card.hidden=!matchesPatrolHistoryQuery(card.textContent,query);list.append(card)}
   const visible=cards.filter(card=>!card.hidden).length;
   let empty=$('#patrolFilterEmpty');
   if(!empty){empty=document.createElement('p');empty.id='patrolFilterEmpty';empty.className='patrol-history-empty';list.append(empty)}
