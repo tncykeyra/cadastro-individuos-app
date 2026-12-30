@@ -31,7 +31,7 @@ export async function findNearbyPatrolLandmark(position,{signal}={}){
     if(!Number.isFinite(distance)||distance>MAX_DISTANCE_METERS)return [];
     return [{name,lat:point.lat,lng:point.lng,distance,priority:PRIORITY[element.tags?.amenity]||99}];
   });
-  candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
+  candidates.sort((a,b)=>a.distance-b.distance||a.priority-b.priority);
   return candidates[0]||null;
 }
 export function samePatrolLandmark(a,b){
