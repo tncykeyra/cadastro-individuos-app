@@ -40,3 +40,11 @@ test('fila grava somente transições de rua e mantém a rua nova',async()=>{
  assert.equal(result.synced,3);assert.equal(client.rows.size,2);
  assert.deepEqual([...client.rows.values()].map(row=>row.street),['Avenida Principal','Rua Nova']);
 });
+
+test('ponto GPS com salto implausível não é geocodificado nem removido da fila',async()=>{
+ const client=fakeClient(),first={...event,eventId:'gps-valid',timestamp:event.timestamp+900000,lat:-22.61321,lng:-48.81234,accuracy:5},jump={...event,eventId:'gps-jump',timestamp:event.timestamp+910000,lat:-22.91321,lng:-48.81234,accuracy:5};
+ let acknowledged=[];let geocoded=0;
+ const native={getPendingLocations:async()=>({locations:[first,jump]}),acknowledgePendingLocations:async({eventIds})=>{acknowledged=eventIds}};
+ const result=await syncPendingPatrolEvents({client,sessionId:'s1',userId:'u1',cityId:'c1',nativeBridge:native,fetcher:async()=>{geocoded++;return{ok:true,json:async()=>({address:{road:'Avenida Principal'}})}}});
+ assert.equal(result.synced,1);assert.equal(geocoded,1);assert.deepEqual(acknowledged,['gps-valid']);assert.equal(client.rows.size,1);
+});
