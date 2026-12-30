@@ -79,11 +79,21 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
   $('#patrolPointCount').textContent=String(total);
  }
+ async function syncBackgroundQueue(sessionId=shift?.id){
+  return syncPendingPatrolEvents({client,sessionId,userId,cityId,resolveReference:async event=>{
+   const key=Math.round(Number(event.lat)*1000)+':'+Math.round(Number(event.lng)*1000);
+   if(backgroundReferenceCache.has(key))return backgroundReferenceCache.get(key);
+   const landmark=await findNearbyPatrolLandmark({lat:event.lat,lng:event.lng});
+   const value=landmark?.name||'';backgroundReferenceCache.set(key,value);return value;
+  }});
+ }
  async function record(){
   if(!shift||paused||busy||recording)return;
   if(remaining()<=0){await finishShift(true);return}
   recording=true;
   try{
+   const queued=await syncBackgroundQueue(shift.id);
+   if(queued.synced)await load();
    const address=getPatrolStreetSnapshot();
    const street=String(address.street||'').trim();
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
@@ -104,7 +114,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const startedAt=new Date().toISOString();
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
-   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();await setPatrolLocationRecording(true);busy=false;controls();
+   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();await setPatrolLocationRecording(true,shift.id);busy=false;controls();
    say('GPS iniciado. Identificando a primeira via, independentemente da aba aberta.','success');
    startPatrolStreetResolver();
    await refreshPatrolStreet();
@@ -130,7 +140,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){void setPatrolLocationRecording(false);if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{void setPatrolLocationRecording(true);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
+  else{void setPatrolLocationRecording(true,shift.id);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
@@ -151,9 +161,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
- if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
+ if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true,shift.id);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
- controls();void load();
+ controls();void load();void syncBackgroundQueue().then(result=>{if(result.synced)void load()});
  const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
  // A verificação de mudança de via continua ativa após desmontar a tela.
   return ()=>{clearInterval(ticker)};

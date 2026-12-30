@@ -3,13 +3,13 @@ import { enqueueWebPatrolEvent } from './patrol-event-queue.js';
 // Rastreador compartilhado durante a sessão autenticada.
 // No Android, mantém um serviço de localização em primeiro plano (gratuito, nativo).
 // Na PWA, utiliza a Geolocation API do navegador.
-let watchId=null,nativeWatchId=null,current=null,status='searching',nativeStarted=false,recordingEnabled=false,listeners=new Set(),visibilityHandler=null,startPromise=null;
+let watchId=null,nativeWatchId=null,current=null,status='searching',nativeStarted=false,recordingEnabled=false,recordingSessionId='',listeners=new Set(),visibilityHandler=null,startPromise=null;
 function publish(nextStatus,position=current){status=nextStatus;current=position;const snapshot={status,position:current};listeners.forEach(listener=>listener(snapshot))}
 function handlePosition(position){
   const coords=position?.coords||{};
   if(!Number.isFinite(Number(coords.latitude))||!Number.isFinite(Number(coords.longitude)))return;
   const incoming={lat:Number(coords.latitude),lng:Number(coords.longitude),accuracy:Math.max(0,Number(coords.accuracy)||0),heading:Number.isFinite(Number(coords.heading))?Number(coords.heading):-1,speed:Number.isFinite(Number(coords.speed))?Math.max(0,Number(coords.speed)||0):0,timestamp:Number(position.timestamp)||Date.now()};
-  if(recordingEnabled&&!Capacitor.isNativePlatform())enqueueWebPatrolEvent(incoming);
+  if(recordingEnabled&&!Capacitor.isNativePlatform())enqueueWebPatrolEvent({...incoming,sessionId:recordingSessionId});
   if(current){
     const currentTime=Number(current.timestamp)||0,incomingTime=Number(incoming.timestamp)||Date.now();
     if(incomingTime<currentTime)return;
@@ -19,7 +19,7 @@ function handlePosition(position){
 }
 function handleError(error){const nextStatus=error?.code===1||error?.message?.toLowerCase?.().includes('denied')?'denied':'lost';publish(nextStatus,current)}
 export function getPatrolLocationSnapshot(){return {status,position:current}}
-export async function setPatrolLocationRecording(enabled){recordingEnabled=Boolean(enabled);if(Capacitor.isNativePlatform()){try{await registerPlugin('PatrolBackground').setRecording({enabled:recordingEnabled})}catch(error){console.warn('Não foi possível atualizar a gravação persistente do serviço Android.',error)}}return recordingEnabled;}
+export async function setPatrolLocationRecording(enabled,sessionId=''){recordingEnabled=Boolean(enabled);recordingSessionId=recordingEnabled?String(sessionId||''):'';if(Capacitor.isNativePlatform()){try{await registerPlugin('PatrolBackground').setRecording({enabled:recordingEnabled,sessionId:recordingSessionId})}catch(error){console.warn('Não foi possível atualizar a gravação persistente do serviço Android.',error)}}return recordingEnabled;}
 export function subscribePatrolLocation(listener){listeners.add(listener);listener(getPatrolLocationSnapshot());return ()=>listeners.delete(listener)}
 async function startNativeTracking(){
   const [{Geolocation},{LocalNotifications}]=await Promise.all([import('@capacitor/geolocation'),import('@capacitor/local-notifications')]);
