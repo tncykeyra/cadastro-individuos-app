@@ -50,6 +50,15 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     streetName.textContent=currentStreet||'VIA NÃO IDENTIFICADA';
     const area=String(neighborhood||neighbourhood||'').trim();
     streetNeighborhood.textContent=area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
+    const landmark=String(reference||'').trim();
+    streetReference.hidden=!landmark;
+    streetReference.textContent=landmark?'PRÓXIMO A '+landmark.toLocaleUpperCase('pt-BR'):'';
+    const lat=Number(referenceLat),lng=Number(referenceLng);
+    if(map&&landmark&&Number.isFinite(lat)&&Number.isFinite(lng)){
+      if(!referenceMarker)referenceMarker=window.L.marker([lat,lng],{title:'Ponto de referência: '+landmark}).addTo(map);
+      else referenceMarker.setLatLng([lat,lng]);
+      referenceMarker.bindPopup('<strong>'+landmark.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</strong>');
+    }else if(referenceMarker){map.removeLayer(referenceMarker);referenceMarker=null}
   };
   const handleStreetChange=event=>renderStreet(event.detail||getPatrolStreetSnapshot());
   window.addEventListener('cadastro-current-street-change',handleStreetChange);
