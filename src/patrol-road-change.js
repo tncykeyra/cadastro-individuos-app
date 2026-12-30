@@ -1,5 +1,5 @@
 export function normalizePatrolStreetName(value){
-  return String(value||'').normalize('NFD').replace(/\\p{Diacritic}/gu,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim();
+  return String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();
 }
 
 export function distanceBetweenPositionsMeters(a,b){
