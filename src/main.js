@@ -10,6 +10,7 @@ import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, forma
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
 import { mountPatrolHistory, stopPatrolHistoryRecorder } from './patrol-history.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
+import { readMenuPreference, saveMenuPreferences } from './menu-preferences.js';
 
 import { isValidCpf, mergeFiliationIntoNotes } from './ocr-domain.js';
 import { preserveRecordText } from './record-text.js';
@@ -271,7 +272,7 @@ document.addEventListener('click',event=>{
   const userId=String(state.session?.user?.id||'anonymous');
   const bottomKey='cadastro-bottom-menu-v1:'+userId,sideKey='cadastro-side-menu-v1:'+userId;
   const valid=new Set(options.map(([id])=>id));
-  const read=(key)=>{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(id=>valid.has(id)):[]}catch{return []}};
+  const read=(key)=>readMenuPreference(localStorage,key,valid,[]);
   let side=read(sideKey),bottom=read(bottomKey);
   if(!side.length)side=options.map(([id])=>id);
   if(!bottom.length)bottom=['people','vehicles','warrants','patrolMap'].filter(id=>valid.has(id));
@@ -394,8 +395,8 @@ document.addEventListener('click',event=>{
       if(!side.length){feedback='Mantenha pelo menos um serviço no menu lateral.';renderEditor();return}
       if(!bottom.length){feedback='Mantenha pelo menos um atalho no menu do rodapé.';renderEditor();return}
       if(bottom.length>5){feedback='O menu do rodapé comporta no máximo 5 atalhos.';renderEditor();return}
-      try{localStorage.setItem(sideKey,JSON.stringify(side));localStorage.setItem(bottomKey,JSON.stringify(bottom))}
-      catch{feedback='Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
+      try{const saved=saveMenuPreferences(localStorage,{sideKey,bottomKey,side,bottom,validIds:valid,maxBottomItems:5});side=saved.side;bottom=saved.bottom}
+      catch(error){feedback=error?.message||'Não foi possível salvar as preferências neste dispositivo.';renderEditor();return}
       dialog.close();nav();toast('Menus personalizados com sucesso.');
     };
   };
