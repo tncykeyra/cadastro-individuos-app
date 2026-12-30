@@ -25,7 +25,7 @@ function distanceMeters(a,b){
   return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,disposed=false,lastPosition=null,followDevice=true;
+  let map=null,marker=null,accuracyCircle=null,referenceMarker=null,disposed=false,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{},releaseStreetResolver=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
@@ -39,17 +39,27 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
           <span class="patrol-street-coordinates" id="patrolCoordinates">COORDENADAS: AGUARDANDO GPS</span>
           <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
           <span class="patrol-street-neighborhood" id="patrolStreetNumber">BAIRRO NÃO IDENTIFICADO</span>
+          <span class="patrol-street-reference" id="patrolStreetReference" hidden></span>
         </div>
       </footer>
     </section>`;
   const $=selector=>root.querySelector(selector);
-  const streetName=$('#patrolStreetName'),streetNeighborhood=$('#patrolStreetNumber'),coordinates=$('#patrolCoordinates'),loading=$('#patrolMapLoading');
+  const streetName=$('#patrolStreetName'),streetNeighborhood=$('#patrolStreetNumber'),streetReference=$('#patrolStreetReference'),coordinates=$('#patrolCoordinates'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
-  const renderStreet=({street,neighborhood,neighbourhood}={})=>{
+  const renderStreet=({street,neighborhood,neighbourhood,reference,referenceLat,referenceLng}={})=>{
     const currentStreet=String(street||'').trim();
     streetName.textContent=currentStreet||'VIA NÃO IDENTIFICADA';
     const area=String(neighborhood||neighbourhood||'').trim();
     streetNeighborhood.textContent=area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
+    const landmark=String(reference||'').trim();
+    streetReference.hidden=!landmark;
+    streetReference.textContent=landmark?'PRÓXIMO A '+landmark.toLocaleUpperCase('pt-BR'):'';
+    const lat=Number(referenceLat),lng=Number(referenceLng);
+    if(map&&landmark&&referenceLat!==null&&referenceLat!==undefined&&referenceLng!==null&&referenceLng!==undefined&&Number.isFinite(lat)&&Number.isFinite(lng)){
+      if(!referenceMarker)referenceMarker=window.L.marker([lat,lng],{title:'Ponto de referência: '+landmark}).addTo(map);
+      else referenceMarker.setLatLng([lat,lng]);
+      referenceMarker.bindPopup('<strong>'+landmark.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</strong>');
+    }else if(referenceMarker){map.removeLayer(referenceMarker);referenceMarker=null}
   };
   const handleStreetChange=event=>renderStreet(event.detail||getPatrolStreetSnapshot());
   window.addEventListener('cadastro-current-street-change',handleStreetChange);

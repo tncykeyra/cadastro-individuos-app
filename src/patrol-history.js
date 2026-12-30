@@ -21,11 +21,11 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
- <header class="patrol-history-header"><div><p class="patrol-history-eyebrow">REGISTRO DE VIAS E HORÁRIOS</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">Identifica rua e bairro pelo GPS, independentemente da aba aberta. Salva somente via, bairro e horário.</p></div><span class="patrol-history-status" id="patrolShiftStatus">ENCERRADO</span></header>
+ <header class="patrol-history-header"><div><p class="patrol-history-eyebrow">REGISTRO DE VIAS E HORÁRIOS</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">Identifica via, bairro e ponto de referência próximo pelo GPS. Salva somente nomes e horário, sem coordenadas.</p></div><span class="patrol-history-status" id="patrolShiftStatus">ENCERRADO</span></header>
  <div class="patrol-history-controls"><button class="patrol-history-start" id="patrolStart" type="button">▶ INICIAR</button><button class="patrol-history-stop" id="patrolPause" type="button" disabled>Ⅱ PAUSAR</button><button class="patrol-history-stop" id="patrolFinish" type="button" disabled>■ FINALIZAR</button></div>
  <div class="patrol-history-feedback" id="patrolFeedback" role="status" aria-live="polite">Registro parado. Toque em Iniciar para começar.</div>
  <div class="patrol-history-stats"><article><small>Início do turno</small><strong id="patrolStartedAt">—</strong></article><article><small>Registros</small><strong id="patrolPointCount">0</strong></article><article><small>Tempo restante</small><strong id="patrolRemaining">12h</strong></article></div>
- <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém o horário, a via e o bairro identificados pelo GPS. Não armazena coordenadas. Os registros podem ser excluídos pelo operador.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
+ <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém horário, via, bairro e ponto de referência quando identificados com segurança. Não armazena coordenadas. Os registros podem ser excluídos pelo operador.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
  </section>`;
  const $=selector=>root.querySelector(selector);
  const feedback=$('#patrolFeedback'),start=$('#patrolStart'),pause=$('#patrolPause'),finish=$('#patrolFinish'),status=$('#patrolShiftStatus');
@@ -52,12 +52,12 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   entries=[];
   let total=0;
   for(const session of data||[]){
-   const {data:points,error:pointError}=await client.from('patrol_road_entries').select('id,street,neighborhood,recorded_at').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(1500);
+   const {data:points,error:pointError}=await client.from('patrol_road_entries').select('id,street,neighborhood,reference,recorded_at').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(1500);
    if(pointError){say('Falha ao carregar registros: '+pointError.message,'error');continue}
    total+=points?.length||0;
-   const safePoints=(points||[]).map(p=>({street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),recorded_at:p.recorded_at}));
+   const safePoints=(points||[]).map(p=>({street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),recorded_at:p.recorded_at}));
    entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
-   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=safePoints[safePoints.length-1].street;
+   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=[safePoints[safePoints.length-1].street,safePoints[safePoints.length-1].neighborhood,safePoints[safePoints.length-1].reference].join('|');
    const card=document.createElement('article');card.className='patrol-history-day';
    const head=document.createElement('div');head.className='patrol-history-day-head';
    const title=document.createElement('strong');title.textContent=time(session.started_at)+' — '+(session.ended_at?time(session.ended_at):'em andamento');
@@ -66,7 +66,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    head.append(title,del);
    const meta=document.createElement('p');meta.textContent=(points?.length||0)+' registro(s) • '+session.status;
    const ol=document.createElement('ol');ol.className='patrol-history-points';
-   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood].filter(Boolean).join(' — ');li.append(t,via);ol.append(li)}
+   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood,p.reference?'próximo a '+p.reference:''].filter(Boolean).join(' — ');li.append(t,via);ol.append(li)}
    card.append(head,meta,ol);list.append(card);
   }
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
@@ -80,12 +80,14 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const address=getPatrolStreetSnapshot();
    const street=String(address.street||'').trim();
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
+   const reference=sanitizeHistoryText(address.reference).trim();
    if(!street)return;
-   if(!hasPatrolStreetChanged(lastRecordedStreet,street))return;
-   const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,recorded_at:new Date().toISOString()});
+   const signature=[street,neighborhood,reference].join('|');
+   if(!hasPatrolStreetChanged(lastRecordedStreet,signature))return;
+   const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,reference:reference.slice(0,300)||null,recorded_at:new Date().toISOString()});
    if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
-   lastRecordedStreet=street;
-   say('Nova via registrada: '+street+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
+   lastRecordedStreet=signature;
+   say('Novo ponto registrado: '+[street,neighborhood,reference?'próximo a '+reference:''].filter(Boolean).join(' — ')+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
    await load();
   }finally{recording=false}
  }
@@ -125,20 +127,20 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
-  const {data,error}=await client.from('patrol_road_entries').select('street').eq('session_id',shift.id).order('recorded_at',{ascending:false}).limit(1);
-  if(!error)lastRecordedStreet=data?.[0]?.street?String(data[0].street).trim():'';
+  const {data,error}=await client.from('patrol_road_entries').select('street,neighborhood,reference').eq('session_id',shift.id).order('recorded_at',{ascending:false}).limit(1);
+  if(!error)lastRecordedStreet=data?.[0]?.street?[data[0].street,data[0].neighborhood,data[0].reference].join('|'):'';
  }
  async function copyHistory(){
   const lines=['HISTÓRICO DE PATRULHAMENTO'];
   for(const session of entries){
    lines.push('',`Turno: ${time(session.started_at)} — ${session.ended_at?time(session.ended_at):'em andamento'} (${session.status})`);
-   for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood].filter(Boolean).join(' — ')}`);
+   for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood,point.reference?'próximo a '+point.reference:''].filter(Boolean).join(' — ')}`);
   }
   const content=lines.join('\n');
   try{
    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(content);
    else{const area=document.createElement('textarea');area.value=content;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('A cópia não foi autorizada pelo navegador.')}
-   say('Histórico completo copiado. O texto contém somente horários, vias e bairros.','success');
+   say('Histórico completo copiado. O texto contém somente horários, vias, bairros e pontos de referência.','success');
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
