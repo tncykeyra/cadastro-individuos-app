@@ -85,7 +85,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map(),legacyCardThumbnailUrls=new Set();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 const BNMP_PORTAL_URL='https://portalbnmp.cnj.jus.br/#/pesquisa-peca';
@@ -860,7 +860,7 @@ async function writeCachedRecords(key,data,count,ttl=300000){
 }
 async function clearPhotoCache(userId){
  const prefix=String(userId)+':';for(const key of recordMemoryCache.keys())if(String(key).startsWith(prefix))recordMemoryCache.delete(key);
- for(const [key,url] of photoUrls){if(key.startsWith(prefix)){if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.delete(key);photoUrlExpiresAt.delete(key)}}
+ for(const [key,url] of photoUrls){if(key.startsWith(prefix)){if(url.startsWith('blob:'))URL.revokeObjectURL(url);legacyCardThumbnailUrls.delete(url);photoUrls.delete(key);photoUrlExpiresAt.delete(key)}}
  for(const key of photoCachedKeys)if(key.startsWith(prefix))photoCachedKeys.delete(key);
  const db=await openPhotoDb();if(!db)return;
  await new Promise(resolve=>{try{
@@ -1062,11 +1062,28 @@ async function resolveCachedCardPhoto(path,url){
  url=url||'';
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
  if(!userId||!path||!key)return url||'';
- const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
+ const current=photoUrls.get(key);
+ if(current?.startsWith('blob:')){
+  if(legacyCardThumbnailUrls.has(current)&&navigator.onLine){
+   photoUrls.delete(key);URL.revokeObjectURL(current);legacyCardThumbnailUrls.delete(current);
+  }else return current;
+ }
  let cached=await readCachedPhoto(key,'card_thumbnails');
  if(cached){const reduced=await makeCardThumbnail(cached);if(reduced!==cached){await writeCachedPhoto(key,reduced,'card_thumbnails');cached=reduced}const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
- // A leitura local sempre acontece primeiro. Sem miniatura ou conexão, não tenta rede.
- if(!url||!navigator.onLine)return '';
+ // Mantém a última miniatura v1 como fallback offline. Ela nunca é copiada
+ // para a chave v2: assim não congela uma imagem 480 px em cache de alta resolução.
+ if(!navigator.onLine){
+  const legacyKey=userId+':'+String(state.activeCityId||'')+':card-thumb:'+String(path);
+  const legacy=await readCachedPhoto(legacyKey,'card_thumbnails');
+  if(legacy){
+   const objectUrl=URL.createObjectURL(legacy);
+   legacyCardThumbnailUrls.add(objectUrl);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);
+   return objectUrl;
+  }
+  return '';
+ }
+ // A leitura local sempre acontece primeiro. Sem URL assinada, não tenta rede.
+ if(!url)return '';
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||''}
  const pending=(async()=>{
   try{
@@ -3683,7 +3700,7 @@ async function renderRecordsNative(){
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
  listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
- listProps.onPhotoLoaded=(record,photoEntity,path,image)=>{if(path&&image)void cacheLoadedCardThumbnail(path,image)};
+ listProps.onPhotoLoaded=(record,photoEntity,path,image)=>{if(path&&image&&!legacyCardThumbnailUrls.has(image.currentSrc||image.src))void cacheLoadedCardThumbnail(path,image)};
  // Uma URL assinada pode falhar por expiração ou oscilação de rede. Em vez de
  // deixar o card definitivamente sem foto, invalida somente a URL em memória
  // e solicita uma nova assinatura, sem repetir tentativas ilimitadas.
