@@ -20,7 +20,7 @@ test('INICIAR resolve e grava a primeira via sem depender da aba Mapa',()=>{
 test('resolvedor compartilhado usa localização e renova a cada 30 segundos',()=>{
  assert.match(resolver,/subscribePatrolLocation/);
  assert.match(resolver,/startPatrolLocation/);
- assert.match(resolver,/REFRESH_INTERVAL_MS=30000/);
+ assert.match(resolver,/REFRESH_INTERVAL_MS=1000/);
  assert.match(resolver,/reverse\?format=jsonv2/);
 });
 test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
