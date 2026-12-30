@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { enqueueWebPatrolEvent } from './patrol-event-queue.js';
+import { isPlausiblePatrolPosition } from './patrol-road-change.js';
 // Rastreador compartilhado durante a sessão autenticada.
 // No Android, mantém um serviço de localização em primeiro plano (gratuito, nativo).
 // Na PWA, utiliza a Geolocation API do navegador.
@@ -9,12 +10,8 @@ function handlePosition(position){
   const coords=position?.coords||{};
   if(!Number.isFinite(Number(coords.latitude))||!Number.isFinite(Number(coords.longitude)))return;
   const incoming={lat:Number(coords.latitude),lng:Number(coords.longitude),accuracy:Math.max(0,Number(coords.accuracy)||0),heading:Number.isFinite(Number(coords.heading))?Number(coords.heading):-1,speed:Number.isFinite(Number(coords.speed))?Math.max(0,Number(coords.speed)||0):0,timestamp:Number(position.timestamp)||Date.now()};
+  if(!isPlausiblePatrolPosition(current,incoming))return;
   if(recordingEnabled&&!Capacitor.isNativePlatform())enqueueWebPatrolEvent({...incoming,sessionId:recordingSessionId});
-  if(current){
-    const currentTime=Number(current.timestamp)||0,incomingTime=Number(incoming.timestamp)||Date.now();
-    if(incomingTime<currentTime)return;
-    if(incoming.accuracy>Math.max(current.accuracy*1.5,current.accuracy+25)&&incomingTime<=currentTime+5000)return;
-  }
   publish('active',incoming);
 }
 function handleError(error){const nextStatus=error?.code===1||error?.message?.toLowerCase?.().includes('denied')?'denied':'lost';publish(nextStatus,current)}
