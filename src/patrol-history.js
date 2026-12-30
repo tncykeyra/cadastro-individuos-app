@@ -23,6 +23,7 @@ function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:i
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
  let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,recording=false,entries=[],lastRecordedStreet=null;
+ const backgroundReferenceCache=new Map();
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
