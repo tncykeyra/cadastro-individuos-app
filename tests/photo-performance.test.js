@@ -66,7 +66,7 @@ test('a miniatura é criada também de fotos originais já baixadas, sem forçar
   const source = main.slice(start, end);
   assert.match(source, /void cacheCityCardThumbnail\(cover\.photo_path,cover\.url\)/);
   assert.doesNotMatch(source, /isWifiForPhotoPrefetch\(\)/);
-  assert.match(main, /const original=originalKey!==':'\?await readCachedPhoto\(originalKey\):null/);
+  assert.ok(main.includes("const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null"));
   assert.ok(main.indexOf('if(original)') < main.indexOf('if(!isWifiForPhotoPrefetch())return false'));
 });
 
@@ -81,7 +81,7 @@ test('cards continuam com lazy loading, decodificação assíncrona e prioridade
 
 test('o cache de imagens mantém limites e limpeza por conta, sem cache público', () => {
   assert.match(main, /function cardPhotoCacheKey\(path,kind='thumb'\)/);
-  assert.match(main, /userId\+':'+cityId\+':card-/);
+  assert.ok(main.includes("userId+':'+cityId+':card-'+kind+':'+String(path)"));
   assert.match(main, /async function clearPhotoCache\(userId\)/);
   assert.match(main, /tx\.objectStore\('card_thumbnails'\)/);
   assert.doesNotMatch(main, /caches\.open\([^)]*photo/i);
