@@ -66,3 +66,10 @@ test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
  assert.match(history,/\[point\.street,point\.neighborhood\]\.filter\(Boolean\)\.join\(' — '\)/);
 });
 test('version is incremented to 2.54.56',()=>assert.ok(pkg.includes('"version": "2.54.56"')));
+
+test('bairro e rua exigem confirmação estável antes de alterar o snapshot',()=>{
+ assert.match(resolver,/candidateCount>=2/);
+ assert.match(resolver,/candidateNeighborhoodCount>=2/);
+ assert.match(resolver,/confirmedNeighborhood/);
+ assert.match(resolver,/if\(next\.street===snapshot\.street&&next\.neighborhood===snapshot\.neighborhood/);
+});
