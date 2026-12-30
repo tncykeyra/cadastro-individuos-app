@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isPlausiblePatrolPosition } from '../src/patrol-road-change.js';
 import { readFile } from 'node:fs/promises';
 
 const history = await readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8');
 const map = await readFile(new URL('../src/master-live-patrol-map.js', import.meta.url), 'utf8');
+const androidService = await readFile(new URL('../android-native/PatrolLocationService.java', import.meta.url), 'utf8');
 
-test('registro de patrulhamento verifica a rua a cada cinco segundos', () => {
-  assert.match(history, /RECORD_INTERVAL_MS=5000/);
+test('registro de patrulhamento verifica a rua a cada dez segundos no PWA e no APK', () => {
+  assert.match(history, /RECORD_INTERVAL_MS=10000/);
+  assert.match(androidService, /MIN_UPDATE_MS=10000L/);
   assert.match(history, /setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
   assert.match(history, /await record\(\)/);
   assert.match(history, /let recorderTimer=null/);
@@ -43,3 +46,17 @@ test('deduplicação do gravador considera somente o nome da via, não bairro ou
  assert.match(history,/lastRecordedStreet=safePoints\[safePoints\.length-1\]\.street/);
  assert.doesNotMatch(history,/lastRecordedStreet=\[safePoints/);
 });
+
+test('leituras GPS imprecisas, fora de ordem ou com salto implausível são rejeitadas', () => {
+  const previous={lat:-22.60000,lng:-48.80000,accuracy:5,timestamp:100000};
+  assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:5,timestamp:110000}),true);
+  assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:80,timestamp:110000}),false);
+  assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:5,timestamp:99000}),false);
+  assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.90000,lng:-48.80000,accuracy:5,timestamp:110000}),false);
+ });
+test('serviço Android exige precisão, sequência temporal e deslocamento plausível', () => {
+  assert.match(androidService, /!location\.hasAccuracy\(\)\|\|location\.getAccuracy\(\)>50f/);
+  assert.match(androidService, /timestamp<=previousTimestamp/);
+  assert.match(androidService, /maximumDistance=55d\*elapsedSeconds/);
+  assert.match(androidService, /patrol_last_accepted_timestamp/);
+ });
