@@ -16,7 +16,7 @@ export function readMenuPreference(storage,key,validIds,fallback=[]){
   }
 }
 
-export function saveMenuPreferences(storage,{sideKey,bottomKey,side,bottom,validIds,maxBottomItems=5}){
+export function saveMenuPreferences(storage,{sideKey,bottomKey,side,bottom,validIds,maxBottomItems=6}){
   const valid=validIds instanceof Set?validIds:new Set(validIds||[]);
   const nextSide=toUniqueValidIds(side,valid);
   const nextBottom=toUniqueValidIds(bottom,valid);
