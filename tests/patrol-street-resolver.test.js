@@ -17,7 +17,7 @@ test('INICIAR resolve e grava a primeira via sem depender da aba Mapa',()=>{
  assert.match(history,/await record\(\)/);
  assert.doesNotMatch(history,/Aguardando o nome da via na aba Mapa/);
 });
-test('resolvedor compartilhado usa localização e renova a cada 30 segundos',()=>{
+test('resolvedor compartilhado usa localização e renova a cada um segundo',()=>{
  assert.match(resolver,/subscribePatrolLocation/);
  assert.match(resolver,/startPatrolLocation/);
  assert.match(resolver,/REFRESH_INTERVAL_MS=1000/);
