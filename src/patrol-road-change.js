@@ -82,7 +82,7 @@ export function matchPatrolRoad(position,history,ways,currentStreet=''){
   if(!ranked.length||ranked[0].distanceMeters>maxDistance)return null;
   const current=ranked.find(item=>normalizePatrolStreetName(item.street)===normalizePatrolStreetName(currentStreet));
   const best=ranked[0],runnerUp=ranked[1];
-  if(current&&current.score<=best.score+7)return {...current,ambiguous:false,confidence:'continuity'};
+  if(current&&current.score<=best.score+2.5)return {...current,ambiguous:false,confidence:'continuity'};
   const ambiguous=Boolean(runnerUp&&runnerUp.score-best.score<5);
   if(ambiguous)return {...best,ambiguous:true,confidence:'ambiguous'};
   return {...best,ambiguous:false,confidence:best.distanceMeters<=Math.max(8,accuracy+2)?'high':'medium'};

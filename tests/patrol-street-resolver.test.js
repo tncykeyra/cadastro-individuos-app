@@ -62,7 +62,7 @@ test('via paralela próxima não vence a avenida quando a posição e a continui
  const match=matchPatrolRoad(position,[point(25,6),point(33,7)],roads,'Avenida 25 de Janeiro');
  assert.equal(match?.street,'Avenida 25 de Janeiro');
 });
-test('deslocamento ao longo da avenida mantém o mesmo nome sem produzir alternância',()=>{
+test('mudança real da avenida para a paralela é detectada quando o eixo da nova via passa a ser claramente mais próximo',()=>{\n const position=point(40,16);position.heading=90;\n const match=matchPatrolRoad(position,[point(25,16),point(33,16)],roads,'Avenida 25 de Janeiro');\n assert.equal(match?.street,'Rua Paralela');\n});\ntest('deslocamento ao longo da avenida mantém o mesmo nome sem produzir alternância',()=>{
  const positions=[point(0,2),point(12,2),point(25,2),point(40,2)];
  let current='';
  for(const position of positions){position.heading=90;const match=matchPatrolRoad(position,positions,roads,current);if(match&&!match.ambiguous)current=match.street}
