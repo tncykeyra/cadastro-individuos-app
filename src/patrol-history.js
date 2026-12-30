@@ -124,7 +124,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record()});if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);say('Registro retomado. Verificação da via a cada segundo.','success')}
+  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada segundo.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
@@ -145,7 +145,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
- if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record()});if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);}
+ if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();
  const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
