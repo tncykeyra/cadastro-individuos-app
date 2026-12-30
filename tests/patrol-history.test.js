@@ -8,7 +8,8 @@ const [history, map, migration, landmarkMigration, historyStyles, menuStyles, re
   readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
-  readFile(new URL('../styles.css', import.meta.url), 'utf8'),\n  readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../styles.css', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql', import.meta.url), 'utf8'),
 ]);
 
 test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {

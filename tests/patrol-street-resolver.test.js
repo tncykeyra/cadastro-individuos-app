@@ -8,7 +8,8 @@ const [history,resolver,location,map,migration,pkg,referenceMigration]=await Pro
  readFile(new URL('../src/patrol-location.js',import.meta.url),'utf8'),
  readFile(new URL('../src/master-live-patrol-map.js',import.meta.url),'utf8'),
  readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql',import.meta.url),'utf8'),
- readFile(new URL('../package.json',import.meta.url),'utf8'),\n readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql',import.meta.url),'utf8')
+ readFile(new URL('../package.json',import.meta.url),'utf8'),
+ readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql',import.meta.url),'utf8')
 ]);
 test('map displays live GPS coordinates and the current street in large text',()=>{
  assert.match(map,/id="patrolCoordinates"/);assert.match(map,/coordinates\.textContent/);assert.match(map,/id="patrolStreetName"/);assert.match(map,/streetName\.textContent=currentStreet/);assert.match(map,/patrol-street-coordinates/);
