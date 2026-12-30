@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const sidebar = await readFile(new URL('../src/react/Sidebar.jsx', import.meta.url), 'utf8');
+const menuPreferences = await readFile(new URL('../src/menu-preferences.js', import.meta.url), 'utf8');
 
 test('personalização de menus suporta arraste por toque no Android e mantém setas acessíveis', () => {
   assert.match(main, /data-menu-drag-handle/);
@@ -160,4 +161,4 @@ test('editor visual permite seis atalhos e bloqueia o sétimo com mensagem clara
   assert.match(main,/comporta até 6 atalhos/);
 });
 
-test('limite padrão de atalhos do rodapé é seis',()=>assert.match(readFileSyncMenuPreferences,/maxBottomItems=6/));
+test('limite padrão de atalhos do rodapé é seis',()=>assert.match(menuPreferences,/maxBottomItems=6/));
