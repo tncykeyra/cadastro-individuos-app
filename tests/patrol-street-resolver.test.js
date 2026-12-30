@@ -32,6 +32,6 @@ test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
 test('pausa e finalização liberam o resolvedor compartilhado',()=>{
  assert.match(history,/stopPatrolStreetResolver\(\)/);
 });
-test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.50"/));
+test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.51"/));
 
 test('deploy Supabase aplica migration da coluna bairro',()=>assert.match(deployWorkflow,/20261229210000_patrol_road_neighborhood\.sql/));
