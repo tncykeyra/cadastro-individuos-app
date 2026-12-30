@@ -3,6 +3,9 @@ import './patrol-history.css';
 const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
+import { setPatrolLocationRecording } from './patrol-location.js';
+import { syncPendingPatrolEvents } from './patrol-background-sync.js';
+import { findNearbyPatrolLandmark } from './patrol-landmarks.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
@@ -100,7 +103,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const startedAt=new Date().toISOString();
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
-   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();busy=false;controls();
+   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();await setPatrolLocationRecording(true);busy=false;controls();
    say('GPS iniciado. Identificando a primeira via, independentemente da aba aberta.','success');
    startPatrolStreetResolver();
    await refreshPatrolStreet();
@@ -125,8 +128,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  function togglePause(){
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
-  if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
+  if(paused){void setPatrolLocationRecording(false);if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
+  else{void setPatrolLocationRecording(true);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
@@ -147,7 +150,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
- if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
+ if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();
  const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
