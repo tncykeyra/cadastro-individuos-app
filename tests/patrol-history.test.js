@@ -29,8 +29,8 @@ test('histórico verifica a via a cada segundo e grava somente quando a rua muda
 });
 
 test('nome da via é lido do valor apresentado pela aba Mapa', () => {
-  assert.match(map, /cadastro-current-street-v1/);
-  assert.match(map, /cadastro-current-street-v1/);
+  assert.match(map, /getPatrolStreetSnapshot/);
+  assert.match(map, /renderStreet/);
   assert.match(map, /cadastro-current-street-change/);
   assert.match(map, /subscribePatrolLocation/);
   assert.match(map, /startPatrolStreetResolver/);

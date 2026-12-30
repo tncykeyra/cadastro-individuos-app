@@ -17,3 +17,14 @@ test('mapa preserva acompanhamento GPS, marcador, precisão e consulta de endere
   assert.match(source, /patrolStreetName/);
   assert.match(source, /accuracyCircle/);
 });
+
+test('mapa cria os elementos antes de renderizar o endereço salvo e iniciar listeners', () => {
+  assert.ok(source.indexOf('root.innerHTML=') < source.indexOf('renderStreet(getPatrolStreetSnapshot())'));
+  assert.ok(source.indexOf("const streetName=$('#patrolStreetName')") < source.indexOf('renderStreet(getPatrolStreetSnapshot())'));
+  assert.match(source, /releaseStreetResolver=startPatrolStreetResolver\(\)/);
+  assert.doesNotMatch(source, /showAddress\(savedAddress\)/);
+});
+test('mapa renderiza bairro no formato compartilhado do resolvedor', () => {
+  assert.match(source, /neighborhood\|\|neighbourhood/);
+  assert.match(source, /cadastro-current-street-change/);
+});

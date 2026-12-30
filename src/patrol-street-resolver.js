@@ -1,7 +1,10 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
+import { isStreetChangeConfirmed, normalizePatrolStreetName } from './patrol-road-change.js';
 
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=1000;
+const STREET_CHANGE_MIN_DISTANCE_METERS=35;
+let candidateStreet='',candidateNeighborhood='',candidateOrigin=null,candidateObservations=0;
 let leases=0, timer=null, unsubscribe=()=>{}, lastPosition=null, pending=null, generation=0;
 let snapshot=readSnapshot();
 
@@ -33,7 +36,21 @@ async function resolve(position){
       const response=await fetch(url,{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Consulta de endereço indisponível');
       const address=normalizeAddress(await response.json());
-      if(request===generation&&address.street)publish(address);
+      if(request!==generation||!address.street)return snapshot;
+      if(!snapshot.street||normalizePatrolStreetName(address.street)===normalizePatrolStreetName(snapshot.street)){
+        candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
+        if(address.street!==snapshot.street||address.neighborhood!==snapshot.neighborhood)publish(address);
+        return snapshot;
+      }
+      if(normalizePatrolStreetName(address.street)!==normalizePatrolStreetName(candidateStreet)){
+        candidateStreet=address.street;candidateNeighborhood=address.neighborhood;candidateOrigin={lat:Number(position.lat),lng:Number(position.lng)};candidateObservations=1;
+        return snapshot;
+      }
+      candidateObservations++;
+      if(isStreetChangeConfirmed(snapshot.street,address.street,candidateOrigin,position,candidateObservations,STREET_CHANGE_MIN_DISTANCE_METERS)){
+        publish({street:address.street,neighborhood:address.neighborhood||candidateNeighborhood});
+        candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
+      }
     }catch(error){console.warn('Não foi possível identificar a via atual:',error)}
     finally{pending=null}
     return snapshot;

@@ -13,7 +13,7 @@ test('histórico não importa nem coleta coordenadas GPS', () => {
 });
 
 test('histórico lê o nome da via exibido na aba Mapa', () => {
-  assert.match(mapSource, /cadastro-current-street-v1/);
+  assert.match(mapSource, /getPatrolStreetSnapshot/);
   assert.match(mapSource, /cadastro-current-street-change/);
   assert.match(moduleSource, /function currentStreet\(\)/);
 });

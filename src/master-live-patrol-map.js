@@ -26,12 +26,7 @@ function distanceMeters(a,b){
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   let map=null,marker=null,accuracyCircle=null,disposed=false,lastStreet='',lastPosition=null,followDevice=true;
-  let unsubscribeLocation=()=>{};
-  const releaseStreetResolver=startPatrolStreetResolver();
-  const handleStreetChange=event=>{const value=event.detail||getPatrolStreetSnapshot();const street=String(value.street||'').trim();const neighborhood=String(value.neighborhood||'').trim();streetName.textContent=(street||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent='S/N • '+(neighborhood?neighborhood.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO')};
-  window.addEventListener('cadastro-current-street-change',handleStreetChange);
-  const savedAddress=getPatrolStreetSnapshot();
-  if(savedAddress.street)showAddress(savedAddress);
+  let unsubscribeLocation=()=>{},releaseStreetResolver=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
       <div class="patrol-map-canvas" id="patrolLiveMap" role="application" aria-label="Mapa com a localização atual do dispositivo">
@@ -46,6 +41,16 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   const $=selector=>root.querySelector(selector);
   const streetName=$('#patrolStreetName'),streetNumber=$('#patrolStreetNumber'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
+  const renderStreet=({street,neighborhood,neighbourhood}={})=>{
+    lastStreet=String(street||'').trim();
+    streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
+    const area=String(neighborhood||neighbourhood||'').trim();
+    streetNumber.textContent='S/N • '+(area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO');
+  };
+  const handleStreetChange=event=>renderStreet(event.detail||getPatrolStreetSnapshot());
+  window.addEventListener('cadastro-current-street-change',handleStreetChange);
+  renderStreet(getPatrolStreetSnapshot());
+  releaseStreetResolver=startPatrolStreetResolver();
   const setGpsStatus=(state,label)=>{gpsStatus.dataset.state=state;gpsText.textContent=label};
   const updateFollowControl=()=>{
     const label=$('#patrolMapCenterLabel');
@@ -64,18 +69,6 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   };
   centerButton.addEventListener('click',centerOnPosition);
   updateFollowControl();
-  const showAddress=({street,number,neighbourhood}={})=>{
-    lastStreet=String(street||'').trim();
-    streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
-    const numberLabel=number?'Nº '+String(number).toLocaleUpperCase('pt-BR'):'S/N';
-    const neighbourhoodLabel=neighbourhood?String(neighbourhood).toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
-    streetNumber.textContent=numberLabel+' • '+neighbourhoodLabel;
-    if(lastStreet&&!/via não identificada/i.test(lastStreet)){
-      const value={street:lastStreet,neighbourhood:String(neighbourhood||''),updatedAt:Date.now()};
-      try{localStorage.setItem('cadastro-current-street-v1',JSON.stringify(value));}catch{}
-      window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:value}));
-    }
-  };
   const applyPosition=(position)=>{
     if(!map||disposed||!position)return;
     lastPosition=position;

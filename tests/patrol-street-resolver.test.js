@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { isStreetChangeConfirmed, distanceBetweenPositionsMeters } from '../src/patrol-road-change.js';
 
 const [history,resolver,map,migration,pkg,deployWorkflow]=await Promise.all([
  readFile(new URL('../src/patrol-history.js',import.meta.url),'utf8'),
@@ -32,6 +33,29 @@ test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
 test('pausa e finalização liberam o resolvedor compartilhado',()=>{
  assert.match(history,/stopPatrolStreetResolver\(\)/);
 });
-test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.51"/));
+test('versão incrementada',()=>assert.ok(pkg.includes('"version": "2.54.52"')));
 
 test('deploy Supabase aplica migration da coluna bairro',()=>assert.match(deployWorkflow,/20261229210000_patrol_road_neighborhood\.sql/));
+
+test('cruzar uma transversal não confirma mudança de rua sem deslocamento pela nova via',()=>{
+ assert.match(resolver,/STREET_CHANGE_MIN_DISTANCE_METERS=35/);
+ assert.match(resolver,/candidateObservations/);
+ assert.match(resolver,/isStreetChangeConfirmed\(snapshot\.street,address\.street,candidateOrigin,position,candidateObservations,STREET_CHANGE_MIN_DISTANCE_METERS\)/);
+});
+test('mudança real de via é confirmada após observações e deslocamento na nova rua',()=>{
+ assert.match(resolver,/candidateStreet=address\.street/);
+ assert.match(resolver,/candidateObservations\+\+/);
+ assert.match(resolver,/publish\(\{street:address\.street/);
+});
+
+test('transversal próxima não altera a via atual sem deslocamento consistente pela nova rua',()=>{
+ const intersection={lat:-22.32,lng:-49.07};
+ const nearCrossing={lat:-22.32,lng:-49.0699};
+ assert.ok(distanceBetweenPositionsMeters(intersection,nearCrossing)<35);
+ assert.equal(isStreetChangeConfirmed('Avenida Brasil','Rua da transversal',intersection,nearCrossing,2,35),false);
+ assert.equal(isStreetChangeConfirmed('Avenida Brasil','Rua da transversal',intersection,{lat:-22.32,lng:-49.0695},3,35),true);
+});
+test('permanecer na mesma rua não é tratado como mudança, mesmo com deslocamento',()=>{
+ assert.equal(isStreetChangeConfirmed('Avenida Brasil','AVENIDA BRASIL',null,null,1,35),true);
+ assert.equal(isStreetChangeConfirmed('Avenida Brasil','Rua Nova',null,{lat:-22.32,lng:-49.07},3,35),false);
+});
