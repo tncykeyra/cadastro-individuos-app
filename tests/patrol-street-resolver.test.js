@@ -55,6 +55,7 @@ test('GPS e geocodificação verificam a rua a cada cinco segundos e exigem perm
  assert.match(resolver,/REFRESH_INTERVAL_MS=5000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=5000/);
  assert.match(resolver,/candidateCount>=2/);assert.match(resolver,/normalizePatrolStreetName\(street\)===normalizePatrolStreetName\(candidateStreet\)/);
  assert.match(history,/RECORD_INTERVAL_MS=5000/);
+ assert.match(resolver,/candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0/);
 });
 test('rua atravessada rapidamente não é publicada, rua confirmada em duas leituras é publicada',()=>{
  assert.match(resolver,/candidateCount=1/);assert.match(resolver,/candidateCount\+\+/);assert.match(resolver,/if\(candidateCount>=2\)publish/);
