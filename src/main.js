@@ -1134,7 +1134,8 @@ function isWifiForPhotoPrefetch(){
 async function cacheCityCardThumbnail(path,url=''){
  const key=cardPhotoCacheKey(path,'thumb');
  if(!key||!path)return false;
- if(await readCachedPhoto(key,'card_thumbnails'))return true;
+ const existing=await readCachedPhoto(key,'card_thumbnails');
+ if(existing){const reduced=await makeCardThumbnail(existing);if(reduced!==existing)await writeCachedPhoto(key,reduced,'card_thumbnails');return true}
  // A galeria nativa pode já ter baixado a imagem original. Gera a miniatura localmente e evita uma segunda transferência.
  const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null;
  if(original){await writeCachedPhoto(key,await makeCardThumbnail(original),'card_thumbnails');return !!await readCachedPhoto(key,'card_thumbnails')}
