@@ -13,7 +13,7 @@ test('registro de patrulhamento verifica a rua a cada cinco segundos', () => {
 });
 
 test('pausar interrompe o temporizador e retomar reinicia a gravação', () => {
-  assert.match(history, /if\(paused\)\{if\(recorderTimer\)\{clearInterval\(recorderTimer\)/);
+  assert.match(history, /if\(paused\)\{void setPatrolLocationRecording\(false\);if\(recorderTimer\)\{clearInterval\(recorderTimer\)/);
   assert.match(history, /if\(!recorderTimer\)recorderTimer=setInterval\(\(\)=>void record\(\),RECORD_INTERVAL_MS\)/);
 });
 
