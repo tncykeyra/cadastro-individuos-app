@@ -55,7 +55,7 @@ test('GPS e geocodificação verificam a rua a cada cinco segundos e exigem perm
  assert.match(resolver,/REFRESH_INTERVAL_MS=5000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=5000/);
  assert.match(resolver,/candidateCount>=2/);assert.match(resolver,/normalizePatrolStreetName\(street\)===normalizePatrolStreetName\(candidateStreet\)/);
  assert.match(history,/RECORD_INTERVAL_MS=5000/);
- assert.match(resolver,/candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0/);
+ assert.match(resolver,/candidateStreet='';candidateNeighborhood='';candidateNeighborhoodCount=0;candidateCount=0;lastRequestAt=0/);
 });
 test('rua atravessada rapidamente não é publicada, rua confirmada em duas leituras é publicada',()=>{
  assert.match(resolver,/candidateCount=1/);assert.match(resolver,/candidateCount\+\+/);assert.match(resolver,/if\(candidateCount>=2\)publish/);
@@ -72,4 +72,12 @@ test('bairro e rua exigem confirmação estável antes de alterar o snapshot',()
  assert.match(resolver,/candidateNeighborhoodCount>=2/);
  assert.match(resolver,/confirmedNeighborhood/);
  assert.match(resolver,/if\(next\.street===snapshot\.street&&next\.neighborhood===snapshot\.neighborhood/);
+});
+
+test('grava somente mudanças relevantes de rua, bairro ou referência',()=>{
+ assert.match(history,/const signature=\[street,neighborhood,reference\]\.join\('\|'\)/);
+ assert.match(history,/hasPatrolStreetChanged\(lastRecordedStreet,signature\)/);
+ assert.match(history,/reference:reference\.slice\(0,300\)\|\|null/);
+ assert.match(history,/\[point\.street,point\.neighborhood,point\.reference\?/);
+ assert.match(resolver,/next\.street===snapshot\.street&&next\.neighborhood===snapshot\.neighborhood&&next\.reference===snapshot\.reference/);
 });
