@@ -1,4 +1,6 @@
-const normalizeStreet=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim();
+export function normalizePatrolStreetName(value){
+  return String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();
+}
 
 export function distanceBetweenPositionsMeters(a,b){
   if(!a||!b)return 0;
@@ -13,6 +15,6 @@ export function distanceBetweenPositionsMeters(a,b){
 export function isStreetChangeConfirmed(currentStreet,nextStreet,origin,position,observations=1,minDistanceMeters=35){
   const next=String(nextStreet||'').trim();
   if(!next)return false;
-  if(!String(currentStreet||'').trim()||normalizeStreet(currentStreet)===normalizeStreet(next))return true;
+  if(!String(currentStreet||'').trim()||normalizePatrolStreetName(currentStreet)===normalizePatrolStreetName(next))return true;
   return Boolean(origin&&position&&observations>=2&&distanceBetweenPositionsMeters(origin,position)>=minDistanceMeters);
 }
