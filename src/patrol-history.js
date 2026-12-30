@@ -137,7 +137,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    lines.push('',`Turno: ${time(session.started_at)} — ${session.ended_at?time(session.ended_at):'em andamento'} (${session.status})`);
    for(const point of session.points)lines.push(`${clock(point.recorded_at)} | ${[point.street,point.neighborhood].filter(Boolean).join(' • ')}`);
   }
-  const content=lines.join('\\n');
+  const content=lines.join('\n');
   try{
    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(content);
    else{const area=document.createElement('textarea');area.value=content;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('A cópia não foi autorizada pelo navegador.')}
