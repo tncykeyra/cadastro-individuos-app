@@ -1,6 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {enqueuePatrolEvent,getPendingPatrolEvents,acknowledgePatrolEvents,createPatrolEventId} from '../src/patrol-event-queue.js';import {syncPendingPatrolEvents,buildPatrolRoadEntry} from '../src/patrol-background-sync.js';
 function storage(){const map=new Map();return{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)}}
-function fakeClient(){const rows=new Map();return{rows,from(table){assert.equal(table,'patrol_road_entries');return{select:()=>({eq:(_key,session)=>({order:()=>({limit:async()=>({data:[...rows.values()].filter(row=>row.session_id===session).sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at)).slice(0,1).map(row=>({street:row.street})),error:null})})}),upsert:async(payload,opts)=>{assert.equal(opts.onConflict,'session_id,source_event_id');assert.equal(opts.ignoreDuplicates,true);const key=payload.session_id+'|'+payload.source_event_id;if(!rows.has(key))rows.set(key,payload);return{error:null}}}}}}
+function fakeClient(){
+ const rows=new Map();
+ return {rows,from(table){
+  assert.equal(table,'patrol_road_entries');
+  return {
+   select:()=>({eq:(_key,session)=>({order:()=>({limit:async()=>({data:[...rows.values()].filter(row=>row.session_id===session).sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at)).slice(0,1).map(row=>({street:row.street})),error:null})})}),
+   upsert:async(payload,opts)=>{assert.equal(opts.onConflict,'session_id,source_event_id');assert.equal(opts.ignoreDuplicates,true);const key=payload.session_id+'|'+payload.source_event_id;if(!rows.has(key))rows.set(key,payload);return{error:null}}
+  };
+ }};
+}
 const event={lat:-22.6,lng:-48.8,accuracy:5,timestamp:1798624800000,eventId:'gps-test-1',sessionId:'s1'};
 test('ID de evento é estável e não contém coordenadas',()=>{assert.equal(createPatrolEventId(event),'gps-'+event.timestamp);assert.doesNotMatch(createPatrolEventId(event),/22\.6|48\.8/)});
 test('fila local PWA persiste, deduplica e confirma somente IDs sincronizados',()=>{const s=storage();assert.equal(enqueuePatrolEvent(event,s),true);assert.equal(enqueuePatrolEvent(event,s),true);assert.equal(getPendingPatrolEvents(s).length,1);acknowledgePatrolEvents([event.eventId],s);assert.equal(getPendingPatrolEvents(s).length,0)});
