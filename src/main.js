@@ -740,7 +740,7 @@ async function makeCardThumbnail(blob){
  try{
   if(!('createImageBitmap' in window)||!('OffscreenCanvas' in window))return blob;
   const bitmap=await createImageBitmap(blob),max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
-  if(scale>=1&&blob.size<90*1024){bitmap.close();return blob}
+  if(scale>=1&&(blob.type==='image/webp'||blob.size<90*1024)){bitmap.close();return blob}
   const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
   const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
   return await canvas.convertToBlob({type:'image/webp',quality:.68})
@@ -877,7 +877,8 @@ async function galleryPhotoUrls(paths,{thumbnail=false}={}){
     if(thumbnail){
       const original=await readCachedPhoto(userId+':'+path);
       if(original){
-        await writeCachedPhoto(key,original,'card_thumbnails');
+        const reduced=await makeCardThumbnail(original);
+        await writeCachedPhoto(key,reduced,'card_thumbnails');
         const saved=await readCachedPhoto(key,'card_thumbnails');
         if(saved){const objectUrl=URL.createObjectURL(saved);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
       }
@@ -890,8 +891,8 @@ async function galleryPhotoUrls(paths,{thumbnail=false}={}){
       return;
     }
     const external=externalPhotoUrl(path);if(external){
-      if(!Capacitor.isNativePlatform()){urls.set(path,external);return}
-      try{const response=await fetch(external,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');await writeCachedPhoto(key,blob);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao carregar imagem externa no Android:',error)}
+      if(!Capacitor.isNativePlatform()&&!thumbnail){urls.set(path,external);return}
+      try{const response=await fetch(external,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const receivedBlob=await response.blob();if(!receivedBlob.size||!receivedBlob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');const blob=thumbnail?await makeCardThumbnail(receivedBlob):receivedBlob;await writeCachedPhoto(key,blob,storeName);const objectUrl=URL.createObjectURL(blob);photoUrls.set(key,objectUrl);urls.set(path,objectUrl)}catch(error){console.warn('Falha ao carregar imagem externa no Android:',error)}
       return
     }
     const driveId=drivePhotoId(path);if(driveId)drivePending.push({path,id:driveId});else pending.push(path)
@@ -903,8 +904,9 @@ async function galleryPhotoUrls(paths,{thumbnail=false}={}){
         const variant=thumbnail?'&thumb=1':'';
         const response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(id)+variant,{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'});
         if(!response.ok)throw new Error('Google Drive respondeu HTTP '+response.status);
-        const blob=await response.blob();
-        if(!blob.size||!blob.type.startsWith('image/'))throw new Error('O arquivo do Google Drive não retornou uma imagem válida.');
+        const receivedBlob=await response.blob();
+        if(!receivedBlob.size||!receivedBlob.type.startsWith('image/'))throw new Error('O arquivo do Google Drive não retornou uma imagem válida.');
+        const blob=thumbnail?await makeCardThumbnail(receivedBlob):receivedBlob;
         const key=thumbnail?cardPhotoCacheKey(path,'thumb'):userId+':'+path;
         const storeName=thumbnail?'card_thumbnails':'photos';
         await writeCachedPhoto(key,blob,storeName);
@@ -924,7 +926,29 @@ async function galleryPhotoUrls(paths,{thumbnail=false}={}){
         return
       }
       const signedByPath=new Map((data||[]).map((item,index)=>[String(item.path||batch[index]),item.error?'':item.signedUrl||'']));
-      await Promise.all(batch.map(async path=>{const url=signedByPath.get(path)||'';if(!url)return;const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);if(Capacitor.isNativePlatform()&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(path,url)}))
+      await Promise.all(batch.map(async path=>{
+        const url=signedByPath.get(path)||'';if(!url)return;
+        if(thumbnail){
+          const key=cardPhotoCacheKey(path,'thumb');
+          try{
+            const response=await fetch(url,{mode:'cors',cache:'force-cache'});
+            if(!response.ok)throw new Error('HTTP '+response.status);
+            const receivedBlob=await response.blob();
+            if(!receivedBlob.size||!receivedBlob.type.startsWith('image/'))throw new Error('Resposta não é uma imagem');
+            const blob=await makeCardThumbnail(receivedBlob);
+            await writeCachedPhoto(key,blob,'card_thumbnails');
+            const saved=await readCachedPhoto(key,'card_thumbnails');
+            const objectUrl=URL.createObjectURL(saved||blob);
+            photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);
+          }catch(error){
+            console.warn('Não foi possível criar a miniatura da foto privada; será exibido o original.',error);
+            urls.set(path,url);
+          }
+          return;
+        }
+        const key=userId+':'+path;urls.set(path,url);photoUrls.set(key,url);photoUrlExpiresAt.set(key,Date.now()+3500*1000);
+        if(Capacitor.isNativePlatform()&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(path,url)
+      }))
     }))
   }
   return urls
@@ -1111,7 +1135,7 @@ async function cacheCityCardThumbnail(path,url=''){
  if(await readCachedPhoto(key,'card_thumbnails'))return true;
  // A galeria nativa pode já ter baixado a imagem original. Gera a miniatura localmente e evita uma segunda transferência.
  const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null;
- if(original){await writeCachedPhoto(key,original,'card_thumbnails');return !!await readCachedPhoto(key,'card_thumbnails')}
+ if(original){await writeCachedPhoto(key,await makeCardThumbnail(original),'card_thumbnails');return !!await readCachedPhoto(key,'card_thumbnails')}
  if(!isWifiForPhotoPrefetch())return false;
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return !!await readCachedPhoto(key,'card_thumbnails')}
  const pending=(async()=>{
@@ -1135,8 +1159,9 @@ async function cacheCityCardThumbnail(path,url=''){
     response=await fetch(downloadUrl,{mode:'cors',cache:'force-cache'});
    }
    if(!response.ok)throw new Error('Servidor retornou HTTP '+response.status);
-   const blob=await response.blob();
-   if(!blob.size||!blob.type.startsWith('image/')||blob.type==='image/svg+xml')throw new Error('O arquivo recebido não é uma imagem válida.');
+   const receivedBlob=await response.blob();
+   if(!receivedBlob.size||!receivedBlob.type.startsWith('image/')||receivedBlob.type==='image/svg+xml')throw new Error('O arquivo recebido não é uma imagem válida.');
+   const blob=await makeCardThumbnail(receivedBlob);
    await writeCachedPhoto(key,blob,'card_thumbnails');
    return !!await readCachedPhoto(key,'card_thumbnails');
   }catch(error){console.warn('Falha ao baixar miniatura do cadastro.',{path,error});return false}
