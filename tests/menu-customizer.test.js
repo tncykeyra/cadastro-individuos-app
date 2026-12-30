@@ -139,11 +139,11 @@ test('falha na segunda gravação restaura as duas preferências anteriores',()=
   assert.equal(values.get('bottom'),'["people"]');
 });
 
-test('seis atalhos são aceitos e persistem no rodapé',()=>{
+test('seis atalhos são aceitos por padrão e persistem no rodapé',()=>{
   const valid=new Set(['people','vehicles','service','patrolMap','warrants','senatran']);
   const storage=createStorage();
   const bottom=['people','vehicles','service','patrolMap','warrants','senatran'];
-  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom,validIds:valid,maxBottomItems:6});
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom,validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),bottom);
 });
 test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
@@ -159,3 +159,5 @@ test('editor visual permite seis atalhos e bloqueia o sétimo com mensagem clara
   assert.match(main,/bottom\.length\+'\/6 atalhos'/);
   assert.match(main,/comporta até 6 atalhos/);
 });
+
+test('limite padrão de atalhos do rodapé é seis',()=>assert.match(readFileSyncMenuPreferences,/maxBottomItems=6/));
