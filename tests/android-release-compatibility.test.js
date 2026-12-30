@@ -31,11 +31,11 @@ test('APK só passa pela validação com o mesmo certificado da release 2.54.67'
   assert.match(workflow, /EXPECTED_VERSION_NAME/);
 });
 
-test('transformações de fotos não substituem a URL original da ficha nem criam cache público', () => {
-  assert.match(source, /getOptimizedCardPhotoUrl/);
-  assert.match(source, /fallback_url=originalUrl/);
-  assert.match(source, /rememberCardPhotoFallback/);
-  assert.match(source, /clearCardPhotoUrlCache\(oldUserId\)/);
-  assert.match(source, /createSignedUrl\(source,3600\)/);
+test('APK mantém a identidade de atualização e o carregamento de fotos sem alterar a segurança', () => {
+  assert.match(source, /cacheLoadedCardThumbnail/);
+  assert.match(source, /cardPhotoCacheKey\(path,'thumb'\)/);
+  assert.match(source, /writeCachedPhoto\(key,blob,'card_thumbnails'\)/);
+  assert.match(source, /createSignedUrls\(batch,3600\)/);
   assert.match(source, /const legacyTable=entity==='people'\?'person_photos':'vehicle_photos'/);
+  assert.doesNotMatch(source, /getPublicUrl\(/);
 });
