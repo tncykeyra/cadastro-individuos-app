@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { fetchPrivateDriveCardThumbnail } from "../_shared/drive-thumbnail.js";
 
 const REDIRECT_URI = "https://etvxrzjtnhuefxeirkxf.supabase.co/functions/v1/backup-drive/oauth/callback";
 const APP_RETURN = "https://tncykeyra.github.io/cadastro-individuos-app/?drive=connected#";
@@ -89,17 +90,31 @@ async function digest(bytes: Uint8Array) {
   const value = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(value)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function uploadDriveFile(accessToken: string, folderId: string, name: string, mime: string, bytes: Uint8Array) {
+async function uploadDriveFile(accessToken: string, folderId: string, name: string, mime: string, bytes: Uint8Array, appProperties: Record<string, string> = {}) {
   const boundary = "cadastro-drive-" + crypto.randomUUID();
-  const metadata = JSON.stringify({ name, mimeType: mime, parents: [folderId] });
+  const metadataPayload: Record<string, unknown> = { name, mimeType: mime, parents: [folderId] };
+  if (Object.keys(appProperties).length) metadataPayload.appProperties = appProperties;
+  const metadata = JSON.stringify(metadataPayload);
   const prefix = new TextEncoder().encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
   const suffix = new TextEncoder().encode(`\r\n--${boundary}--`);
   const body = new Uint8Array(prefix.length + bytes.length + suffix.length);
   body.set(prefix); body.set(bytes, prefix.length); body.set(suffix, prefix.length + bytes.length);
-  const response = await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size", accessToken, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+  const response = await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,appProperties", accessToken, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
   const file = await response.json();
   if (!response.ok || !file.id) throw new Error("Falha ao copiar uma foto para o Drive.");
   return String(file.id);
+}
+async function attachDriveCardThumbnail(accessToken: string, originalFileId: string, thumbnailFileId: string) {
+  const result = await driveFetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(originalFileId)}?fields=id,appProperties`,
+    accessToken,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appProperties: { cadastroCardThumbnailId: thumbnailFileId, cadastroCardThumbnailVersion: "2" } }),
+    },
+  );
+  if (!result.ok) throw new Error("Não foi possível vincular a miniatura privada ao arquivo original.");
 }
 async function deleteDriveFile(accessToken: string, fileId: string) {
   await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, accessToken, { method: "DELETE" });
@@ -958,48 +973,27 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
       if (!allowed) return response({ error: "Foto não disponível para este usuário." }, 403, origin);
       const { accessToken } = await driveCredentials(actor.admin);
 
-      // A listagem solicita uma miniatura privada da API do Drive. A ficha completa
-      // continua usando alt=media. O mesmo vínculo/RLS acima autoriza ambas as variantes.
+      // A listagem solicita uma miniatura privada do próprio Drive. Novos envios
+      // usam um arquivo WebP de 960 px no Drive; fotos antigas usam thumbnailLink
+      // com ampliação de melhor esforço. Esta variante nunca baixa o original.
       if (url.searchParams.get("thumb") === "1") {
-        try {
-          const metadataResponse = await driveFetch(
-            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=thumbnailLink`,
-            accessToken,
-          );
-          if (metadataResponse.ok) {
-            const metadata = await metadataResponse.json().catch(() => ({}));
-            const thumbnailLink = typeof metadata.thumbnailLink === "string" ? metadata.thumbnailLink : "";
-            if (thumbnailLink) {
-              const thumbnailUrl = new URL(thumbnailLink);
-              const thumbnailHost = thumbnailUrl.hostname.toLowerCase();
-              const allowedThumbnailHost = thumbnailUrl.protocol === "https:" &&
-                (thumbnailHost === "lh3.googleusercontent.com" || thumbnailHost.endsWith(".googleusercontent.com"));
-              if (allowedThumbnailHost) {
-                const thumbnailResponse = await driveFetch(thumbnailUrl.toString(), accessToken);
-                const thumbnailType = (thumbnailResponse.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
-                const declaredSize = Number(thumbnailResponse.headers.get("Content-Length") || 0);
-                if (thumbnailResponse.ok && thumbnailType.startsWith("image/") &&
-                    thumbnailType !== "image/svg+xml" && (!declaredSize || declaredSize <= 2 * 1024 * 1024)) {
-                  const thumbnailBytes = new Uint8Array(await thumbnailResponse.arrayBuffer());
-                  if (thumbnailBytes.length > 0 && thumbnailBytes.length <= 2 * 1024 * 1024) {
-                    const headers = new Headers({
-                      "Cache-Control": "private, no-store",
-                      "X-Content-Type-Options": "nosniff",
-                      "Content-Type": thumbnailType,
-                      "Content-Length": String(thumbnailBytes.length),
-                      "Vary": "Origin, Authorization",
-                      "X-Photo-Variant": "thumbnail",
-                    });
-                    if (ALLOWED_ORIGINS.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
-                    return new Response(thumbnailBytes, { status: 200, headers });
-                  }
-                }
-              }
-            }
-          }
-        } catch {
-          // Some Drive files have no thumbnailLink. Fall through to the original.
+        const thumbnail = await fetchPrivateDriveCardThumbnail({ fileId, accessToken, driveFetch });
+        if (!thumbnail) return response({ error: "Miniatura não disponível." }, 404, origin);
+        const headers = new Headers({
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Type": thumbnail.contentType,
+          "Content-Length": String(thumbnail.bytes.length),
+          "Vary": "Origin, Authorization",
+          "X-Photo-Variant": "thumbnail",
+          "X-Photo-Thumbnail-Version": thumbnail.version || "drive-preview",
+          "X-Photo-Thumbnail-Source": thumbnail.source,
+        });
+        if (ALLOWED_ORIGINS.has(origin)) {
+          headers.set("Access-Control-Allow-Origin", origin);
+          headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type");
         }
+        return new Response(thumbnail.bytes, { status: 200, headers });
       }
 
       const file = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, accessToken);
@@ -1021,6 +1015,27 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
       const { folderId, accessToken } = await driveCredentials(actor.admin);
       const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const fileId = await uploadDriveFile(accessToken, folderId, `${entity}-${entityId}-${crypto.randomUUID()}.${ext}`, file.type, new Uint8Array(await file.arrayBuffer()));
+      const cardThumbnail = form.get("thumbnail");
+      if (cardThumbnail instanceof File &&
+          ["image/webp", "image/jpeg", "image/png"].includes(cardThumbnail.type) &&
+          cardThumbnail.size > 0 && cardThumbnail.size <= 2 * 1024 * 1024) {
+        let thumbnailFileId = "";
+        try {
+          thumbnailFileId = await uploadDriveFile(
+            accessToken,
+            folderId,
+            `cadastro-card-thumbnail-${crypto.randomUUID()}.webp`,
+            cardThumbnail.type,
+            new Uint8Array(await cardThumbnail.arrayBuffer()),
+            { cadastroCardThumbnailOf: fileId, cadastroCardThumbnailVersion: "2" },
+          );
+          await attachDriveCardThumbnail(accessToken, fileId, thumbnailFileId);
+        } catch {
+          if (thumbnailFileId) await deleteDriveFile(accessToken, thumbnailFileId).catch(() => undefined);
+          // The original upload remains valid; Drive's built-in thumbnailLink
+          // continues to serve legacy clients and browsers without canvas support.
+        }
+      }
       const { data: coverRows, error: coverError } = await actor.client.from("record_photos").select("id").eq("entity", entity).eq("entity_id", entityId).eq("is_cover", true).limit(1);
       if (coverError) { await deleteDriveFile(await driveCredentials(actor.admin).then((x) => x.accessToken), fileId); return response({ error: "Não foi possível verificar a foto de capa." }, 500, origin); }
       const forceCover = form.get("force_cover") === "true";
