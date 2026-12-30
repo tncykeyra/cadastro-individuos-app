@@ -14,20 +14,14 @@ const time=value=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short
 const clock=value=>value?new Date(value).toLocaleTimeString('pt-BR'): '—';
 function read(key,fallback=null){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function write(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value))}catch{}}
-function currentStreet(){
- const saved=read(STREET_KEY);
- if(saved&&String(saved.street||'').trim())return String(saved.street).trim();
- const node=document.querySelector('#nearbyStreet');
- const value=String(node?.textContent||'').trim();
- return value&&!/aguardando|buscando|gps ativo|identificando|não foi possível|não disponível/i.test(value)?value:'';
-}
+function currentStreet(){const saved=read(STREET_KEY);return String(saved?.street||'').trim();}
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
  let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,entries=[];
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
- <header class="patrol-history-header"><div><p class="patrol-history-eyebrow">REGISTRO DE VIAS E HORÁRIOS</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">Registra o nome da via exibido na aba Mapa, a cada 30 segundos. Não coleta nem armazena coordenadas GPS.</p></div><span class="patrol-history-status" id="patrolShiftStatus">ENCERRADO</span></header>
+ <header class="patrol-history-header"><div><p class="patrol-history-eyebrow">REGISTRO DE VIAS E HORÁRIOS</p><h2>Histórico de patrulhamento</h2><p class="patrol-history-subtitle">Identifica rua e bairro pelo GPS, independentemente da aba aberta. Salva somente via, bairro e horário.</p></div><span class="patrol-history-status" id="patrolShiftStatus">ENCERRADO</span></header>
  <div class="patrol-history-controls"><button class="patrol-history-start" id="patrolStart" type="button">▶ INICIAR</button><button class="patrol-history-stop" id="patrolPause" type="button" disabled>Ⅱ PAUSAR</button><button class="patrol-history-stop" id="patrolFinish" type="button" disabled>■ FINALIZAR</button></div>
  <div class="patrol-history-feedback" id="patrolFeedback" role="status" aria-live="polite">Registro parado. Toque em Iniciar para começar.</div>
  <div class="patrol-history-stats"><article><small>Início do turno</small><strong id="patrolStartedAt">—</strong></article><article><small>Registros</small><strong id="patrolPointCount">0</strong></article><article><small>Tempo restante</small><strong id="patrolRemaining">12h</strong></article></div>
@@ -118,10 +112,10 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>{void refreshPatrolStreet().then(()=>record())},RECORD_INTERVAL_MS);say('Registro retomado. Primeira leitura solicitada; próximas em 30 segundos.','success')}
+  else{startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);say('Registro retomado. Primeira leitura solicitada; próximas em 30 segundos.','success')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());
- if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>{void refreshPatrolStreet().then(()=>record())},RECORD_INTERVAL_MS);}
+ if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(()=>record());if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS);}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();
  const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
