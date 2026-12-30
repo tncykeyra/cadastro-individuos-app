@@ -55,7 +55,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
     streetReference.hidden=!landmark;
     streetReference.textContent=landmark?'PRÓXIMO A '+landmark.toLocaleUpperCase('pt-BR'):'';
     const lat=Number(referenceLat),lng=Number(referenceLng);
-    if(map&&landmark&&Number.isFinite(lat)&&Number.isFinite(lng)){
+    if(map&&landmark&&referenceLat!==null&&referenceLat!==undefined&&referenceLng!==null&&referenceLng!==undefined&&Number.isFinite(lat)&&Number.isFinite(lng)){
       if(!referenceMarker)referenceMarker=window.L.marker([lat,lng],{title:'Ponto de referência: '+landmark}).addTo(map);
       else referenceMarker.setLatLng([lat,lng]);
       referenceMarker.bindPopup('<strong>'+landmark.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</strong>');
