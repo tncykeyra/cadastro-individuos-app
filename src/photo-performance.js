@@ -125,6 +125,13 @@ export function rememberCardPhotoFallback({
   return true;
 }
 
+export function isCardPhotoUrlTransformed({ userId, path, url }) {
+  const key = cacheKey(userId, path);
+  if (!key || !url) return false;
+  const cached = signedPhotoUrls.get(key);
+  return Boolean(cached?.transformed && cached.url === url);
+}
+
 export function clearCardPhotoUrlCache(userId) {
   if (!userId) return;
   const owner = String(userId);
