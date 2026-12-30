@@ -4,7 +4,7 @@ const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
-const RECORD_INTERVAL_MS=1000;
+const RECORD_INTERVAL_MS=5000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
 let recorderTimer=null;
@@ -66,7 +66,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    head.append(title,del);
    const meta=document.createElement('p');meta.textContent=(points?.length||0)+' registro(s) • '+session.status;
    const ol=document.createElement('ol');ol.className='patrol-history-points';
-   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood].filter(Boolean).join(' • ');li.append(t,via);ol.append(li)}
+   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood].filter(Boolean).join(' — ');li.append(t,via);ol.append(li)}
    card.append(head,meta,ol);list.append(card);
   }
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
@@ -121,7 +121,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada segundo.','success')}
+  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
