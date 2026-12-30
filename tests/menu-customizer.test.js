@@ -100,31 +100,31 @@ function createStorage(initial={}){
 }
 
 test('adicionar qualquer item ao rodapé e salvar persiste a escolha após reabrir',()=>{
-  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","patrolMap"]'});
-  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','service','patrolMap'],validIds:valid});
-  assert.deepEqual(saved.bottom,['people','vehicles','service','patrolMap']);
-  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','service','patrolMap']);
+  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','senatran','patrolMap'],validIds:valid});
+  assert.deepEqual(saved.bottom,['people','vehicles','senatran','patrolMap']);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','senatran','patrolMap']);
 });
 
 test('remover qualquer item do rodapé e salvar persiste a remoção após recarregar',()=>{
-  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","service","patrolMap"]'});
   saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','patrolMap'],validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','patrolMap']);
 });
 
 test('salvar outros itens personalizáveis mantém a ordem e a escolha persistidas',()=>{
-  const valid=new Set(['dashboard','people','vehicles','service','patrolMap','warrants']);
+  const valid=new Set(['dashboard','people','vehicles','senatran','patrolMap','warrants']);
   const storage=createStorage();
-  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['warrants','service','people'],validIds:valid});
-  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['warrants','service','people']);
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['warrants','senatran','people'],validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['warrants','senatran','people']);
 });
 
 test('preferências antigas válidas continuam carregando e IDs duplicados ou removidos são saneados',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const valid=new Set(['people','vehicles','senatran','patrolMap']);
   const storage=createStorage({bottom:'["people","service","service","legacy-item"]'});
-  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','service']);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','senatran']);
 });
 
 test('falha na segunda gravação restaura as duas preferências anteriores',()=>{
@@ -141,16 +141,16 @@ test('falha na segunda gravação restaura as duas preferências anteriores',()=
 });
 
 test('seis atalhos são aceitos por padrão e persistem no rodapé',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap','warrants','senatran']);
+  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','lencoisMaps']);
   const storage=createStorage();
-  const bottom=['people','vehicles','service','patrolMap','warrants','senatran'];
+  const bottom=['people','vehicles','senatran','patrolMap','warrants','lencoisMaps'];
   saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom,validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),bottom);
 });
 test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap','warrants','senatran','dashboard']);
+  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','senatran','dashboard']);
   const storage=createStorage({side:'["people"]',bottom:'["people","vehicles"]'});
-  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','service','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','senatran','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
 });
 
