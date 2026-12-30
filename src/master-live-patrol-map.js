@@ -36,7 +36,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{};
   const releaseStreetResolver=startPatrolStreetResolver();
-  const handleStreetChange=event=>showAddress(event.detail||getPatrolStreetSnapshot());
+  const handleStreetChange=event=>{const value=event.detail||getPatrolStreetSnapshot();const street=String(value.street||'').trim();const neighborhood=String(value.neighborhood||'').trim();streetName.textContent=(street||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent='S/N • '+(neighborhood?neighborhood.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO')};
   window.addEventListener('cadastro-current-street-change',handleStreetChange);
   const savedAddress=getPatrolStreetSnapshot();
   if(savedAddress.street)showAddress(savedAddress);
