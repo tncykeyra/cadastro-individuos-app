@@ -41,7 +41,9 @@ jobs:
             supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql \
             supabase/migrations/20261230071918_patrol_road_reference_column.sql \
             supabase/migrations/20261230130000_patrol_reference_text_update_policy.sql \
-            supabase/migrations/20261230150000_patrol_background_event_dedup.sql; do
+            supabase/migrations/20261230150000_patrol_background_event_dedup.sql \
+            supabase/migrations/20261230170000_harden_cron_acl_and_patrol_city_indexes.sql \
+            supabase/migrations/20261230180000_restrict_warrant_document_city_scope.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \
