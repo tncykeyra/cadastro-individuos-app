@@ -1,4 +1,5 @@
 import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation } from './patrol-location.js';
+import { isStreetChangeConfirmed } from './patrol-road-change.js';
 
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=1000;
@@ -19,16 +20,6 @@ function publish(value){
   window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:snapshot}));
 }
 function normalizeStreetName(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim()}
-function distanceMeters(a,b){
-  const rad=v=>v*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lng-a.lng);
-  const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
-  return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
-}
-export function isConfirmedStreetChange(currentStreet,nextStreet,origin,position,observations=1){
-  if(!String(nextStreet||'').trim())return false;
-  if(!String(currentStreet||'').trim()||normalizeStreetName(currentStreet)===normalizeStreetName(nextStreet))return true;
-  return Boolean(origin&&position&&observations>=2&&distanceMeters(origin,position)>=STREET_CHANGE_MIN_DISTANCE_METERS);
-}
 function normalizeAddress(data){
   const a=data?.address||{};
   return {
@@ -57,7 +48,7 @@ async function resolve(position){
         return snapshot;
       }
       candidateObservations++;
-      if(isConfirmedStreetChange(snapshot.street,address.street,candidateOrigin,position,candidateObservations)){
+      if(isStreetChangeConfirmed(snapshot.street,address.street,candidateOrigin,position,candidateObservations,STREET_CHANGE_MIN_DISTANCE_METERS)){
         publish({street:address.street,neighborhood:address.neighborhood||candidateNeighborhood});
         candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
       }
