@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [main, list, edgeFunction, styles] = await Promise.all([
+const [main, list, edgeFunction, styles, thumbnailHelper] = await Promise.all([
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/backup-drive/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/RecordsList.jsx.css', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/functions/_shared/drive-thumbnail.js', import.meta.url), 'utf8'),
 ]);
 
 test('miniaturas de cards têm resolução para cards de até 290 CSS px em telas de alta densidade', () => {
@@ -36,8 +37,9 @@ test('a cópia de miniatura é armazenada no Google Drive e vinculada ao origina
   assert.match(edgeFunction, /cadastroCardThumbnailId: thumbnailFileId/);
   assert.match(edgeFunction, /cadastroCardThumbnailVersion: "2"/);
   assert.match(edgeFunction, /method: "PATCH"/);
-  assert.match(edgeFunction, /thumbnailMetadata\.appProperties\?\.cadastroCardThumbnailOf/);
-  assert.match(edgeFunction, /thumbnailId.*\?alt=media|customThumbnailId.*\?alt=media/);
+  assert.match(thumbnailHelper, /thumbnailMetadata\?\.appProperties\?\.cadastroCardThumbnailOf/);
+  assert.match(thumbnailHelper, /encodeURIComponent\(customThumbnailId\)[\s\S]*?\?alt=media/);
+  assert.match(thumbnailHelper, /getDriveThumbnailCandidates/);
   assert.doesNotMatch(edgeFunction, /people-photos[^\n]{0,100}\.getPublicUrl/);
 });
 
