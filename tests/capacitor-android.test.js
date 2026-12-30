@@ -148,7 +148,7 @@ test('fotos de indivíduos no APK ficam em cache persistente e são lidas antes 
   assert.match(main, /createObjectStore\('card_thumbnails'/);
   assert.match(main, /navigator\.storage\?\.persist/);
   assert.match(main, /async function readCachedPhoto\(key,storeName='photos'\)/);
-  assert.match(main, /const cached=await readCachedPhoto\(key\);[\s\S]*?if\(cached\)\{const objectUrl=URL\.createObjectURL\(cached\)/);
+  assert.match(main, /const cached=await readCachedPhoto\(key,storeName\);[\s\S]*?if\(cached\)\{const objectUrl=URL\.createObjectURL\(cached\)/);
   assert.match(main, /if\(!navigator\.onLine\)[\s\S]*?readCachedPhoto\(cardKey,'card_thumbnails'\)/);
   assert.match(main, /await writeCachedPhoto\(key,blob\)/);
   assert.match(main, /image\.dataset\.cachePhotoPath\)void cacheDisplayedPhoto\(image\.dataset\.cachePhotoPath,image\.currentSrc\|\|image\.src\)/);
