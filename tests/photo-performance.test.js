@@ -25,7 +25,7 @@ test('cache legado e cópias de originais passam pelo redimensionador WebP', () 
   assert.match(main, /writeCachedPhoto\(key,await makeCardThumbnail\(original\),'card_thumbnails'\)/);
   assert.match(main, /const blob=thumbnail\?await makeCardThumbnail\(receivedBlob\):receivedBlob/);
   assert.match(main, /const reduced=await makeCardThumbnail\(cached\)/);
-  assert.match(main, /blob\.type==='image\\/webp'/);
+  assert.ok(main.includes("blob.type==='image/webp'"));
   assert.match(main, /const max=480/);
 });
 
