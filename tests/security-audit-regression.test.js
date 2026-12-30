@@ -15,3 +15,12 @@ test('índices de cidade do patrulhamento são criados sem alterar RLS ou dados'
   assert.match(migration, /create index if not exists patrol_sessions_city_id_idx[\s\S]*on public\.patrol_sessions\(city_id\)/i);
   assert.doesNotMatch(migration, /drop policy|create policy|delete from|truncate|latitude|longitude|reference_latitude|reference_longitude/i);
 });
+
+
+test('documentos de mandados exigem escopo de cidade como política RLS restritiva', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261230180000_restrict_warrant_document_city_scope.sql', import.meta.url), 'utf8');
+  assert.match(migration, /as restrictive for all to authenticated/i);
+  assert.match(migration, /using \(public\.can_access_city\(city_id\)\)/i);
+  assert.match(migration, /with check \(public\.can_access_city\(city_id\)\)/i);
+  assert.match(migration, /public\.is_admin\(\)[\s\S]*public\.can_use_app\(\)/i);
+});
