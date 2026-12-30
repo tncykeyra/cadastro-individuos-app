@@ -9,13 +9,13 @@ const migration = await readFile(new URL('../supabase/migrations/20261229190000_
 
 test('histórico não importa nem coleta coordenadas GPS', () => {
   assert.doesNotMatch(moduleSource, /navigator\.geolocation|latitude|longitude|accuracy_m|startPatrolLocation|subscribePatrolLocation/);
-  assert.match(moduleSource, /cadastro-current-street-v1/);
+  assert.match(moduleSource, /getPatrolStreetSnapshot/);
 });
 
 test('histórico lê o nome da via exibido na aba Mapa', () => {
   assert.match(mapSource, /getPatrolStreetSnapshot/);
   assert.match(mapSource, /cadastro-current-street-change/);
-  assert.match(moduleSource, /function currentStreet\(\)/);
+  assert.match(moduleSource, /hasPatrolStreetChanged/);
 });
 
 test('histórico exige início manual e permite pausar, retomar e finalizar', () => {
