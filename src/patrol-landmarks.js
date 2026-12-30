@@ -35,6 +35,6 @@ export async function findNearbyPatrolLandmark(position,{signal}={}){
   return candidates[0]||null;
 }
 export function samePatrolLandmark(a,b){
-  const normalize=value=>String(value||'').normalize('NFD').replace(/\\p{Diacritic}/gu,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim();
+  const normalize=value=>String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();
   return normalize(a?.name)===normalize(b?.name);
 }
