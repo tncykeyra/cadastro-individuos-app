@@ -157,7 +157,7 @@ test('sétimo atalho é recusado com mensagem clara e sem alterar preferências'
 test('editor visual permite seis atalhos e bloqueia o sétimo com mensagem clara',()=>{
   assert.match(main,/bottom\.length>=6/);
   assert.match(main,/bottom\.length>6/);
-  assert.match(main,/bottom\.length\+'\/6 atalhos'/);
+  assert.ok(main.includes("'+bottom.length+'/6 atalhos"));
   assert.match(main,/comporta até 6 atalhos/);
 });
 
