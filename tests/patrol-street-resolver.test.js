@@ -52,10 +52,10 @@ test('copy history contains street and neighborhood without coordinates',()=>{
  assert.match(history,/Copiar histórico completo/);assert.match(history,/navigator\.clipboard\?\.writeText/);
  assert.match(history,/Copiar histórico completo/);
 });
-test('GPS e geocodificação verificam a rua a cada cinco segundos e exigem permanência',()=>{
+test('resolver GPS mantém geocodificação a cada cinco segundos e gravador registra a cada dez segundos',()=>{
  assert.match(resolver,/REFRESH_INTERVAL_MS=5000/);assert.match(resolver,/MIN_REQUEST_INTERVAL_MS=5000/);
  assert.match(resolver,/candidateCount>=2/);assert.match(resolver,/normalizePatrolStreetName\(street\)===normalizePatrolStreetName\(candidateStreet\)/);
- assert.match(history,/RECORD_INTERVAL_MS=5000/);
+ assert.match(history,/RECORD_INTERVAL_MS=10000/);
  assert.match(resolver,/candidateStreet='';candidateNeighborhood='';candidateNeighborhoodCount=0;candidateCount=0;lastRequestAt=0/);
 });
 test('rua atravessada rapidamente não é publicada, rua confirmada em duas leituras é publicada',()=>{
@@ -66,7 +66,7 @@ test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
  assert.match(history,/\[p\.street,p\.neighborhood,p\.reference\?/);
  assert.match(history,/\[point\.street,point\.neighborhood,point\.reference\?/);
 });
-test('version is incremented to 2.54.66',()=>assert.ok(pkg.includes('"version": "2.54.66"')));
+test('version is incremented to 2.54.67',()=>assert.ok(pkg.includes('"version": "2.54.67"')));
 test('bairro e rua exigem confirmação estável antes de alterar o snapshot',()=>{
  assert.match(resolver,/candidateCount>=2/);
  assert.match(resolver,/candidateNeighborhoodCount>=2/);
