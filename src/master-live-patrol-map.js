@@ -24,16 +24,8 @@ function distanceMeters(a,b){
   const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
   return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
-function addressFromReverseGeocode(result){
-  const a=result?.address||{};
-  const street=a.road||a.pedestrian||a.residential||a.footway||a.path||a.neighbourhood||a.suburb||a.city_district||'';
-  const number=a.house_number||a.house_name||'';
-  const neighbourhood=a.neighbourhood||a.suburb||a.quarter||a.city_district||a.borough||a.district||'';
-  return {street,number,neighbourhood};
-}
-
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,disposed=false,lastGeocodeAt=0,lastGeocodePoint=null,lastStreet='',geocodeRequest=0,lastPosition=null,followDevice=true;
+  let map=null,marker=null,accuracyCircle=null,disposed=false,lastStreet='',lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{};
   const releaseStreetResolver=startPatrolStreetResolver();
   const handleStreetChange=event=>{const value=event.detail||getPatrolStreetSnapshot();const street=String(value.street||'').trim();const neighborhood=String(value.neighborhood||'').trim();streetName.textContent=(street||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');streetNumber.textContent='S/N • '+(neighborhood?neighborhood.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO')};
