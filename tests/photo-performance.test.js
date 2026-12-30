@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [main, list, helper] = await Promise.all([
+const [main, list, edgeFunction] = await Promise.all([
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8'),
-  readFile(new URL('../src/react/RecordsList.jsx.css', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/functions/backup-drive/index.ts', import.meta.url), 'utf8'),
 ]);
 
 test('cards criam miniaturas WebP de 480 px a partir da imagem já decodificada', () => {
@@ -24,6 +24,32 @@ test('a miniatura é gerada após o carregamento da foto do card, sem nova requi
   assert.match(list, /onPhotoLoaded\?\.\(record, entity, cover\.photo_path, event\.currentTarget\)/);
   assert.match(main, /listProps\.onPhotoLoaded=\(record,photoEntity,path,image\)=>\{if\(path&&image\)void cacheLoadedCardThumbnail\(path,image\)\}/);
   assert.doesNotMatch(main, /cacheLoadedCardThumbnail[\s\S]{0,350}fetch\(/);
+});
+
+test('cards pedem miniatura privada do Drive e mantêm a imagem original para as fichas', () => {
+  assert.match(main, /async function galleryPhotoUrls\(paths,\{thumbnail=false\}=\{\}\)/);
+  assert.match(main, /const variant=thumbnail\?'&thumb=1':''/);
+  assert.match(main, /const originals=await galleryPhotoUrls\(missing,\{thumbnail:true\}\)/);
+  assert.match(main, /galleryPhotoUrls\(normalized\.map\(photo=>photo\.photo_path\)\)/);
+  assert.match(edgeFunction, /url\.searchParams\.get\("thumb"\) === "1"/);
+  assert.match(edgeFunction, /\?fields=thumbnailLink/);
+  assert.match(edgeFunction, /X-Photo-Variant/);
+  assert.match(edgeFunction, /Cache-Control.*private, no-store/);
+  assert.match(edgeFunction, /\?alt=media/);
+});
+
+test('o servidor valida o vínculo/RLS antes de consultar a miniatura privada', () => {
+  const start = edgeFunction.indexOf('if (route === "photo" && request.method === "GET")');
+  const end = edgeFunction.indexOf('if (route === "upload"', start);
+  const route = edgeFunction.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const authorization = route.indexOf('if (!allowed) return response({ error: "Foto não disponível para este usuário." }, 403, origin)');
+  const metadata = route.indexOf('?fields=thumbnailLink');
+  assert.ok(authorization >= 0 && metadata > authorization);
+  assert.match(route, /https:\/\/www\.googleapis\.com\/drive\/v3\/files/);
+  assert.match(route, /thumbnailHost === "lh3\.googleusercontent\.com"/);
+  assert.match(route, /thumbnailHost\.endsWith\("\.googleusercontent\.com"\)/);
+  assert.match(route, /driveFetch\(thumbnailUrl\.toString\(\), accessToken\)/);
 });
 
 test('miniaturas derivadas são guardadas no IndexedDB privado já existente por usuário/cidade/caminho', () => {
