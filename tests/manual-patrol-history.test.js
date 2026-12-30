@@ -7,10 +7,7 @@ const mapSource = await readFile(new URL('../src/master-live-patrol-map.js', imp
 const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql', import.meta.url), 'utf8');
 
-test('histórico persiste coordenadas da via e da referência sem iniciar GPS próprio', () => {
-  assert.match(moduleSource,/latitude:/);assert.match(moduleSource,/reference_latitude:/);assert.match(moduleSource,/latitude:/);assert.match(moduleSource,/reference_latitude:/);assert.doesNotMatch(moduleSource,/navigator\\.geolocation|accuracy_m|startPatrolLocation|subscribePatrolLocation/);
-  assert.match(moduleSource, /getPatrolStreetSnapshot/);
-});
+test('histórico persiste somente via, referência textual e horário', () => {\n  assert.doesNotMatch(moduleSource,/latitude|longitude|reference_latitude|reference_longitude/);\n  assert.match(moduleSource, /getPatrolStreetSnapshot/);\n});
 
 test('histórico lê o nome da via exibido na aba Mapa', () => {
   assert.match(mapSource, /getPatrolStreetSnapshot/);
