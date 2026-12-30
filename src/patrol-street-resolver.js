@@ -4,7 +4,7 @@ import { findNearbyPatrolLandmark, samePatrolLandmark } from './patrol-landmarks
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=5000,MIN_REQUEST_INTERVAL_MS=5000,LANDMARK_REFRESH_MS=30000;
 const REVERSE_URL='https://nominatim.openstreetmap.org/reverse';
-let leases=0,timer=null,unsubscribe=()=>{},lastPosition=null,pending=null,lastRequestAt=0,candidateStreet='',candidateNeighborhood='',candidateCount=0;
+let leases=0,timer=null,unsubscribe=()=>{},lastPosition=null,pending=null,lastRequestAt=0,candidateStreet='',candidateNeighborhood='',candidateNeighborhoodCount=0,candidateCount=0;
 let lastLandmarkCheckAt=0,landmarkCandidate=null,landmarkCandidateCount=0,landmarkRequest=null;
 let snapshot=readSnapshot();
 function readSnapshot(){
@@ -70,12 +70,13 @@ async function resolve(position){
       if(!street){candidateStreet='';candidateNeighborhood='';candidateCount=0;return snapshot;}
       if(normalizePatrolStreetName(street)===normalizePatrolStreetName(candidateStreet)){
         candidateCount++;
-        if(neighborhood)candidateNeighborhood=neighborhood;
+        if(neighborhood){if(normalizePatrolStreetName(neighborhood)===normalizePatrolStreetName(candidateNeighborhood))candidateNeighborhoodCount++;else{candidateNeighborhood=neighborhood;candidateNeighborhoodCount=1}}else candidateNeighborhoodCount=0;
       }else{
-        candidateStreet=street;candidateNeighborhood=neighborhood;candidateCount=1;
+        candidateStreet=street;candidateNeighborhood=neighborhood;candidateNeighborhoodCount=neighborhood?1:0;candidateCount=1;
       }
       if(candidateCount>=2){
-        publish({street:candidateStreet,neighborhood:candidateNeighborhood,reference:snapshot.reference,referenceLat:snapshot.referenceLat,referenceLng:snapshot.referenceLng});
+        const confirmedNeighborhood=candidateNeighborhoodCount>=2?candidateNeighborhood:(candidateStreet===snapshot.street?snapshot.neighborhood:'');
+        publish({street:candidateStreet,neighborhood:confirmedNeighborhood,reference:snapshot.reference,referenceLat:snapshot.referenceLat,referenceLng:snapshot.referenceLng});
         void refreshLandmark(position);
       }
     }catch(error){console.warn('Não foi possível identificar a rua atual:',error)}
@@ -101,5 +102,5 @@ export function startPatrolStreetResolver(){
 }
 export function stopPatrolStreetResolver(){
   leases=Math.max(0,leases-1);
-  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{};candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0;lastLandmarkCheckAt=0;landmarkCandidate=null;landmarkCandidateCount=0;}
+  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{};candidateStreet='';candidateNeighborhood='';candidateNeighborhoodCount=0;candidateCount=0;lastRequestAt=0;lastLandmarkCheckAt=0;landmarkCandidate=null;landmarkCandidateCount=0;}
 }
