@@ -23,7 +23,7 @@ test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
 
 test('histórico verifica a via a cada cinco segundos e grava somente quando a rua muda', () => {
   assert.match(history, /RECORD_INTERVAL_MS=5000/);
-  assert.match(history, /hasPatrolStreetChanged\\(lastRecordedStreet,signature\\)/);
+  assert.match(history, /hasPatrolStreetChanged\(lastRecordedStreet,signature\)/);
   assert.match(history, /const signature=street/);
   assert.match(history, /reference:reference\.slice/);
   assert.match(history, /hasPatrolStreetChanged/);
