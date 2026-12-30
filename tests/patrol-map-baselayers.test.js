@@ -12,7 +12,7 @@ test('mapa utiliza exclusivamente OpenStreetMap gratuito, sem camada CARTO ou ch
 
 test('mapa preserva acompanhamento GPS, marcador, precisão e consulta de endereço', () => {
   assert.match(source, /subscribePatrolLocation/);
-  assert.match(source, /reverseGeocode/);
+  assert.match(source, /startPatrolStreetResolver/);
   assert.match(source, /map\.panTo/);
   assert.match(source, /patrolStreetName/);
   assert.match(source, /accuracyCircle/);
