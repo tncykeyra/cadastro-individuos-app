@@ -85,3 +85,56 @@ test('Mapas de Lençóis Paulista aparece somente na cidade autorizada e abre o 
 test('atalho Mapas de Lençóis Pta é acionável no menu lateral React', () => {
   assert.match(sidebar, /data-open-lencois-maps=\{item\.id === 'lencoisMaps' \? 'true' : undefined\}/);
 });
+
+import { readMenuPreference, saveMenuPreferences } from '../src/menu-preferences.js';
+
+function createStorage(initial={}){
+  const values=new Map(Object.entries(initial));
+  return{
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem:(key,value)=>values.set(key,String(value)),
+    removeItem:key=>values.delete(key),
+    snapshot:()=>Object.fromEntries(values)
+  };
+}
+
+test('adicionar Serviço ao rodapé e salvar persiste a escolha após reabrir',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","patrolMap"]'});
+  const saved=saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','service','patrolMap'],validIds:valid});
+  assert.deepEqual(saved.bottom,['people','vehicles','service','patrolMap']);
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','service','patrolMap']);
+});
+
+test('remover Serviço do rodapé e salvar persiste a remoção após recarregar',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","service","patrolMap"]'});
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','patrolMap'],validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','patrolMap']);
+});
+
+test('salvar outros itens personalizáveis mantém a ordem e a escolha persistidas',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap','warrants']);
+  const storage=createStorage();
+  saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['warrants','service','people'],validIds:valid});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['warrants','service','people']);
+});
+
+test('preferências antigas válidas continuam carregando e IDs duplicados ou removidos são saneados',()=>{
+  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const storage=createStorage({bottom:'["people","service","service","legacy-item"]'});
+  assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','service']);
+});
+
+test('falha na segunda gravação restaura as duas preferências anteriores',()=>{
+  const values=new Map([['side','["dashboard"]'],['bottom','["people"]']]);
+  let fail=true;
+  const storage={
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem(key,value){if(key==='bottom'&&fail){fail=false;throw new Error('quota')}values.set(key,String(value))},
+    removeItem:key=>values.delete(key)
+  };
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard','people'],bottom:['vehicles'],validIds:new Set(['dashboard','people','vehicles'])}),/quota/);
+  assert.equal(values.get('side'),'["dashboard"]');
+  assert.equal(values.get('bottom'),'["people"]');
+});
