@@ -4,3 +4,4 @@
 .patrol-history-map{position:relative}
 .patrol-history-map-follow{position:absolute;z-index:1200;top:12px;right:12px;min-height:40px;padding:0 13px;border:1px solid #d7dee1;border-radius:10px;background:#fff;color:#25343a;font:inherit;font-size:12px;font-weight:800;box-shadow:0 2px 10px #0003;cursor:pointer}
 .patrol-history-map-follow[data-follow="true"]{background:#e8f4ed;color:#176b43;border-color:#b8d9c5}
+\n.patrol-history-point-actions{display:flex;gap:7px;margin:6px 0}.patrol-history-point-actions button,.patrol-history-open-map{border:1px solid var(--border,#dce2e4);border-radius:8px;padding:7px 10px;background:var(--surface,#fff);color:var(--text,#263238);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.patrol-history-open-map{margin:8px 0 12px;background:#edf4ef;color:#175b37}.patrol-history-map[hidden]{display:none}\n

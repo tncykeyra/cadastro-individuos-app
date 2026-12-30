@@ -5,7 +5,7 @@ import {savePatrolReference,loadPatrolRoadEntries,buildPatrolHistoryMapPoints} f
 function fakeClient(seed){
  const rows=[...seed];let last=null;
  const client={rows,from(table){assert.equal(table,'patrol_road_entries');return {
-  select(columns){last={op:'select',columns};return this},
+  select(columns){if(last?.op!=='update')last={op:'select',columns};return this},
   update(payload){last={op:'update',payload};return this},
   eq(key,value){last[key]=value;return this},
   order(){return this},limit(){return Promise.resolve({data:rows,error:null})},

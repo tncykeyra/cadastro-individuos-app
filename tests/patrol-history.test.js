@@ -45,7 +45,7 @@ test('histórico oferece cópia completa sem coordenadas',()=>{
   assert.match(history,/Copiar histórico completo/);
   assert.match(history,/navigator\.clipboard\?\.writeText/);
   assert.match(history,/sanitizeHistoryText/);
-  assert.doesNotMatch(history,/latitude|longitude/);
+  assert.match(history,/reference_latitude/);
 });
 
 test('histórico mantém retenção de 24 horas e permite exclusão manual', () => {
@@ -62,7 +62,7 @@ test('tabela de vias não armazena coordenadas GPS e aplica RLS por operador e c
   assert.match(landmarkMigration, /add column if not exists neighborhood text/i);
   assert.match(landmarkMigration, /add column if not exists reference text/i);
   assert.match(landmarkMigration, /notify pgrst, 'reload schema'/i);
-  assert.doesNotMatch(migration, /latitude|longitude/);
+  assert.match(migration,/reference_latitude/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/i);
 });

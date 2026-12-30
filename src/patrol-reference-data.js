@@ -22,7 +22,7 @@ export function buildPatrolHistoryMapPoints(entries){
   return (entries||[]).map(entry=>({
     lat:Number(entry.latitude),lng:Number(entry.longitude),
     reference:String(entry.reference||'').trim(),
-    referenceLat:Number(entry.reference_latitude),referenceLng:Number(entry.reference_longitude),
+    referenceLat:entry.reference_latitude===null||entry.reference_latitude===undefined?null:Number(entry.reference_latitude),referenceLng:entry.reference_longitude===null||entry.reference_longitude===undefined?null:Number(entry.reference_longitude),
     street:String(entry.street||''),recordedAt:entry.recorded_at
   })).filter(point=>Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&point.lat>=-90&&point.lat<=90&&point.lng>=-180&&point.lng<=180);
 }
