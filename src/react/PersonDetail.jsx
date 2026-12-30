@@ -17,7 +17,7 @@ function Gallery({ photos = [] }) {
   return <section className="record-gallery record-gallery-detail portrait-gallery">
     <div className="carousel-stage">
       <button type="button" className="carousel-main" data-photo-zoom={current.url} aria-label="Ampliar foto do indivíduo">
-        <img src={current.url} alt={'Foto do indivíduo ' + (active + 1)} style={{objectFit:'cover',objectPosition:current.crop_position || '50% 20%'}} />
+        <img src={current.url} decoding="async" fetchPriority="high" alt={'Foto do indivíduo ' + (active + 1)} style={{objectFit:'cover',objectPosition:current.crop_position || '50% 20%'}} />
         <span className="carousel-count">{active + 1} / {available.length}</span>
       </button>
       {available.length > 1 && <>
@@ -27,7 +27,7 @@ function Gallery({ photos = [] }) {
     </div>
     {available.length > 1 && <div className="carousel-thumbnails" aria-label="Galeria de fotos">
       {available.map((photo,index)=><button type="button" key={photo.id || photo.photo_path || index} className={'carousel-thumb '+(index===active?'active':'')} onClick={()=>setActive(index)} aria-label={'Mostrar foto '+(index+1)}>
-        <img src={photo.url} alt={'Miniatura '+(index+1)} loading="lazy"/><span>{photo.is_cover?'Capa':index+1}</span>
+        <img src={photo.url} alt={'Miniatura '+(index+1)} loading="lazy" decoding="async"/><span>{photo.is_cover?'Capa':index+1}</span>
       </button>)}
     </div>}
   </section>;

@@ -68,8 +68,8 @@ test('paginação solicita explicitamente as fotos da página seguinte no Androi
 });
 
 test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo completo', () => {
-  const start = mainSource.indexOf('async function galleryPhotoUrls(paths)');
-  const end = mainSource.indexOf('async function galleryPhotoUrl(path)', start);
+  const start = mainSource.indexOf('async function galleryPhotoUrls(paths,{thumbnail=false}={})');
+  const end = mainSource.indexOf('async function galleryCardPhotoUrls(paths)', start);
   const resolver = mainSource.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.match(resolver, /urls\.set\(path,url\);photoUrls\.set\(key,url\);photoUrlExpiresAt\.set/);
@@ -80,6 +80,6 @@ test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo complet
 
 
 test('nova versão invalida o cache offline antigo e força atualização do Service Worker', () => {
-  assert.match(worker, /CACHE = 'cadastro-app-shell-v256'/);
-  assert.match(mainSource, /sw\.js\?v=198/);
+  assert.match(worker, /CACHE = 'cadastro-app-shell-v257'/);
+  assert.match(mainSource, /sw\.js\?v=199/);
 });
