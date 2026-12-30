@@ -106,8 +106,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(remaining()<=0){await finishShift(true);return}
   recording=true;
   try{
-   const queued=await syncBackgroundQueue(shift.id);
-   if(queued.synced)await load();
+   // A fila pode levar vários segundos por causa do limite do Nominatim.
+   // A gravação da via atual não pode aguardar a geocodificação de eventos antigos.
+   void syncBackgroundQueue(shift.id).then(result=>{if(result.synced&&!recording)void load()}).catch(error=>console.warn('Sincronização da fila será repetida:',error));
    const address=getPatrolStreetSnapshot();
    const street=String(address.street||'').trim();
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();

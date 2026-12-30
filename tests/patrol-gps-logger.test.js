@@ -28,3 +28,10 @@ test('fonte do nome da via é a rua apresentada no mapa, não a coordenada do GP
   assert.match(history, /hasPatrolStreetChanged/);
   assert.doesNotMatch(history,/latitude|longitude|reference_latitude|reference_longitude/);
 });
+
+test('sincronização de eventos antigos não bloqueia a gravação da via atual',()=>{
+ const record=history.slice(history.indexOf(' async function record(){'),history.indexOf(' async function startShift(){'));
+ assert.match(record,/void syncBackgroundQueue\(shift\.id\)/);
+ assert.doesNotMatch(record,/await syncBackgroundQueue\(shift\.id\)/);
+ assert.ok(record.indexOf('getPatrolStreetSnapshot()')<record.indexOf("client.from('patrol_road_entries').insert"));
+});
