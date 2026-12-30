@@ -55,7 +55,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   entries=[];
   let total=0;
   for(const session of data||[]){
-   const {data:points,error:pointError}=await client.from('patrol_road_entries').select('id,street,neighborhood,reference,latitude,longitude,reference_latitude,reference_longitude,reference_source,recorded_at').eq('session_id',session.id).order('recorded_at',{ascending:true}).limit(1500);
+   const {data:points,error:pointError}=await loadPatrolRoadEntries(client,session.id);
    if(pointError){say('Falha ao carregar registros: '+pointError.message,'error');continue}
    total+=points?.length||0;
    const safePoints=(points||[]).map(p=>({id:p.id,street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),latitude:p.latitude,longitude:p.longitude,reference_latitude:p.reference_latitude,reference_longitude:p.reference_longitude,reference_source:p.reference_source,recorded_at:p.recorded_at}));
