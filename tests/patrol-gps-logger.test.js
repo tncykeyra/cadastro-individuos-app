@@ -25,6 +25,6 @@ test('turno encerra automaticamente ao completar 12 horas', () => {
 test('fonte do nome da via é a rua apresentada no mapa, não a coordenada do GPS', () => {
   assert.match(map, /getPatrolStreetSnapshot/);
   assert.match(map, /cadastro-current-street-change/);
-  assert.match(history, /function currentStreet\(\)/);
+  assert.match(history, /hasPatrolStreetChanged/);
   assert.doesNotMatch(history, /navigator\.geolocation|latitude|longitude|accuracy_m/);
 });
