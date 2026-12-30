@@ -81,6 +81,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   try{
    const address=getPatrolStreetSnapshot();
    const street=sanitizeHistoryText(address.street||currentStreet()).trim();
+   if(!address.verified)return;
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
    if(!street)return;
    const normalized=normalizeStreet(street);
