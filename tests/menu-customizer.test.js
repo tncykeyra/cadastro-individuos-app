@@ -152,3 +152,10 @@ test('sétimo atalho é recusado com mensagem clara e sem alterar preferências'
   assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','service','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
 });
+
+test('editor visual permite seis atalhos e bloqueia o sétimo com mensagem clara',()=>{
+  assert.match(main,/bottom\.length>=6/);
+  assert.match(main,/bottom\.length>6/);
+  assert.match(main,/bottom\.length\+'\/6 atalhos'/);
+  assert.match(main,/comporta até 6 atalhos/);
+});
