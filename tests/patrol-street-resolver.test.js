@@ -65,4 +65,4 @@ test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
  assert.match(history,/\[p\.street,p\.neighborhood\]\.filter\(Boolean\)\.join\(' — '\)/);
  assert.match(history,/\[point\.street,point\.neighborhood\]\.filter\(Boolean\)\.join\(' — '\)/);
 });
-test('version is incremented to 2.54.55',()=>assert.ok(pkg.includes('"version": "2.54.55"')));
+test('version is incremented to 2.54.56',()=>assert.ok(pkg.includes('"version": "2.54.56"')));
