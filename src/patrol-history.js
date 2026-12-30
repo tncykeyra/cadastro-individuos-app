@@ -10,7 +10,7 @@ import { hasPatrolStreetChanged } from './patrol-road-change.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
 import { matchesPatrolHistoryQuery, comparePatrolSessionOrder } from './patrol-history-filters.js';
-const RECORD_INTERVAL_MS=5000;
+const RECORD_INTERVAL_MS=10000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
 let recorderTimer=null;
@@ -155,7 +155,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
   if(paused){void setPatrolLocationRecording(false);if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{void setPatrolLocationRecording(true,shift.id);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
+  else{void setPatrolLocationRecording(true,shift.id);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada dez segundos.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
