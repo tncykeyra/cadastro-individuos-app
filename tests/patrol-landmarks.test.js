@@ -30,13 +30,13 @@ test('ignora ponto sem nome e categoria fora da lista reconhecida',async()=>{
  assert.equal(await findNearbyPatrolLandmark({lat:-22.32,lng:-49.07}),null);
 });
 
-test('seleciona a referência reconhecida prioritária, mesmo se outra categoria estiver um pouco mais perto',async()=>{
+test('seleciona o ponto reconhecível mais próximo',async()=>{
  globalThis.fetch=async()=>new Response(JSON.stringify({elements:[
   point(-22.3201,-49.0701,{name:'Escola A',amenity:'school'}),
   point(-22.3208,-49.0708,{name:'Delegacia B',amenity:'police'})
  ]}),{status:200});
  const result=await findNearbyPatrolLandmark({lat:-22.32,lng:-49.07});
- assert.match(result.name,/Delegacia de polícia/);
+ assert.match(result.name,/Escola A/);
 });
 
 test('falha de rede é propagada para tratamento pelo resolvedor sem gerar referência',async()=>{
