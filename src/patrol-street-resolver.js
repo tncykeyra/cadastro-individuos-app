@@ -34,7 +34,7 @@ async function refreshLandmark(position){
           publish({...snapshot,reference:found.name,referenceLat:found.lat,referenceLng:found.lng});
         }
       }
-    }catch(error){console.warn('Não foi possível identificar ponto de referência próximo:',error)}
+    }catch(error){landmarkCandidate=null;landmarkCandidateCount=0;console.warn('Não foi possível identificar ponto de referência próximo:',error)}
     finally{landmarkRequest=null}
   })();
   return landmarkRequest;
@@ -54,7 +54,7 @@ async function resolve(position){
   const now=Date.now();
   if(snapshot.referenceLat!==null&&snapshot.referenceLng!==null){
     const away=distanceBetweenPatrolPositions(position,{lat:snapshot.referenceLat,lng:snapshot.referenceLng});
-    if(away>260){landmarkCandidate=null;landmarkCandidateCount=0;publish({...snapshot,reference:'',referenceLat:null,referenceLng:null})}
+    if(away>260+Math.max(0,Number(position.accuracy)||0)){landmarkCandidate=null;landmarkCandidateCount=0;publish({...snapshot,reference:'',referenceLat:null,referenceLng:null})}
   }
   if(now-lastRequestAt<MIN_REQUEST_INTERVAL_MS)return snapshot;
   lastRequestAt=now;
