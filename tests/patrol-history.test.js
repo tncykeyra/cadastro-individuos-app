@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { matchesPatrolHistoryQuery, comparePatrolSessionOrder } from '../src/patrol-history-filters.js';
 
 const [history, map, migration, landmarkMigration, historyStyles, menuStyles, referenceMigration] = await Promise.all([
   readFile(new URL('../src/patrol-history.js', import.meta.url), 'utf8'),
@@ -95,4 +96,13 @@ test('histórico permite buscar via, bairro e referência e ordenar turnos sem a
   assert.match(history, /patrolFilterEmpty/);
   assert.match(history, /addEventListener\('input',applyHistoryFilters\)/);
   assert.match(history, /addEventListener\('change',applyHistoryFilters\)/);
+});
+
+
+test('filtro de patrulhamento pesquisa texto sem diferenciar acentos e ordena os turnos', () => {
+  assert.equal(matchesPatrolHistoryQuery('Avenida São João — Centro — referência: Praça da Matriz', 'sao joao'), true);
+  assert.equal(matchesPatrolHistoryQuery('Avenida São João — Centro', 'jardim'), false);
+  assert.equal(matchesPatrolHistoryQuery('Rua das Flores', ''), true);
+  assert.ok(comparePatrolSessionOrder('200','100','newest') < 0);
+  assert.ok(comparePatrolSessionOrder('200','100','oldest') > 0);
 });
