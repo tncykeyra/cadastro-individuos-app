@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('workflow do Supabase aplica a migration de deduplicação da fila de patrulhamento', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/deploy-supabase-migrations.yml', import.meta.url), 'utf8');
+  const migration = 'supabase/migrations/20261230150000_patrol_background_event_dedup.sql';
+  assert.ok(workflow.includes(migration), 'a migration que cria a chave única usada no upsert deve ser aplicada no deploy');
+  assert.ok(workflow.indexOf(migration) > workflow.indexOf('20261230130000_patrol_reference_text_update_policy.sql'), 'a deduplicação deve ser aplicada após a coluna e a política de referência');
+});
+
+test('versão do pacote corresponde à próxima entrega de auditoria', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.version, '2.54.62');
+});
