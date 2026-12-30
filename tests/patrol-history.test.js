@@ -9,7 +9,7 @@ const [history, map, migration, landmarkMigration, historyStyles, menuStyles, re
   readFile(new URL('../supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261230130000_patrol_reference_text_update_policy.sql', import.meta.url), 'utf8'),
 ]);
 
 test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
@@ -63,7 +63,7 @@ test('tabela de vias não armazena coordenadas GPS e aplica RLS por operador e c
   assert.match(landmarkMigration, /add column if not exists neighborhood text/i);
   assert.match(landmarkMigration, /add column if not exists reference text/i);
   assert.match(landmarkMigration, /notify pgrst, 'reload schema'/i);
-  assert.match(referenceMigration,/grant update \\(reference\\)/i);
+  assert.match(referenceMigration,/grant update \(reference\)/i);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/i);
 });
