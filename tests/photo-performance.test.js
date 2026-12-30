@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CARD_PHOTO_TRANSFORM,
   getOptimizedCardPhotoUrl,
+  isCardPhotoUrlTransformed,
   rememberCardPhotoFallback,
   clearCardPhotoUrlCache,
 } from '../src/photo-performance.js';
@@ -21,6 +22,7 @@ test('miniaturas dos cards usam URLs assinadas privadas limitadas a 480 px', asy
   });
 
   assert.equal(result, 'https://private.example/signed-thumb');
+  assert.equal(isCardPhotoUrlTransformed({ userId: 'user-a', path: 'city/person/photo.jpg', url: result }), true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], 'city/person/photo.jpg');
   assert.equal(calls[0][1], 3600);
@@ -65,6 +67,17 @@ test('falha ou indisponibilidade de transformações preserva a URL assinada ori
 
   assert.equal(await request(), 'https://private.example/signed-original');
   assert.equal(await request(), 'https://private.example/signed-original');
+  assert.equal(isCardPhotoUrlTransformed({ userId: 'user-fallback', path: 'city/person/original.jpg', url: 'https://private.example/signed-original' }), false);
+  assert.equal(calls, 1);
+});
+
+
+test('falha de transformação sem URL original não repete a sondagem durante a sessão', async () => {
+  let calls = 0;
+  const storage = { async createSignedUrl() { calls += 1; return { data: null, error: new Error('disabled') }; } };
+  const args = { storage, userId: 'user-no-fallback', path: 'city/person/no-fallback.jpg' };
+  assert.equal(await getOptimizedCardPhotoUrl(args), '');
+  assert.equal(await getOptimizedCardPhotoUrl(args), '');
   assert.equal(calls, 1);
 });
 
