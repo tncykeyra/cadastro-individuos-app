@@ -4,7 +4,6 @@ const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
-import { getPatrolLocationSnapshot } from './patrol-location.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
 const RECORD_INTERVAL_MS=5000;
@@ -58,7 +57,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const {data:points,error:pointError}=await loadPatrolRoadEntries(client,session.id);
    if(pointError){say('Falha ao carregar registros: '+pointError.message,'error');continue}
    total+=points?.length||0;
-   const safePoints=(points||[]).map(p=>({id:p.id,street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),latitude:p.latitude,longitude:p.longitude,reference_latitude:p.reference_latitude,reference_longitude:p.reference_longitude,reference_source:p.reference_source,recorded_at:p.recorded_at}));
+   const safePoints=(points||[]).map(p=>({id:p.id,street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),recorded_at:p.recorded_at}));
    entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
    if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=[safePoints[safePoints.length-1].street,safePoints[safePoints.length-1].neighborhood,safePoints[safePoints.length-1].reference].join('|');
    const card=document.createElement('article');card.className='patrol-history-day';
@@ -69,8 +68,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    head.append(title,del);
    const meta=document.createElement('p');meta.textContent=(points?.length||0)+' registro(s) • '+session.status;
    const ol=document.createElement('ol');ol.className='patrol-history-points';
-   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood,p.reference?'referência: '+p.reference:''].filter(Boolean).join(' — ');const actions=document.createElement('div');actions.className='patrol-history-point-actions';const edit=document.createElement('button');edit.type='button';edit.textContent=p.reference?'Editar referência':'Anotar referência';edit.addEventListener('click',async()=>{const value=prompt('Informe a referência deste ponto do patrulhamento:',p.reference||'');if(value===null)return;const reference=sanitizeHistoryText(value).slice(0,300);const position=Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude))?{lat:Number(p.latitude),lng:Number(p.longitude)}:null;const saved=await savePatrolReference(client,{entryId:p.id,userId,cityId,reference,position,previous:p});if(saved.error){say('Não foi possível atualizar a referência: '+saved.error.message,'error');return}say('Referência atualizada no histórico.','success');await load()});actions.append(edit);li.append(t,via,actions);ol.append(li)}
-   const mapButton=document.createElement('button');mapButton.type='button';mapButton.className='patrol-history-open-map';mapButton.textContent='Abrir trajeto e referências no mapa';const mapPanel=document.createElement('div');mapPanel.className='patrol-history-map';mapPanel.hidden=true;mapButton.addEventListener('click',()=>{mapPanel.hidden=!mapPanel.hidden;if(!mapPanel.hidden){mapPanel.innerHTML='';mountPatrolHistoryMap(mapPanel,safePoints)}});
+   for(const p of safePoints){const li=document.createElement('li');const t=document.createElement('time');t.textContent=clock(p.recorded_at);const via=document.createElement('span');via.textContent=[p.street,p.neighborhood,p.reference?'referência: '+p.reference:''].filter(Boolean).join(' — ');const actions=document.createElement('div');actions.className='patrol-history-point-actions';const edit=document.createElement('button');edit.type='button';edit.textContent=p.reference?'Editar referência':'Anotar referência';edit.addEventListener('click',async()=>{const value=prompt('Informe a referência deste ponto do patrulhamento:',p.reference||'');if(value===null)return;const reference=sanitizeHistoryText(value).slice(0,300);const saved=await savePatrolReference(client,{entryId:p.id,userId,cityId,reference});if(saved.error){say('Não foi possível atualizar a referência: '+saved.error.message,'error');return}say('Referência atualizada no histórico.','success');await load()});actions.append(edit);li.append(t,via,actions);ol.append(li)}
+   const mapButton=document.createElement('button');mapButton.type='button';mapButton.className='patrol-history-open-map';mapButton.textContent='Abrir trajeto e referências';const mapPanel=document.createElement('div');mapPanel.className='patrol-history-map';mapPanel.hidden=true;mapButton.addEventListener('click',()=>{mapPanel.hidden=!mapPanel.hidden;if(!mapPanel.hidden){mapPanel.innerHTML='';mountPatrolHistoryMap(mapPanel,safePoints)}});
    card.append(head,meta,mapButton,mapPanel,ol);list.append(card);
   }
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
@@ -88,7 +87,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    if(!street)return;
    const signature=[street,neighborhood,reference].join('|');
    if(!hasPatrolStreetChanged(lastRecordedStreet,signature))return;
-   const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,reference:reference.slice(0,300)||null,latitude:Number.isFinite(Number(getPatrolLocationSnapshot().position?.lat))?Number(getPatrolLocationSnapshot().position.lat):null,longitude:Number.isFinite(Number(getPatrolLocationSnapshot().position?.lng))?Number(getPatrolLocationSnapshot().position.lng):null,reference_latitude:Number.isFinite(Number(address.referenceLat))?Number(address.referenceLat):null,reference_longitude:Number.isFinite(Number(address.referenceLng))?Number(address.referenceLng):null,reference_source:reference?'automatic':null,recorded_at:new Date().toISOString()});
+   const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,reference:reference.slice(0,300)||null,recorded_at:new Date().toISOString()});
    if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
    lastRecordedStreet=signature;
    say('Novo ponto registrado: '+[street,neighborhood,reference?'próximo a '+reference:''].filter(Boolean).join(' — ')+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
