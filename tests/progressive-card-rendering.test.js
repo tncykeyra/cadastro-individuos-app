@@ -57,7 +57,7 @@ test('cards carregam o enquadramento salvo da capa mesmo quando photo_path princ
 });
 
 test('cards exibem a URL assinada sem aguardar a miniatura e não aguardam prévia maior', () => {
-  assert.match(main, /if\(cover\.url&&isWifiForPhotoPrefetch\(\)\)void cacheCityCardThumbnail/);
+  assert.match(main, /if\(cover\?\.photo_path&&cover\.url\)void cacheCityCardThumbnail/);
   assert.match(main, /renderRoot\.render\(React\.createElement\(RecordsList,listProps\)\)/);
   assert.doesNotMatch(main, /const preview=await resolveCachedCardPreview\(cover\.photo_path,cover\.url\)/);
   assert.match(list, /loading=\{isNearViewport \? "eager" : "lazy"\}/);
