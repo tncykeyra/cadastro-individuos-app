@@ -82,7 +82,7 @@ test('personalização dos menus permite ordenar, incluir e remover serviços', 
   assert.match(main, /data-menu-remove/);
   assert.match(main, /data-menu-move/);
   assert.match(main, /Salvar organização/);
-  assert.match(main, /bottom.length>=5/);
+  assert.match(main, /bottom.length>=6/);
   assert.doesNotMatch(main, /Mapa de patrulhamento/);
   assert.match(main, /id==='productivity'\?'Produtividade':name/);
   assert.match(main, /\$\('#bottomNav'\)\.innerHTML=renderItems\(bottomItems\)/);
