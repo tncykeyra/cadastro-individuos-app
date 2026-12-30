@@ -749,7 +749,8 @@ async function makeCardThumbnail(blob){
 async function cacheLoadedCardThumbnail(path,image){
  const key=cardPhotoCacheKey(path,'thumb');
  if(!key||!image?.naturalWidth||!image?.naturalHeight)return false;
- if(await readCachedPhoto(key,'card_thumbnails'))return true;
+ const existing=await readCachedPhoto(key,'card_thumbnails');
+ if(existing){const reduced=await makeCardThumbnail(existing);if(reduced!==existing)await writeCachedPhoto(key,reduced,'card_thumbnails');return true}
  if(photoBlobInflight.has(key))return photoBlobInflight.get(key);
  const task=(async()=>{
   let bitmap;
@@ -872,8 +873,8 @@ async function galleryPhotoUrls(paths,{thumbnail=false}={}){
     const key=thumbnail?cardPhotoCacheKey(path,'thumb'):userId+':'+path;
     const storeName=thumbnail?'card_thumbnails':'photos';
     if(photoUrls.has(key)){const cachedUrl=photoUrls.get(key),expiresAt=photoUrlExpiresAt.get(key);if(cachedUrl.startsWith('blob:')||!expiresAt||expiresAt>Date.now()+30000){urls.set(path,cachedUrl);return}photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
-    const cached=await readCachedPhoto(key,storeName);
-    if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
+    let cached=await readCachedPhoto(key,storeName);
+    if(cached){if(thumbnail){const reduced=await makeCardThumbnail(cached);if(reduced!==cached){await writeCachedPhoto(key,reduced,storeName);cached=reduced}}const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);urls.set(path,objectUrl);return}
     if(thumbnail){
       const original=await readCachedPhoto(userId+':'+path);
       if(original){
@@ -1056,15 +1057,16 @@ async function resolveCachedCardPhoto(path,url){
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
  if(!userId||!path||!key)return url||'';
  const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
- const cached=await readCachedPhoto(key,'card_thumbnails');
- if(cached){const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
+ let cached=await readCachedPhoto(key,'card_thumbnails');
+ if(cached){const reduced=await makeCardThumbnail(cached);if(reduced!==cached){await writeCachedPhoto(key,reduced,'card_thumbnails');cached=reduced}const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
  // A leitura local sempre acontece primeiro. Sem miniatura ou conexão, não tenta rede.
  if(!url||!navigator.onLine)return '';
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||''}
  const pending=(async()=>{
   try{
    const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return '';
-   const blob=await response.blob();if(!blob.size||!blob.type.startsWith('image/'))return '';
+   const receivedBlob=await response.blob();if(!receivedBlob.size||!receivedBlob.type.startsWith('image/'))return '';
+   const blob=await makeCardThumbnail(receivedBlob);
    await writeCachedPhoto(key,blob,'card_thumbnails');
    const thumbnail=await readCachedPhoto(key,'card_thumbnails');
    const objectUrl=URL.createObjectURL(thumbnail||blob);const previous=photoUrls.get(key);
