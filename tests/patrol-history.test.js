@@ -30,7 +30,7 @@ test('histórico verifica a via a cada cinco segundos e grava somente quando a r
   assert.match(history, /street:street\.slice/);
   assert.match(history, /recorded_at:new Date\(\)\.toISOString\(\)/);
   assert.doesNotMatch(history,/latitude|longitude|reference_latitude|reference_longitude/);
-  assert.match(history,/PWA pode ser suspenso/);
+  assert.match(history,/No PWA/);assert.match(history,/fila local durável/);
 });
 
 test('nome da via é lido do valor apresentado pela aba Mapa', () => {

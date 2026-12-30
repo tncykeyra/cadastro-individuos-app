@@ -3,6 +3,9 @@ import './patrol-history.css';
 const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
+import { setPatrolLocationRecording } from './patrol-location.js';
+import { syncPendingPatrolEvents } from './patrol-background-sync.js';
+import { findNearbyPatrolLandmark } from './patrol-landmarks.js';
 import { hasPatrolStreetChanged } from './patrol-road-change.js';
 import { mountPatrolHistoryMap } from './patrol-history-map.js';
 import { savePatrolReference, loadPatrolRoadEntries } from './patrol-reference-data.js';
@@ -20,6 +23,7 @@ function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:i
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
 export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}){
  let shift=read(ACTIVE_KEY),paused=Boolean(read(PAUSED_KEY,false)),busy=false,recording=false,entries=[],lastRecordedStreet=null;
+ const backgroundReferenceCache=new Map();
  if(shift&&(shift.userId!==userId||shift.cityId!==cityId)){shift=null;paused=false;write(ACTIVE_KEY,null);write(PAUSED_KEY,null)}
  root.innerHTML=`
  <section class="patrol-history-page">
@@ -27,7 +31,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  <div class="patrol-history-controls"><button class="patrol-history-start" id="patrolStart" type="button">▶ INICIAR</button><button class="patrol-history-stop" id="patrolPause" type="button" disabled>Ⅱ PAUSAR</button><button class="patrol-history-stop" id="patrolFinish" type="button" disabled>■ FINALIZAR</button></div>
  <div class="patrol-history-feedback" id="patrolFeedback" role="status" aria-live="polite">Registro parado. Toque em Iniciar para começar.</div>
  <div class="patrol-history-stats"><article><small>Início do turno</small><strong id="patrolStartedAt">—</strong></article><article><small>Registros</small><strong id="patrolPointCount">0</strong></article><article><small>Tempo restante</small><strong id="patrolRemaining">12h</strong></article></div>
- <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém horário, via, bairro e referência textual. O PWA pode ser suspenso pelo navegador com a tela bloqueada ou o app fechado. No APK Android, o serviço de localização em primeiro plano usa notificação e pode continuar coletando GPS; porém, enquanto o app não executa, os pontos não são convertidos automaticamente em vias nem sincronizados ao histórico. A gravação textual retoma quando o app volta a executar. O sistema operacional e as configurações de bateria podem interromper o serviço.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
+ <section class="patrol-history-timeline"><div class="patrol-history-section-title"><h3>Registros das últimas 24 horas</h3><div class="patrol-history-day-actions"><button id="patrolCopy" type="button">Copiar histórico completo</button><button id="patrolRefresh" type="button">Atualizar</button></div></div><p class="patrol-history-help">Cada linha contém horário, via, bairro e referência textual. No PWA, eventos recebidos enquanto o navegador executa ficam em fila local e são sincronizados quando a página retorna; durante suspensão ou fechamento, o navegador pode deixar de coletar GPS. No APK Android, o serviço em primeiro plano mantém uma fila local durável e sincroniza vias, horários e referências quando o app reabre. O Android ainda pode interromper o serviço por força de parada, reinicialização do aparelho, revogação de permissões ou restrições de bateria.</p><div id="patrolTimeline"><p class="patrol-history-empty">Carregando histórico…</p></div></section>
  </section>`;
  const $=selector=>root.querySelector(selector);
  const feedback=$('#patrolFeedback'),start=$('#patrolStart'),pause=$('#patrolPause'),finish=$('#patrolFinish'),status=$('#patrolShiftStatus');
@@ -75,11 +79,21 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   if(!list.children.length)list.innerHTML='<p class="patrol-history-empty">Nenhum registro nas últimas 24 horas.</p>';
   $('#patrolPointCount').textContent=String(total);
  }
+ async function syncBackgroundQueue(sessionId=shift?.id){
+  return syncPendingPatrolEvents({client,sessionId,userId,cityId,resolveReference:async event=>{
+   const key=Math.round(Number(event.lat)*1000)+':'+Math.round(Number(event.lng)*1000);
+   if(backgroundReferenceCache.has(key))return backgroundReferenceCache.get(key);
+   const landmark=await findNearbyPatrolLandmark({lat:event.lat,lng:event.lng});
+   const value=landmark?.name||'';backgroundReferenceCache.set(key,value);return value;
+  }});
+ }
  async function record(){
   if(!shift||paused||busy||recording)return;
   if(remaining()<=0){await finishShift(true);return}
   recording=true;
   try{
+   const queued=await syncBackgroundQueue(shift.id);
+   if(queued.synced)await load();
    const address=getPatrolStreetSnapshot();
    const street=String(address.street||'').trim();
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
@@ -100,7 +114,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const startedAt=new Date().toISOString();
    const {data,error}=await client.from('patrol_sessions').insert({user_id:userId,city_id:cityId,started_at:startedAt,status:'active'}).select('id,started_at').single();
    if(error)throw error;
-   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();busy=false;controls();
+   shift={id:data.id,userId,cityId,startedAt:data.started_at||startedAt};paused=false;lastRecordedStreet='';saveShift();await setPatrolLocationRecording(true,shift.id);busy=false;controls();
    say('GPS iniciado. Identificando a primeira via, independentemente da aba aberta.','success');
    startPatrolStreetResolver();
    await refreshPatrolStreet();
@@ -125,8 +139,8 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  function togglePause(){
   if(!shift||busy)return;
   paused=!paused;saveShift();controls();
-  if(paused){if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
-  else{lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
+  if(paused){void setPatrolLocationRecording(false);if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}stopPatrolStreetResolver();say('Registro pausado. Nenhuma via será gravada até retomar.','warning')}
+  else{void setPatrolLocationRecording(true,shift.id);lastRecordedStreet=null;startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});say('Registro retomado. Verificação da via a cada cinco segundos.','success')}
  }
  async function primeLastRecordedStreet(){
   if(!shift)return;
@@ -147,10 +161,12 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   }catch(error){say('Não foi possível copiar o histórico: '+(error.message||''),'error')}
  }
  start.addEventListener('click',startShift);pause.addEventListener('click',togglePause);finish.addEventListener('click',()=>void finishShift());$('#patrolRefresh').addEventListener('click',()=>void load());$('#patrolCopy').addEventListener('click',copyHistory);
- if(shift&&!paused&&remaining()>0){startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
+ if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true,shift.id);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
- controls();void load();
- const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
- // A verificação de mudança de via continua ativa após desmontar a tela.
-  return ()=>{clearInterval(ticker)};
+ controls();void load();void syncBackgroundQueue().then(result=>{if(result.synced)void load()});
+ const retryPending=()=>{if(document.visibilityState==='visible')void syncBackgroundQueue().then(result=>{if(result.synced)void load()})};
+ window.addEventListener('online',retryPending);document.addEventListener('visibilitychange',retryPending);
+ const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);window.removeEventListener('online',retryPending);document.removeEventListener('visibilitychange',retryPending);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
+ // A fila textual sincroniza quando a rede retorna ou a página volta ao primeiro plano.
+ return ()=>{clearInterval(ticker);window.removeEventListener('online',retryPending);document.removeEventListener('visibilitychange',retryPending)};
 }
