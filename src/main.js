@@ -880,6 +880,44 @@ async function galleryPhotoUrls(paths){
   }
   return urls
 }
+let cardPhotoTransformSupport=null;
+async function galleryCardPhotoUrls(paths){
+ const unique=[...new Set((paths||[]).filter(Boolean).map(String))],urls=new Map(),fallbackPaths=[],privatePaths=[];
+ const userId=state.session?.user?.id;
+ if(!userId)return urls;
+ await Promise.all(unique.map(async path=>{
+  const cached=await resolveCachedCardPhoto(path,'');
+  if(cached){urls.set(path,{url:cached,transformed:false});return}
+  if(externalPhotoUrl(path)||drivePhotoId(path)){fallbackPaths.push(path);return}
+  privatePaths.push(path);
+ }));
+ const signTransformed=async path=>{
+  const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path});
+  if(url)urls.set(path,{url,transformed:true});
+  else fallbackPaths.push(path);
+ };
+ if(privatePaths.length&&cardPhotoTransformSupport===null){
+  const [probe,...remaining]=privatePaths;
+  const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path:probe});
+  if(url){
+   cardPhotoTransformSupport=true;
+   urls.set(probe,{url,transformed:true});
+   await Promise.all(remaining.map(signTransformed));
+  }else{
+   cardPhotoTransformSupport=false;
+   fallbackPaths.push(...privatePaths);
+  }
+ }else if(privatePaths.length&&cardPhotoTransformSupport===true){
+  await Promise.all(privatePaths.map(signTransformed));
+ }else{
+  fallbackPaths.push(...privatePaths);
+ }
+ if(fallbackPaths.length){
+  const originals=await galleryPhotoUrls(fallbackPaths);
+  for(const path of fallbackPaths)urls.set(path,{url:originals.get(path)||'',transformed:false});
+ }
+ return urls;
+}
 async function galleryPhotoUrl(path){if(!path)return '';const urls=await galleryPhotoUrls([path]);return urls.get(String(path))||''}
 async function cacheDisplayedPhoto(path,url){
   const userId=state.session?.user?.id;if(!userId||!path||!url||externalPhotoUrl(path))return;
@@ -2932,9 +2970,14 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   const cached=await resolveCachedCardPhoto(path,'');
   if(cached)cachedThumbs.set(String(path),cached);
  }));
- const urls=await galleryPhotoUrls(pending.filter(path=>!cachedThumbs.has(String(path))));
+ const remainingPaths=pending.filter(path=>!cachedThumbs.has(String(path)));
+ const urls=coverOnly?await galleryCardPhotoUrls(remainingPaths):await galleryPhotoUrls(remainingPaths);
  for(const record of records){
-  const resolved=(record.photos||[]).map(photo=>({...photo,url:cachedThumbs.get(String(photo.photo_path))||urls.get(String(photo.photo_path))||''}));
+  const resolved=(record.photos||[]).map(photo=>{
+   const path=String(photo.photo_path),cachedUrl=cachedThumbs.get(path),entry=urls.get(path);
+   const url=cachedUrl||(entry&&typeof entry==='object'?entry.url:entry)||'';
+   return {...photo,url,...(!cachedUrl&&entry?.transformed?{transformed:true}:{})};
+  });
   if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
   record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
@@ -3562,41 +3605,12 @@ async function renderRecordsNative(){
  const loadPhotoBatch=async(photoEntity,batch)=>{
   try{
    await galleryPhotosForRecords(photoEntity,batch,{coverOnly:true});
-   await Promise.all(batch.map(async record=>{
+   // A capa já chega como miniatura assinada ou como Blob do cache local.
+   // O pré-carregamento persistente continua restrito ao Wi-Fi confirmado.
+   if(isWifiForPhotoPrefetch())for(const record of batch){
     const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
-    if(!cover?.photo_path)return;
-    const key=cardPhotoCacheKey(cover.photo_path,'thumb');
-    const current=key?photoUrls.get(key):'';
-    if(current?.startsWith('blob:')){cover.url=current;return}
-    const cached=key?await readCachedPhoto(key,'card_thumbnails'):null;
-    if(cached){
-     const objectUrl=URL.createObjectURL(cached);
-     photoUrls.set(key,objectUrl);photoCachedKeys.add(key);cover.url=objectUrl;return;
-    }
-    if(cover.url?.startsWith('blob:')){
-     const localThumbnail=await resolveCachedCardPhoto(cover.photo_path,cover.url);
-     if(localThumbnail)cover.url=localThumbnail;
-     return;
-    }
-    // Cards usam URL assinada com transformação privada (480 px); a URL original
-    // permanece como fallback e continua sendo usada pela ficha completa.
-    if(cover.url){
-     const originalUrl=cover.url;
-     const optimizedUrl=await getOptimizedCardPhotoUrl({
-      storage:state.client.storage.from('people-photos'),
-      userId:state.session?.user?.id,
-      path:cover.photo_path,
-      fallbackUrl:originalUrl,
-    });
-     if(optimizedUrl&&optimizedUrl!==originalUrl){
-      cover.fallback_url=originalUrl;
-      cover.transformed=true;
-      cover.url=optimizedUrl;
-     }
-    }
-    // Em Wi-Fi confirmado, mantém a miniatura também no cache offline já existente.
-    if(cover.url&&isWifiForPhotoPrefetch())void cacheCityCardThumbnail(cover.photo_path,cover.url);
-   }));
+    if(cover?.photo_path&&cover.url)void cacheCityCardThumbnail(cover.photo_path,cover.url);
+   }
    if(photoRenderToken!==recordsPhotoRenderToken||photoRequest!==state.searchRequest||state.page!==photoPage)return;
    renderRoot.render(React.createElement(RecordsList,listProps));
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
@@ -3605,24 +3619,27 @@ async function renderRecordsNative(){
  // Uma URL assinada pode falhar por expiração ou oscilação de rede. Em vez de
  // deixar o card definitivamente sem foto, invalida somente a URL em memória
  // e solicita uma nova assinatura, sem repetir tentativas ilimitadas.
- listProps.onPhotoRetry=(record,photoEntity,failedUrl)=>{
+ listProps.onPhotoRetry=async(record,photoEntity,failedUrl)=>{
   const cover=record.photos?.find(photo=>photo.is_cover)||record.photos?.[0];
   const userId=state.session?.user?.id,path=cover?.photo_path;
   if(!userId||!path||!failedUrl||String(failedUrl).startsWith('blob:'))return;
   const key=userId+':'+path;
-  if(cover?.transformed&&cover.fallback_url===failedUrl){
-   rememberCardPhotoFallback({userId,path,failedUrl,fallbackUrl:cover.fallback_url});
-   cover.url=cover.fallback_url;
-   delete cover.fallback_url;
-   delete cover.transformed;
-   record.photosLoaded=true;
-   renderRoot.render(React.createElement(RecordsList,listProps));
-   return;
+  if(cover?.transformed&&cover.url===failedUrl){
+   const fallbackUrl=await galleryPhotoUrl(path);
+   if(fallbackUrl){
+    rememberCardPhotoFallback({userId,path,failedUrl,fallbackUrl});
+    cover.url=fallbackUrl;
+    delete cover.transformed;
+    record.photosLoaded=true;
+    renderRoot.render(React.createElement(RecordsList,listProps));
+    return;
+   }
   }
   if(photoUrls.get(key)===failedUrl){photoUrls.delete(key);photoUrlExpiresAt.delete(key)}
   record.photosLoaded=false;
   enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,3,photoRenderToken);
  };
+
  renderRoot.render(React.createElement(RecordsList,listProps));
  // No Android WebView, o IntersectionObserver pode não disparar de forma confiável
  // após a substituição dos cards durante a paginação. Solicita explicitamente as
