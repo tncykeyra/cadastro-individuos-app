@@ -2,8 +2,8 @@ import './patrol-history.css';
 
 const ACTIVE_KEY='cadastro-patrol-active-v2';
 const PAUSED_KEY='cadastro-patrol-paused-v2';
-const STREET_KEY='cadastro-current-street-v1';
 import { startPatrolStreetResolver, stopPatrolStreetResolver, refreshPatrolStreet, getPatrolStreetSnapshot } from './patrol-street-resolver.js';
+import { hasPatrolStreetChanged } from './patrol-road-change.js';
 const RECORD_INTERVAL_MS=1000;
 const MAX_SHIFT_MS=12*60*60*1000;
 const RETENTION_MS=24*60*60*1000;
@@ -14,7 +14,6 @@ const time=value=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short
 const clock=value=>value?new Date(value).toLocaleTimeString('pt-BR'): '—';
 function read(key,fallback=null){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function write(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value))}catch{}}
-function currentStreet(){const saved=read(STREET_KEY);return String(saved?.street||'').trim();}
 function normalizeStreet(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()}
 function sanitizeHistoryText(value){return String(value??'').replace(/(?:lat(?:itude)?|lon(?:gitude)?|lng)\s*[:=]?\s*-?\d+(?:\.\d+)?/gi,'').replace(/-?\d{1,3}\.\d{4,}\s*[,;/]\s*-?\d{1,3}\.\d{4,}/g,'').replace(/\s{2,}/g,' ').trim()}
 export function hasActivePatrolShift(userId,cityId){const s=read(ACTIVE_KEY);return Boolean(s?.id&&s.userId===userId&&s.cityId===cityId)}
@@ -59,7 +58,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    total+=points?.length||0;
    const safePoints=(points||[]).map(p=>({street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),recorded_at:p.recorded_at}));
    entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
-   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=normalizeStreet(safePoints[safePoints.length-1].street);
+   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=safePoints[safePoints.length-1].street;
    const card=document.createElement('article');card.className='patrol-history-day';
    const head=document.createElement('div');head.className='patrol-history-day-head';
    const title=document.createElement('strong');title.textContent=time(session.started_at)+' — '+(session.ended_at?time(session.ended_at):'em andamento');
@@ -80,15 +79,13 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
   recording=true;
   try{
    const address=getPatrolStreetSnapshot();
-   const street=sanitizeHistoryText(address.street||currentStreet()).trim();
-   if(!address.verified)return;
+   const street=String(address.street||'').trim();
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
    if(!street)return;
-   const normalized=normalizeStreet(street);
-   if(lastRecordedStreet===normalized)return;
+   if(!hasPatrolStreetChanged(lastRecordedStreet,street))return;
    const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,recorded_at:new Date().toISOString()});
    if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
-   lastRecordedStreet=normalized;
+   lastRecordedStreet=street;
    say('Nova via registrada: '+street+' • '+new Date().toLocaleTimeString('pt-BR'),'success');
    await load();
   }finally{recording=false}
@@ -130,7 +127,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  async function primeLastRecordedStreet(){
   if(!shift)return;
   const {data,error}=await client.from('patrol_road_entries').select('street').eq('session_id',shift.id).order('recorded_at',{ascending:false}).limit(1);
-  if(!error)lastRecordedStreet=data?.[0]?.street?normalizeStreet(sanitizeHistoryText(data[0].street)):'';
+  if(!error)lastRecordedStreet=data?.[0]?.street?String(data[0].street).trim():'';
  }
  async function copyHistory(){
   const lines=['HISTÓRICO DE PATRULHAMENTO'];
