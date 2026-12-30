@@ -32,6 +32,18 @@ test('histórico persiste rua, bairro e horário, sem coordenadas',()=>{
 test('pausa e finalização liberam o resolvedor compartilhado',()=>{
  assert.match(history,/stopPatrolStreetResolver\(\)/);
 });
-test('versão incrementada',()=>assert.match(pkg,/"version": "2\.54\.51"/));
+test('versão incrementada',()=>assert.match(pkg,/"version": "2\\.54\\.52"/));
 
 test('deploy Supabase aplica migration da coluna bairro',()=>assert.match(deployWorkflow,/20261229210000_patrol_road_neighborhood\.sql/));
+
+test('cruzar uma transversal não confirma mudança de rua sem deslocamento pela nova via',()=>{
+ assert.match(resolver,/STREET_CHANGE_MIN_DISTANCE_METERS=35/);
+ assert.match(resolver,/candidateObservations/);
+ assert.match(resolver,/isConfirmedStreetChange/);
+ assert.match(resolver,/distanceMeters\(origin,position\)>=STREET_CHANGE_MIN_DISTANCE_METERS/);
+});
+test('mudança real de via é confirmada após observações e deslocamento na nova rua',()=>{
+ assert.match(resolver,/candidateStreet=address\.street/);
+ assert.match(resolver,/candidateObservations\+\+/);
+ assert.match(resolver,/publish\(\{street:address\.street/);
+});
