@@ -9,7 +9,7 @@ import LegacyPageWorkspace from './react/LegacyPageWorkspace.jsx';
 import { isUsefulSearch, normalizePlate, isValidPlate, dedupePhotoSources, formatPersonName, normalizeRecordPhotos } from './domain.js';
 import { startPatrolLocation, stopPatrolLocation } from './patrol-location.js';
 import { mountPatrolHistory, stopPatrolHistoryRecorder } from './patrol-history.js';
-import { getOptimizedCardPhotoUrl, rememberCardPhotoFallback, clearCardPhotoUrlCache } from './photo-performance.js';
+import { getOptimizedCardPhotoUrl, isCardPhotoUrlTransformed, rememberCardPhotoFallback, clearCardPhotoUrlCache } from './photo-performance.js';
 import { installAndroidTextInputSupport } from './android-input-compat.js';
 import { readMenuPreference, saveMenuPreferences } from './menu-preferences.js';
 
@@ -893,7 +893,7 @@ async function galleryCardPhotoUrls(paths){
  }));
  const signTransformed=async path=>{
   const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path});
-  if(url)urls.set(path,{url,transformed:true});
+  if(url)urls.set(path,{url,transformed:isCardPhotoUrlTransformed({userId,path,url})});
   else fallbackPaths.push(path);
  };
  if(privatePaths.length&&cardPhotoTransformSupport===null){
@@ -901,7 +901,7 @@ async function galleryCardPhotoUrls(paths){
   const url=await getOptimizedCardPhotoUrl({storage:state.client.storage.from('people-photos'),userId,path:probe});
   if(url){
    cardPhotoTransformSupport=true;
-   urls.set(probe,{url,transformed:true});
+   urls.set(probe,{url,transformed:isCardPhotoUrlTransformed({userId,path:probe,url})});
    await Promise.all(remaining.map(signTransformed));
   }else{
    cardPhotoTransformSupport=false;
