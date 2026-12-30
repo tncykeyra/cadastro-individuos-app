@@ -105,7 +105,7 @@ test('cache offline reaproveita miniaturas sem transferir o original quando a re
 
 test('cache v1 continua disponível offline sem gravar a miniatura antiga no cache v2', () => {
   assert.match(main, /legacyCardThumbnailUrls=new Set\(\)/);
-  assert.match(main, /legacyKey=userId\+':'+String\(state\.activeCityId\|\|''\)\+':card-thumb:'\+String\(path\)/);
+  assert.ok(main.includes("const legacyKey=userId+':'+String(state.activeCityId||'')+':card-thumb:'+String(path);"));
   assert.match(main, /legacyCardThumbnailUrls\.has\(current\)&&navigator\.onLine/);
   assert.match(main, /legacyCardThumbnailUrls\.add\(objectUrl\)/);
   assert.match(main, /!legacyCardThumbnailUrls\.has\(image\.currentSrc\|\|image\.src\)/);
