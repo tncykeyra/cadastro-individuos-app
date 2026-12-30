@@ -38,7 +38,8 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         <div class="patrol-street-address">
           <span class="patrol-street-coordinates" id="patrolCoordinates">COORDENADAS: AGUARDANDO GPS</span>
           <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
-          <span class="patrol-street-neighborhood" id="patrolStreetNumber">BAIRRO NÃO IDENTIFICADO</span>\n          <span class="patrol-street-reference" id="patrolStreetReference" hidden></span>
+          <span class="patrol-street-neighborhood" id="patrolStreetNumber">BAIRRO NÃO IDENTIFICADO</span>
+          <span class="patrol-street-reference" id="patrolStreetReference" hidden></span>
         </div>
       </footer>
     </section>`;
