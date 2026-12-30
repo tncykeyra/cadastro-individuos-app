@@ -40,8 +40,7 @@ jobs:
             supabase/migrations/20261229210000_patrol_road_neighborhood.sql \
             supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql \
             supabase/migrations/20261230071918_patrol_road_reference_column.sql \
-            supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql \
-            supabase/migrations/20261230071918_patrol_road_reference_column.sql; do
+            supabase/migrations/20261230130000_patrol_reference_text_update_policy.sql; do
             jq -n --rawfile query "$migration" '{query: $query}' > /tmp/supabase-query.json
             curl --fail-with-body --silent --show-error \
               --request POST \

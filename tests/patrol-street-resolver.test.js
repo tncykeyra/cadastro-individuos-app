@@ -9,7 +9,7 @@ const [history,resolver,location,map,migration,pkg,referenceMigration]=await Pro
  readFile(new URL('../src/master-live-patrol-map.js',import.meta.url),'utf8'),
  readFile(new URL('../supabase/migrations/20261229190000_patrol_road_entries.sql',import.meta.url),'utf8'),
  readFile(new URL('../package.json',import.meta.url),'utf8'),
- readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql',import.meta.url),'utf8')
+ readFile(new URL('../supabase/migrations/20261230130000_patrol_reference_text_update_policy.sql',import.meta.url),'utf8')
 ]);
 test('map displays live GPS coordinates and the current street in large text',()=>{
  assert.match(map,/id="patrolCoordinates"/);assert.match(map,/coordinates\.textContent/);assert.match(map,/id="patrolStreetName"/);assert.match(map,/streetName\.textContent=currentStreet/);assert.match(map,/patrol-street-coordinates/);
@@ -41,8 +41,8 @@ test('registration has no verified, ambiguity or distance-confirmation gate',()=
 });
 test('coordinates of road and reference are persisted for reopening the patrol route',()=>{
  assert.match(location,/coords\.latitude/);assert.match(location,/coords\.longitude/);assert.match(map,/coordinates\.textContent/);
- assert.match(history,/latitude:/);assert.match(history,/reference_latitude:/);
- assert.match(migration,/street text not null/);assert.match(referenceMigration,/reference_latitude/);
+ assert.doesNotMatch(history,/latitude|longitude|reference_latitude|reference_longitude/);
+ assert.match(migration,/street text not null/);assert.match(referenceMigration,/grant update \(reference\)/i);
 });
 test('start, pause, resume, finish and 24-hour retention remain enabled',()=>{
  for(const label of ['INICIAR','PAUSAR','RETOMAR','FINALIZAR'])assert.match(history,new RegExp(label));
@@ -66,7 +66,7 @@ test('bairro é opcional e a cópia separa rua e bairro por travessão',()=>{
  assert.match(history,/\[p\.street,p\.neighborhood,p\.reference\?/);
  assert.match(history,/\[point\.street,point\.neighborhood,point\.reference\?/);
 });
-test('version is incremented to 2.54.58',()=>assert.ok(pkg.includes('"version": "2.54.58"')));
+test('version is incremented to 2.54.60',()=>assert.ok(pkg.includes('"version": "2.54.60"')));
 
 test('bairro e rua exigem confirmação estável antes de alterar o snapshot',()=>{
  assert.match(resolver,/candidateCount>=2/);

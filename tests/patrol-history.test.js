@@ -9,7 +9,7 @@ const [history, map, migration, landmarkMigration, historyStyles, menuStyles, re
   readFile(new URL('../supabase/migrations/20261230033000_patrol_neighborhood_landmark.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/patrol-history.css', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/20261230120000_patrol_reference_map_and_edit.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261230130000_patrol_reference_text_update_policy.sql', import.meta.url), 'utf8'),
 ]);
 
 test('histórico oferece iniciar, pausar, retomar e finalizar turno', () => {
@@ -29,7 +29,8 @@ test('histórico verifica a via a cada cinco segundos e grava somente quando a r
   assert.match(history, /patrol_road_entries/);
   assert.match(history, /street:street\.slice/);
   assert.match(history, /recorded_at:new Date\(\)\.toISOString\(\)/);
-  assert.match(history,/latitude:/);assert.match(history,/longitude:/);
+  assert.doesNotMatch(history,/latitude|longitude|reference_latitude|reference_longitude/);
+  assert.match(history,/PWA pode ser suspenso/);
 });
 
 test('nome da via é lido do valor apresentado pela aba Mapa', () => {
@@ -46,7 +47,7 @@ test('histórico oferece cópia completa sem coordenadas',()=>{
   assert.match(history,/Copiar histórico completo/);
   assert.match(history,/navigator\.clipboard\?\.writeText/);
   assert.match(history,/sanitizeHistoryText/);
-  assert.match(history,/reference_latitude/);
+  assert.doesNotMatch(history,/reference_latitude|reference_longitude/);
 });
 
 test('histórico mantém retenção de 24 horas e permite exclusão manual', () => {
@@ -63,7 +64,7 @@ test('tabela de vias não armazena coordenadas GPS e aplica RLS por operador e c
   assert.match(landmarkMigration, /add column if not exists neighborhood text/i);
   assert.match(landmarkMigration, /add column if not exists reference text/i);
   assert.match(landmarkMigration, /notify pgrst, 'reload schema'/i);
-  assert.match(referenceMigration,/reference_latitude/);
+  assert.match(referenceMigration,/grant update \(reference\)/i);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/i);
 });
