@@ -1015,13 +1015,13 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
       const { folderId, accessToken } = await driveCredentials(actor.admin);
       const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const fileId = await uploadDriveFile(accessToken, folderId, `${entity}-${entityId}-${crypto.randomUUID()}.${ext}`, file.type, new Uint8Array(await file.arrayBuffer()));
+      let cardThumbnailFileId = "";
       const cardThumbnail = form.get("thumbnail");
       if (cardThumbnail instanceof File &&
           ["image/webp", "image/jpeg", "image/png"].includes(cardThumbnail.type) &&
           cardThumbnail.size > 0 && cardThumbnail.size <= 2 * 1024 * 1024) {
-        let thumbnailFileId = "";
         try {
-          thumbnailFileId = await uploadDriveFile(
+          cardThumbnailFileId = await uploadDriveFile(
             accessToken,
             folderId,
             `cadastro-card-thumbnail-${crypto.randomUUID()}.webp`,
@@ -1029,21 +1029,30 @@ async function copyWarrantPdf(admin: ReturnType<typeof clients>["admin"], access
             new Uint8Array(await cardThumbnail.arrayBuffer()),
             { cadastroCardThumbnailOf: fileId, cadastroCardThumbnailVersion: "2" },
           );
-          await attachDriveCardThumbnail(accessToken, fileId, thumbnailFileId);
+          await attachDriveCardThumbnail(accessToken, fileId, cardThumbnailFileId);
         } catch {
-          if (thumbnailFileId) await deleteDriveFile(accessToken, thumbnailFileId).catch(() => undefined);
+          if (cardThumbnailFileId) await deleteDriveFile(accessToken, cardThumbnailFileId).catch(() => undefined);
+          cardThumbnailFileId = "";
           // The original upload remains valid; Drive's built-in thumbnailLink
           // continues to serve legacy clients and browsers without canvas support.
         }
       }
       const { data: coverRows, error: coverError } = await actor.client.from("record_photos").select("id").eq("entity", entity).eq("entity_id", entityId).eq("is_cover", true).limit(1);
-      if (coverError) { await deleteDriveFile(await driveCredentials(actor.admin).then((x) => x.accessToken), fileId); return response({ error: "Não foi possível verificar a foto de capa." }, 500, origin); }
+      if (coverError) {
+        await deleteDriveFile(accessToken, fileId);
+        if (cardThumbnailFileId) await deleteDriveFile(accessToken, cardThumbnailFileId).catch(() => undefined);
+        return response({ error: "Não foi possível verificar a foto de capa." }, 500, origin);
+      }
       const forceCover = form.get("force_cover") === "true";
       const neverCover = form.get("never_cover") === "true";
       const isCover = !neverCover && (forceCover || (!coverRows?.length && !record.photo_path));
       const drivePath = `drive:${fileId}`;
       const { error: insertError } = await actor.client.from("record_photos").insert({ entity, entity_id: entityId, photo_path: drivePath, is_cover: isCover, created_by: actor.userId });
-      if (insertError) { await deleteDriveFile(accessToken, fileId); return response({ error: "A foto foi enviada, mas não pôde ser vinculada." }, 500, origin); }
+      if (insertError) {
+        await deleteDriveFile(accessToken, fileId);
+        if (cardThumbnailFileId) await deleteDriveFile(accessToken, cardThumbnailFileId).catch(() => undefined);
+        return response({ error: "A foto foi enviada, mas não pôde ser vinculada." }, 500, origin);
+      }
       if (isCover) {
         const { error: updateError } = await actor.client.from(entity).update({ photo_path: drivePath, updated_by: actor.userId }).eq("id", entityId);
         if (updateError) return response({ error: "Foto vinculada, mas não foi possível atualizar a capa." }, 500, origin);
