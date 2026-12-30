@@ -85,7 +85,7 @@ function renderRecordDialog(markup){
     dialog.dataset.reactCloseHandler='true';
   }
 }
-const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
+const photoUrls=new Map(),photoUrlExpiresAt=new Map(),photoCachedKeys=new Set(),photoBlobInflight=new Map(),legacyCardThumbnailUrls=new Set();const recordMemoryCache=new Map(),alphabetPagePrefetches=new Map(),cityPhotoPrefetchProgress=new Map();let photoDbPromise=null,photoCachePrunePromise=null,photoCachePersistRequested=false;const PHOTO_CACHE_MAX_ITEMS=10000,PHOTO_CACHE_MAX_BYTES=512*1024*1024;let warrantImportPreview=null;const MAX_WARRANT_PDF_BATCH=50,MAX_WARRANT_PDF_FILE_BYTES=20*1024*1024,MAX_WARRANT_PDF_BATCH_BYTES=40*1024*1024;let warrantPdfBatch=[];let warrantPdfBatchSaving=false;let warrantPdfBatchReading=false;const warrantQueueDbName='cadastro-criminal-warrant-queue-v1';let warrantQueueDbPromise=null;const warrantQueueSaveTimers=new Map();
 const msg=e=>e?.message||'Não foi possível concluir. Tente novamente.';
 function toast(text){const message=String(text??'');let classic=false;try{classic=localStorage.getItem('cadastro-criminal-toast-mode-v1')==='classic'}catch{}if(classic){const el=$('#toast');if(el){el.textContent=message;el.classList.add('show');clearTimeout(el._classicToastTimer);el._classicToastTimer=setTimeout(()=>el.classList.remove('show'),2600)}return}window.dispatchEvent(new CustomEvent('app:toast',{detail:{message}}))}
 const BNMP_PORTAL_URL='https://portalbnmp.cnj.jus.br/#/pesquisa-peca';
@@ -736,14 +736,19 @@ async function makePhotoThumbnail(blob){
   return await canvas.convertToBlob({type:'image/webp',quality:.74})
  }catch{return blob}
 }
+const CARD_THUMBNAIL_MAX_EDGE = 960;
+const CARD_THUMBNAIL_WEBP_QUALITY = .82;
 async function makeCardThumbnail(blob){
  try{
   if(!('createImageBitmap' in window)||!('OffscreenCanvas' in window))return blob;
-  const bitmap=await createImageBitmap(blob),max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
-  if(scale>=1&&(blob.type==='image/webp'||blob.size<90*1024)){bitmap.close();return blob}
+  const bitmap=await createImageBitmap(blob),max=CARD_THUMBNAIL_MAX_EDGE,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+  if(scale>=1&&blob.type==='image/webp'){bitmap.close();return blob}
   const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
-  const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-  return await canvas.convertToBlob({type:'image/webp',quality:.68})
+  const context=canvas.getContext('2d');
+  if(!context){bitmap.close();return blob}
+  context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  return await canvas.convertToBlob({type:'image/webp',quality:CARD_THUMBNAIL_WEBP_QUALITY})
  }catch{return blob}
 }
 async function cacheLoadedCardThumbnail(path,image){
@@ -757,14 +762,14 @@ async function cacheLoadedCardThumbnail(path,image){
   try{
    if(typeof createImageBitmap!=='function'||typeof OffscreenCanvas==='undefined')return false;
    bitmap=await createImageBitmap(image);
-   const max=480,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+   const max=CARD_THUMBNAIL_MAX_EDGE,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
    const width=Math.max(1,Math.round(bitmap.width*scale));
    const height=Math.max(1,Math.round(bitmap.height*scale));
    const canvas=new OffscreenCanvas(width,height);
    const context=canvas.getContext('2d');
    if(!context)return false;
    context.drawImage(bitmap,0,0,width,height);
-   const blob=await canvas.convertToBlob({type:'image/webp',quality:.68});
+   const blob=await canvas.convertToBlob({type:'image/webp',quality:CARD_THUMBNAIL_WEBP_QUALITY});
    if(!blob?.size||!blob.type.startsWith('image/'))return false;
    await writeCachedPhoto(key,blob,'card_thumbnails');
    return Boolean(await readCachedPhoto(key,'card_thumbnails'));
@@ -855,7 +860,7 @@ async function writeCachedRecords(key,data,count,ttl=300000){
 }
 async function clearPhotoCache(userId){
  const prefix=String(userId)+':';for(const key of recordMemoryCache.keys())if(String(key).startsWith(prefix))recordMemoryCache.delete(key);
- for(const [key,url] of photoUrls){if(key.startsWith(prefix)){if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.delete(key);photoUrlExpiresAt.delete(key)}}
+ for(const [key,url] of photoUrls){if(key.startsWith(prefix)){if(url.startsWith('blob:'))URL.revokeObjectURL(url);legacyCardThumbnailUrls.delete(url);photoUrls.delete(key);photoUrlExpiresAt.delete(key)}}
  for(const key of photoCachedKeys)if(key.startsWith(prefix))photoCachedKeys.delete(key);
  const db=await openPhotoDb();if(!db)return;
  await new Promise(resolve=>{try{
@@ -974,7 +979,7 @@ async function cacheDisplayedPhoto(path,url){
   const pending=(async()=>{try{if(await readCachedPhoto(key)){photoCachedKeys.add(key);return}let response;
    const driveUrl=(()=>{try{const parsed=new URL(String(path));if(parsed.hostname==='drive.google.com')return parsed.searchParams.get('id')||parsed.pathname.match(/\/d\/([^/]+)/)?.[1]||''}catch{}return ''})();
    if(String(path).startsWith('drive:')||driveUrl){const driveId=String(path).startsWith('drive:')?String(path).slice(6):driveUrl;response=await fetch(DRIVE_FUNCTION_URL+'/photo?id='+encodeURIComponent(driveId),{headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},cache:'no-store'})}
-   else response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return;const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/'))await writeCachedPhoto(key,blob)}catch{}})();
+   else response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)return;const blob=await response.blob();if(blob.size&&blob.type.startsWith('image/')){await writeCachedPhoto(key,blob);void cacheCityCardThumbnail(path,url)}}catch{}})();
   photoBlobInflight.set(key,pending);try{await pending}finally{photoBlobInflight.delete(key)}
 }
 
@@ -1050,17 +1055,35 @@ async function readCardPhotoRefs(entity,records){
 }
 function cardPhotoCacheKey(path,kind='thumb'){
  const userId=state.session?.user?.id,cityId=state.activeCityId;
- return userId&&cityId&&path?userId+':'+cityId+':card-'+kind+':'+String(path):''
+ const versionedKind=kind==='thumb'?'thumb-v2':kind;
+ return userId&&cityId&&path?userId+':'+cityId+':card-'+versionedKind+':'+String(path):''
 }
 async function resolveCachedCardPhoto(path,url){
  url=url||'';
  const userId=state.session?.user?.id,key=cardPhotoCacheKey(path,'thumb');
  if(!userId||!path||!key)return url||'';
- const current=photoUrls.get(key);if(current?.startsWith('blob:'))return current;
+ const current=photoUrls.get(key);
+ if(current?.startsWith('blob:')){
+  if(legacyCardThumbnailUrls.has(current)&&navigator.onLine){
+   photoUrls.delete(key);URL.revokeObjectURL(current);legacyCardThumbnailUrls.delete(current);
+  }else return current;
+ }
  let cached=await readCachedPhoto(key,'card_thumbnails');
  if(cached){const reduced=await makeCardThumbnail(cached);if(reduced!==cached){await writeCachedPhoto(key,reduced,'card_thumbnails');cached=reduced}const objectUrl=URL.createObjectURL(cached);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);return objectUrl}
- // A leitura local sempre acontece primeiro. Sem miniatura ou conexão, não tenta rede.
- if(!url||!navigator.onLine)return '';
+ // Mantém a última miniatura v1 como fallback offline. Ela nunca é copiada
+ // para a chave v2: assim não congela uma imagem 480 px em cache de alta resolução.
+ if(!navigator.onLine){
+  const legacyKey=userId+':'+String(state.activeCityId||'')+':card-thumb:'+String(path);
+  const legacy=await readCachedPhoto(legacyKey,'card_thumbnails');
+  if(legacy){
+   const objectUrl=URL.createObjectURL(legacy);
+   legacyCardThumbnailUrls.add(objectUrl);photoUrls.set(key,objectUrl);photoCachedKeys.add(key);
+   return objectUrl;
+  }
+  return '';
+ }
+ // A leitura local sempre acontece primeiro. Sem URL assinada, não tenta rede.
+ if(!url)return '';
  if(photoBlobInflight.has(key)){await photoBlobInflight.get(key);return photoUrls.get(key)||''}
  const pending=(async()=>{
   try{
@@ -2755,7 +2778,26 @@ async function loadWarrantPdfBytes(path){
   return bytes;
 }
 async function driveStorageReady(force=false){if(driveStorageAvailability!==null&&!force)return driveStorageAvailability;try{const result=await driveRequest('status');driveStorageAvailability=Boolean(result.ok&&result.data.connected)}catch{driveStorageAvailability=false}return driveStorageAvailability}
-async function uploadPhotoToDrive(entity,id,file,forceCover=false,neverCover=false){try{const form=new FormData();form.set('entity',entity);form.set('entity_id',id);form.set('force_cover',String(Boolean(forceCover)));form.set('never_cover',String(Boolean(neverCover)));form.set('file',file,file.name||'foto');const response=await fetch(DRIVE_FUNCTION_URL+'/upload',{method:'POST',headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},body:form});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'O envio seguro ao Google Drive falhou.');dashboardPhotoStatsAt=0;return true}catch(error){toast('Foto não enviada ao Drive e não foi salva no Supabase. Confira a conexão do Drive e tente novamente. '+msg(error));return false}}
+async function createDriveCardThumbnailUpload(file){
+ let bitmap;
+ try{
+  if(!file||!String(file.type||'').startsWith('image/')||typeof createImageBitmap!=='function')return null;
+  bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,CARD_THUMBNAIL_MAX_EDGE/Math.max(bitmap.width,bitmap.height));
+  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
+  const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  const context=canvas.getContext('2d');if(!context)return null;
+  context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+  context.drawImage(bitmap,0,0,width,height);
+  const blob=typeof canvas.convertToBlob==='function'
+    ?await canvas.convertToBlob({type:'image/webp',quality:CARD_THUMBNAIL_WEBP_QUALITY})
+    :await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Falha ao gerar miniatura.')),'image/webp',CARD_THUMBNAIL_WEBP_QUALITY));
+  if(!blob?.size||blob.size>2*1024*1024||blob.type!=='image/webp')return null;
+  return blob;
+ }catch{return null}finally{bitmap?.close?.()}
+}
+async function uploadPhotoToDrive(entity,id,file,forceCover=false,neverCover=false){try{const form=new FormData();form.set('entity',entity);form.set('entity_id',id);form.set('force_cover',String(Boolean(forceCover)));form.set('never_cover',String(Boolean(neverCover)));form.set('file',file,file.name||'foto');const thumbnail=await createDriveCardThumbnailUpload(file);if(thumbnail)form.set('thumbnail',thumbnail,'card-thumbnail.webp');const response=await fetch(DRIVE_FUNCTION_URL+'/upload',{method:'POST',headers:{Authorization:'Bearer '+(state.session?.access_token||''),apikey:config.key},body:form});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'O envio seguro ao Google Drive falhou.');dashboardPhotoStatsAt=0;return true}catch(error){toast('Foto não enviada ao Drive e não foi salva no Supabase. Confira a conexão do Drive e tente novamente. '+msg(error));return false}}
 async function connectDriveStorage(button){
   if(!isMasterAdmin())return;
   button.disabled=true;button.setAttribute('aria-busy','true');
@@ -3658,7 +3700,7 @@ async function renderRecordsNative(){
   }catch(error){console.warn('Não foi possível carregar as fotos dos cards.',error)}
  };
  listProps.onPhotoVisible=(record,photoEntity,priority=1)=>enqueueRecordPhotoLoad(photoEntity,record,loadPhotoBatch,priority,photoRenderToken);
- listProps.onPhotoLoaded=(record,photoEntity,path,image)=>{if(path&&image)void cacheLoadedCardThumbnail(path,image)};
+ listProps.onPhotoLoaded=(record,photoEntity,path,image)=>{if(path&&image&&!legacyCardThumbnailUrls.has(image.currentSrc||image.src))void cacheLoadedCardThumbnail(path,image)};
  // Uma URL assinada pode falhar por expiração ou oscilação de rede. Em vez de
  // deixar o card definitivamente sem foto, invalida somente a URL em memória
  // e solicita uma nova assinatura, sem repetir tentativas ilimitadas.
@@ -4365,7 +4407,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
   });
-  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=199',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
+  const registerAppWorker=()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js?v=200',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   void registerAppWorker();
   window.addEventListener('online',()=>{void checkForAppUpdate()});
   window.addEventListener('pageshow',()=>{void checkForAppUpdate()});

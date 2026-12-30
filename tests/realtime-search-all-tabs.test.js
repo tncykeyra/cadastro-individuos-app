@@ -81,7 +81,7 @@ test('cache local ampliado guarda miniaturas otimizadas, usa LRU e respeita a qu
   assert.match(main, /createObjectStore\('records'/);
   assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:\.74\}\)/);
   assert.match(main, /max=640/);
-  assert.match(main, /max=480/);
+  assert.match(main, /CARD_THUMBNAIL_MAX_EDGE = 960/);
   assert.match(main, /PHOTO_CACHE_MAX_ITEMS=10000/);
   assert.match(main, /PHOTO_CACHE_MAX_BYTES=512\*1024\*1024/);
   assert.match(main, /last_access_at/);

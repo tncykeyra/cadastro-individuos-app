@@ -67,10 +67,10 @@ test('modo miniatura reduz também os cartões de indivíduos na listagem React 
   assert.ok(recordsCss.includes('width:58px!important;height:58px!important'));
 });
 
-test('miniaturas de cards ficam permanentes em 480px e prévias melhores são temporárias', () => {
+test('miniaturas permanentes de cards usam 960px WebP e prévias maiores são temporárias', () => {
   assert.match(main, /cadastro-photo-cache-v1',5/);
-  assert.match(main, /max=480/);
-  assert.match(main, /quality:\.68/);
+  assert.match(main, /CARD_THUMBNAIL_MAX_EDGE = 960/);
+  assert.match(main, /CARD_THUMBNAIL_WEBP_QUALITY = \.82/);
   assert.match(main, /max=1280/);
   assert.match(main, /photo_previews/);
   assert.match(main, /card_thumbnails/);

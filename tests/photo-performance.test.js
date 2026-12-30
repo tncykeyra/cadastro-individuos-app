@@ -2,97 +2,122 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [main, list, edgeFunction] = await Promise.all([
+const [main, list, edgeFunction, styles, thumbnailHelper] = await Promise.all([
   readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/react/RecordsList.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/backup-drive/index.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../src/react/RecordsList.jsx.css', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/functions/_shared/drive-thumbnail.js', import.meta.url), 'utf8'),
 ]);
 
-test('cards criam miniaturas WebP de 480 px a partir da imagem já decodificada', () => {
-  const start = main.indexOf('async function cacheLoadedCardThumbnail(');
-  const end = main.indexOf('async function makePhotoPreview(', start);
-  const source = main.slice(start, end);
-  assert.ok(start >= 0 && end > start);
-  assert.match(source, /createImageBitmap\(image\)/);
-  assert.match(source, /const max=480/);
-  assert.match(source, /new OffscreenCanvas\(width,height\)/);
-  assert.match(source, /convertToBlob\(\{type:'image\/webp',quality:\.68\}\)/);
-  assert.match(source, /writeCachedPhoto\(key,blob,'card_thumbnails'\)/);
+test('miniaturas de cards têm resolução para cards de até 290 CSS px em telas de alta densidade', () => {
+  assert.match(main, /CARD_THUMBNAIL_MAX_EDGE\s*=\s*960/);
+  assert.match(main, /CARD_THUMBNAIL_WEBP_QUALITY\s*=\s*\.82/);
+  assert.match(main, /imageSmoothingQuality='high'/);
+  assert.match(main, /convertToBlob\(\{type:'image\/webp',quality:CARD_THUMBNAIL_WEBP_QUALITY\}\)/);
+  assert.match(styles, /\.react-record-card-media img\{[^}]*object-fit:cover/);
+  assert.match(styles, /\.react-record-card\.is-person \.react-record-card-media\{[^}]*max-height:290px/);
+  assert.doesNotMatch(styles, /\.react-record-card-media img\{[^}]*filter:\s*blur/);
 });
 
-test('cache legado e cópias de originais passam pelo redimensionador WebP', () => {
-  assert.match(main, /const reduced=await makeCardThumbnail\(original\)/);
-  assert.match(main, /writeCachedPhoto\(key,await makeCardThumbnail\(original\),'card_thumbnails'\)/);
-  assert.match(main, /const blob=thumbnail\?await makeCardThumbnail\(receivedBlob\):receivedBlob/);
-  assert.match(main, /const reduced=await makeCardThumbnail\(cached\)/);
-  assert.ok(main.includes("blob.type==='image/webp'"));
-  assert.match(main, /const max=480/);
+test('a geração da miniatura de upload é local, reduz a imagem e não altera o original enviado ao Drive', () => {
+  assert.match(main, /async function createDriveCardThumbnailUpload\(file\)/);
+  assert.match(main, /createImageBitmap\(file\)/);
+  assert.match(main, /CARD_THUMBNAIL_MAX_EDGE/);
+  assert.match(main, /canvas\.toBlob\([\s\S]*?image\/webp/);
+  assert.match(main, /form\.set\('file',file,file\.name\|\|'foto'\)/);
+  assert.match(main, /form\.set\('thumbnail',thumbnail,'card-thumbnail\.webp'\)/);
+  assert.match(edgeFunction, /const cardThumbnail = form\.get\("thumbnail"\)/);
+  assert.match(edgeFunction, /cardThumbnail\.size <= 2 \* 1024 \* 1024/);
+  assert.match(edgeFunction, /uploadDriveFile\([\s\S]*?cadastro-card-thumbnail-/);
 });
 
-test('a miniatura é gerada após o carregamento da foto do card, sem nova requisição', () => {
-  assert.match(list, /onPhotoLoaded\?\.\(record, entity, cover\.photo_path, event\.currentTarget\)/);
-  assert.match(main, /listProps\.onPhotoLoaded=\(record,photoEntity,path,image\)=>\{if\(path&&image\)void cacheLoadedCardThumbnail\(path,image\)\}/);
-  assert.doesNotMatch(main, /cacheLoadedCardThumbnail[\s\S]{0,350}fetch\(/);
+test('a cópia de miniatura é armazenada no Google Drive e vinculada ao original por appProperties privadas', () => {
+  assert.match(edgeFunction, /cadastroCardThumbnailOf: fileId/);
+  assert.match(edgeFunction, /cadastroCardThumbnailId: thumbnailFileId/);
+  assert.match(edgeFunction, /cadastroCardThumbnailVersion: "2"/);
+  assert.match(edgeFunction, /method: "PATCH"/);
+  assert.match(thumbnailHelper, /thumbnailMetadata\?\.appProperties\?\.cadastroCardThumbnailOf/);
+  assert.match(thumbnailHelper, /encodeURIComponent\(customThumbnailId\)[\s\S]*?\?alt=media/);
+  assert.match(thumbnailHelper, /getDriveThumbnailCandidates/);
+  assert.doesNotMatch(edgeFunction, /people-photos[^\n]{0,100}\.getPublicUrl/);
 });
 
-test('cards pedem miniatura privada do Drive e mantêm a imagem original para as fichas', () => {
+test('cards usam a rota autenticada thumb=1; falhas não recuam para o original', () => {
   assert.match(main, /async function galleryPhotoUrls\(paths,\{thumbnail=false\}=\{\}\)/);
   assert.match(main, /const variant=thumbnail\?'&thumb=1':''/);
   assert.match(main, /const originals=await galleryPhotoUrls\(missing,\{thumbnail:true\}\)/);
-  assert.match(main, /galleryPhotoUrls\(normalized\.map\(photo=>photo\.photo_path\)\)/);
-  assert.match(edgeFunction, /url\.searchParams\.get\("thumb"\) === "1"/);
-  assert.match(edgeFunction, /\?fields=thumbnailLink/);
-  assert.match(edgeFunction, /X-Photo-Variant/);
-  assert.match(edgeFunction, /Cache-Control.*private, no-store/);
-  assert.match(edgeFunction, /\?alt=media/);
-});
-
-test('o servidor valida o vínculo/RLS antes de consultar a miniatura privada', () => {
-  const start = edgeFunction.indexOf('if (route === "photo" && request.method === "GET")');
-  const end = edgeFunction.indexOf('if (route === "upload"', start);
-  const route = edgeFunction.slice(start, end);
-  assert.ok(start >= 0 && end > start);
+  const driveStart = main.indexOf('for(let offset=0;offset<drivePending.length;offset+=6)');
+  const driveEnd = main.indexOf('const batches=[]', driveStart);
+  const driveBlock = main.slice(driveStart, driveEnd);
+  assert.ok(driveStart >= 0 && driveEnd > driveStart);
+  assert.match(driveBlock, /fetch\(DRIVE_FUNCTION_URL\+'\/photo\?id='/);
+  assert.match(driveBlock, /const variant=thumbnail\?'&thumb=1':''/);
+  assert.doesNotMatch(driveBlock, /urls\.set\(path,url\)/);
+  assert.match(edgeFunction, /fetchPrivateDriveCardThumbnail\(\{ fileId, accessToken, driveFetch \}\)/);
+  assert.match(edgeFunction, /Miniatura não disponível\./);
+  const routeStart = edgeFunction.indexOf('if (route === "photo" && request.method === "GET")');
+  const routeEnd = edgeFunction.indexOf('if (route === "upload"', routeStart);
+  const route = edgeFunction.slice(routeStart, routeEnd);
   const authorization = route.indexOf('if (!allowed) return response({ error: "Foto não disponível para este usuário." }, 403, origin)');
-  const metadata = route.indexOf('?fields=thumbnailLink');
-  assert.ok(authorization >= 0 && metadata > authorization);
-  assert.match(route, /https:\/\/www\.googleapis\.com\/drive\/v3\/files/);
-  assert.match(route, /thumbnailHost === "lh3\.googleusercontent\.com"/);
-  assert.match(route, /thumbnailHost\.endsWith\("\.googleusercontent\.com"\)/);
-  assert.match(route, /driveFetch\(thumbnailUrl\.toString\(\), accessToken\)/);
+  const thumbnail = route.indexOf('fetchPrivateDriveCardThumbnail');
+  const original = route.indexOf('?alt=media');
+  assert.ok(authorization >= 0 && thumbnail > authorization);
+  assert.ok(original > thumbnail);
+  assert.match(route, /Cache-Control": "private, no-store"/);
+  assert.match(route, /X-Photo-Variant": "thumbnail"/);
 });
 
-test('miniaturas derivadas são guardadas no IndexedDB privado já existente por usuário/cidade/caminho', () => {
-  assert.match(main, /cardPhotoCacheKey\(path,'thumb'\)/);
+test('fichas continuam solicitando a rota original, separada da variante thumb=1', () => {
+  assert.match(main, /async function galleryPhotos\(entity,record\)/);
+  const detailStart = main.indexOf('async function galleryPhotos(entity,record)');
+  const detailEnd = main.indexOf('function parsePhotoCrop', detailStart);
+  const detail = main.slice(detailStart, detailEnd);
+  assert.match(detail, /galleryPhotoUrls\(normalized\.map\(photo=>photo\.photo_path\)\)/);
+  assert.match(main, /const variant=thumbnail\?'&thumb=1':''/);
+  assert.match(edgeFunction, /const file = await driveFetch\([\s\S]*?\?alt=media/);
+});
+
+test('fotos legadas no Supabase Storage continuam acessíveis por URLs assinadas e miniaturas locais', () => {
+  assert.match(main, /state\.client\.storage\.from\('people-photos'\)\.createSignedUrls\(batch,3600\)/);
+  assert.match(main, /createSignedUrl\(path,3600\)/);
+  assert.match(main, /const blob=thumbnail\?await makeCardThumbnail\(receivedBlob\):receivedBlob/);
+  assert.match(main, /people-photos/);
+  assert.doesNotMatch(main, /getPublicUrl\(/);
+});
+
+test('cache de miniaturas é privado, segregado por usuário/cidade e invalida a resolução antiga', () => {
+  assert.match(main, /function cardPhotoCacheKey\(path,kind='thumb'\)/);
+  assert.match(main, /versionedKind=kind==='thumb'\?'thumb-v2':kind/);
+  assert.ok(main.includes("return userId&&cityId&&path?userId+':'+cityId+':card-'+versionedKind+':'+String(path):''"));
   assert.match(main, /writeCachedPhoto\(key,blob,'card_thumbnails'\)/);
   assert.match(main, /async function resolveCachedCardPhoto\(path,url\)/);
-  assert.match(main, /const cardKey=cardPhotoCacheKey\(path,'thumb'\)/);
-  assert.match(main, /card_thumbnails/);
+  assert.match(main, /async function clearPhotoCache\(userId\)/);
+  assert.match(main, /tx\.objectStore\('card_thumbnails'\)/);
+  assert.doesNotMatch(main, /caches\.open\([^)]*photo/i);
 });
 
-test('a miniatura é criada também de fotos originais já baixadas, sem forçar rede móvel', () => {
-  const start = main.indexOf('const loadPhotoBatch=async(photoEntity,batch)=>{');
-  const end = main.indexOf('listProps.onPhotoVisible=', start);
-  const source = main.slice(start, end);
-  assert.match(source, /void cacheCityCardThumbnail\(cover\.photo_path,cover\.url\)/);
-  assert.doesNotMatch(source, /isWifiForPhotoPrefetch\(\)/);
+test('cache offline reaproveita miniaturas sem transferir o original quando a rede está desligada', () => {
+  assert.match(main, /if\(!navigator\.onLine\)[\s\S]*?readCachedPhoto\(cardKey,'card_thumbnails'\)/);
   assert.ok(main.includes("const originalKey=String(state.session?.user?.id||'')+':'+String(path),original=originalKey!==':'?await readCachedPhoto(originalKey):null"));
   assert.ok(main.indexOf('if(original)') < main.indexOf('if(!isWifiForPhotoPrefetch())return false'));
 });
 
-test('cards continuam com lazy loading, decodificação assíncrona e prioridade de viewport', () => {
+test('cache v1 continua disponível offline sem gravar a miniatura antiga no cache v2', () => {
+  assert.match(main, /legacyCardThumbnailUrls=new Set\(\)/);
+  assert.ok(main.includes("const legacyKey=userId+':'+String(state.activeCityId||'')+':card-thumb:'+String(path);"));
+  assert.match(main, /legacyCardThumbnailUrls\.has\(current\)&&navigator\.onLine/);
+  assert.match(main, /legacyCardThumbnailUrls\.add\(objectUrl\)/);
+  assert.match(main, /!legacyCardThumbnailUrls\.has\(image\.currentSrc\|\|image\.src\)/);
+  assert.match(main, /legacyCardThumbnailUrls\.delete\(url\)/);
+});
+
+test('cards mantêm lazy loading, decodificação assíncrona, observer e prioridade de viewport', () => {
   assert.match(list, /loading=\{isNearViewport \? "eager" : "lazy"\}/);
   assert.match(list, /decoding="async"/);
   assert.match(list, /fetchPriority=\{isNearViewport \? "high" : "auto"\}/);
   assert.match(list, /new IntersectionObserver/);
   assert.match(list, /record\.photosLoaded === true/);
   assert.match(list, /onPhotoVisible\(record, entity, onScreen \? 2 : 1\)/);
-});
-
-test('o cache de imagens mantém limites e limpeza por conta, sem cache público', () => {
-  assert.match(main, /function cardPhotoCacheKey\(path,kind='thumb'\)/);
-  assert.ok(main.includes("userId+':'+cityId+':card-'+kind+':'+String(path)"));
-  assert.match(main, /async function clearPhotoCache\(userId\)/);
-  assert.match(main, /tx\.objectStore\('card_thumbnails'\)/);
-  assert.doesNotMatch(main, /caches\.open\([^)]*photo/i);
-  assert.doesNotMatch(main, /people-photos[^\n]{0,100}\.getPublicUrl/);
+  assert.match(list, /onPhotoLoaded\?\.\(record, entity, cover\.photo_path, event\.currentTarget\)/);
 });
