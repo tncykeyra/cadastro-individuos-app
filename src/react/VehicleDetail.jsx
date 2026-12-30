@@ -14,7 +14,7 @@ function VehiclePhotoGallery({ photos = [] }) {
   const current = available[Math.min(active, available.length - 1)];
   return <div className="vehicle-native-gallery">
     <div className="vehicle-native-photo-stage">
-      <img src={current.url} alt={'Fotografia do veículo, imagem ' + (active + 1)} />
+      <img src={current.url} decoding="async" fetchPriority="high" alt={'Fotografia do veículo, imagem ' + (active + 1)} />
       {available.length > 1 && <div className="vehicle-native-photo-controls">
         <Button size="small" variant="secondary" onClick={() => setActive(index => (index - 1 + available.length) % available.length)} aria-label="Foto anterior">‹</Button>
         <span>{active + 1} / {available.length}</span>
