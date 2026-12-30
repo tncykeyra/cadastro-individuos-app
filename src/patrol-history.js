@@ -164,7 +164,9 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  if(shift&&!paused&&remaining()>0){void setPatrolLocationRecording(true,shift.id);startPatrolStreetResolver();void refreshPatrolStreet().then(async()=>{await primeLastRecordedStreet();await record();if(!recorderTimer)recorderTimer=setInterval(()=>void record(),RECORD_INTERVAL_MS)});}
  if(shift&&remaining()<=0)void finishShift(true);
  controls();void load();void syncBackgroundQueue().then(result=>{if(result.synced)void load()});
- const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
- // A verificação de mudança de via continua ativa após desmontar a tela.
-  return ()=>{clearInterval(ticker)};
+ const retryPending=()=>{if(document.visibilityState==='visible')void syncBackgroundQueue().then(result=>{if(result.synced)void load()})};
+ window.addEventListener('online',retryPending);document.addEventListener('visibilitychange',retryPending);
+ const ticker=setInterval(()=>{if(!root.isConnected){clearInterval(ticker);window.removeEventListener('online',retryPending);document.removeEventListener('visibilitychange',retryPending);return}if(shift){controls();if(remaining()<=0)void finishShift(true)}},1000);
+ // A fila textual sincroniza quando a rede retorna ou a página volta ao primeiro plano.
+ return ()=>{clearInterval(ticker);window.removeEventListener('online',retryPending);document.removeEventListener('visibilitychange',retryPending)};
 }
