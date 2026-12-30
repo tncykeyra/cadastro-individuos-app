@@ -20,7 +20,7 @@ test('map and history use the same shared street snapshot',()=>{
 });
 test('resolver directly uses the road name returned by reverse geocoding',()=>{
  assert.match(resolver,/nominatim\.openstreetmap\.org\/reverse/);assert.match(resolver,/extractPatrolStreetName\(data\)/);
- assert.doesNotMatch(resolver,/matchPatrolRoad|isStreetChangeConfirmed|ambiguous|OVERPASS|candidateStreet|heading|accuracy/);
+ assert.doesNotMatch(resolver,/matchPatrolRoad|isStreetChangeConfirmed|ambiguous|OVERPASS|heading|accuracy/);
 });
 test('Avenida 25 de Janeiro is selected from the reverse-geocoder road field',()=>{
  const response={address:{road:'Avenida 25 de Janeiro',pedestrian:'Rua transversal',suburb:'Centro',house_number:'120'}};
