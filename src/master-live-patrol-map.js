@@ -47,7 +47,7 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
   const renderStreet=({street,neighborhood,neighbourhood}={})=>{
     const currentStreet=String(street||'').trim();
-    streetName.textContent=(currentStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
+    streetName.textContent=currentStreet||'VIA NÃO IDENTIFICADA';
     const area=String(neighborhood||neighbourhood||'').trim();
     streetNeighborhood.textContent=area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
   };
