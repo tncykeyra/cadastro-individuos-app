@@ -29,4 +29,4 @@ jobs:
         with:
           version: latest
       - name: Publicar endpoint autenticado de fotos
-        run: supabase functions deploy backup-drive --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy backup-drive --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
