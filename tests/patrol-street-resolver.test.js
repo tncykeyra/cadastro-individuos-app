@@ -40,8 +40,8 @@ test('registration has no verified, ambiguity or distance-confirmation gate',()=
 });
 test('coordinates of road and reference are persisted for reopening the patrol route',()=>{
  assert.match(location,/coords\.latitude/);assert.match(location,/coords\.longitude/);assert.match(map,/coordinates\.textContent/);
- assert.doesNotMatch(history,/latitude|longitude|coords\.lat|coords\.lng/);
- assert.match(migration,/street text not null/);assert.doesNotMatch(migration,/latitude|longitude/);
+ assert.match(history,/latitude:/);assert.match(history,/reference_latitude:/);
+ assert.match(migration,/street text not null/);assert.match(referenceMigration,/reference_latitude/);
 });
 test('start, pause, resume, finish and 24-hour retention remain enabled',()=>{
  for(const label of ['INICIAR','PAUSAR','RETOMAR','FINALIZAR'])assert.match(history,new RegExp(label));
