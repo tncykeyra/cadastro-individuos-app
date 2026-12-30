@@ -77,7 +77,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    total+=points?.length||0;
    const safePoints=(points||[]).map(p=>({id:p.id,street:sanitizeHistoryText(p.street)||'Via não identificada',neighborhood:sanitizeHistoryText(p.neighborhood),reference:sanitizeHistoryText(p.reference),recorded_at:p.recorded_at}));
    entries.push({started_at:session.started_at,ended_at:session.ended_at,status:session.status,points:safePoints});
-   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=[safePoints[safePoints.length-1].street,safePoints[safePoints.length-1].neighborhood,safePoints[safePoints.length-1].reference].join('|');
+   if(shift&&session.id===shift.id&&safePoints.length)lastRecordedStreet=safePoints[safePoints.length-1].street;
    const card=document.createElement('article');card.className='patrol-history-day';card.dataset.startedAt=String(Date.parse(session.started_at)||0);
    const head=document.createElement('div');head.className='patrol-history-day-head';
    const title=document.createElement('strong');title.textContent=time(session.started_at)+' — '+(session.ended_at?time(session.ended_at):'em andamento');
@@ -114,7 +114,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
    const neighborhood=sanitizeHistoryText(address.neighborhood).trim();
    const reference=sanitizeHistoryText(address.reference).trim();
    if(!street)return;
-   const signature=[street,neighborhood,reference].join('|');
+   const signature=street;
    if(!hasPatrolStreetChanged(lastRecordedStreet,signature))return;
    const {error}=await client.from('patrol_road_entries').insert({session_id:shift.id,user_id:userId,city_id:cityId,street:street.slice(0,300),neighborhood:neighborhood.slice(0,200)||null,reference:reference.slice(0,300)||null,recorded_at:new Date().toISOString()});
    if(error){say('Não foi possível salvar o registro: '+error.message,'error');return}
@@ -160,7 +160,7 @@ export function mountPatrolHistory(root,{client,userId,cityId,onError=()=>{}}={}
  async function primeLastRecordedStreet(){
   if(!shift)return;
   const {data,error}=await client.from('patrol_road_entries').select('street,neighborhood,reference').eq('session_id',shift.id).order('recorded_at',{ascending:false}).limit(1);
-  if(!error)lastRecordedStreet=data?.[0]?.street?[data[0].street,data[0].neighborhood,data[0].reference].join('|'):'';
+  if(!error)lastRecordedStreet=data?.[0]?.street||'';
  }
  async function copyHistory(){
   const lines=['HISTÓRICO DE PATRULHAMENTO'];
