@@ -32,8 +32,8 @@ select ok(
   'database trigger controls owner, city and expiry'
 );
 select ok(
-  has_function_privilege('authenticated','public.purge_expired_operational_productivity_reports()','EXECUTE'),
-  'authenticated users can invoke expiry cleanup'
+  not has_function_privilege('authenticated','public.purge_expired_operational_productivity_reports()','EXECUTE'),
+  'authenticated users cannot invoke expiry cleanup; cron runs as postgres'
 );
 
 select * from finish();
