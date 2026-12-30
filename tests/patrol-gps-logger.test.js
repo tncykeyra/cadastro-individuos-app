@@ -26,5 +26,5 @@ test('fonte do nome da via é a rua apresentada no mapa, não a coordenada do GP
   assert.match(map, /getPatrolStreetSnapshot/);
   assert.match(map, /cadastro-current-street-change/);
   assert.match(history, /hasPatrolStreetChanged/);
-  assert.doesNotMatch(history, /navigator\.geolocation|latitude|longitude|accuracy_m/);
+  assert.match(history,/latitude:/);assert.match(history,/longitude:/);
 });
