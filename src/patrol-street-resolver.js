@@ -70,5 +70,5 @@ export function startPatrolStreetResolver(){
 }
 export function stopPatrolStreetResolver(){
   leases=Math.max(0,leases-1);
-  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{}}
+  if(leases===0){if(timer)clearInterval(timer);timer=null;unsubscribe();unsubscribe=()=>{};candidateStreet='';candidateNeighborhood='';candidateCount=0;lastRequestAt=0;}
 }
