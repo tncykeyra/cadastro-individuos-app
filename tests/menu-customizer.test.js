@@ -148,7 +148,7 @@ test('seis atalhos são aceitos por padrão e persistem no rodapé',()=>{
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),bottom);
 });
 test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
-  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','senatran','dashboard']);
+  const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','lencoisMaps','dashboard']);
   const storage=createStorage({side:'["people"]',bottom:'["people","vehicles"]'});
   assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','senatran','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
