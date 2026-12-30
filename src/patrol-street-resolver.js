@@ -2,6 +2,8 @@ import { getPatrolLocationSnapshot, subscribePatrolLocation, startPatrolLocation
 
 const STORAGE_KEY='cadastro-current-street-v1';
 const REFRESH_INTERVAL_MS=1000;
+const STREET_CHANGE_MIN_DISTANCE_METERS=35;
+let candidateStreet='',candidateNeighborhood='',candidateOrigin=null,candidateObservations=0;
 let leases=0, timer=null, unsubscribe=()=>{}, lastPosition=null, pending=null, generation=0;
 let snapshot=readSnapshot();
 
@@ -15,6 +17,17 @@ function publish(value){
   snapshot={street:String(value.street||'').trim(),neighborhood:String(value.neighborhood||'').trim(),updatedAt:Date.now()};
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(snapshot))}catch{}
   window.dispatchEvent(new CustomEvent('cadastro-current-street-change',{detail:snapshot}));
+}
+function normalizeStreetName(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\\s+/g,' ').trim()}
+function distanceMeters(a,b){
+  const rad=v=>v*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lng-a.lng);
+  const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+export function isConfirmedStreetChange(currentStreet,nextStreet,origin,position,observations=1){
+  if(!String(nextStreet||'').trim())return false;
+  if(!String(currentStreet||'').trim()||normalizeStreetName(currentStreet)===normalizeStreetName(nextStreet))return true;
+  return Boolean(origin&&position&&observations>=2&&distanceMeters(origin,position)>=STREET_CHANGE_MIN_DISTANCE_METERS);
 }
 function normalizeAddress(data){
   const a=data?.address||{};
@@ -33,7 +46,21 @@ async function resolve(position){
       const response=await fetch(url,{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Consulta de endereço indisponível');
       const address=normalizeAddress(await response.json());
-      if(request===generation&&address.street)publish(address);
+      if(request!==generation||!address.street)return snapshot;
+      if(!snapshot.street||normalizeStreetName(address.street)===normalizeStreetName(snapshot.street)){
+        candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
+        if(address.street!==snapshot.street||address.neighborhood!==snapshot.neighborhood)publish(address);
+        return snapshot;
+      }
+      if(normalizeStreetName(address.street)!==normalizeStreetName(candidateStreet)){
+        candidateStreet=address.street;candidateNeighborhood=address.neighborhood;candidateOrigin={lat:Number(position.lat),lng:Number(position.lng)};candidateObservations=1;
+        return snapshot;
+      }
+      candidateObservations++;
+      if(isConfirmedStreetChange(snapshot.street,address.street,candidateOrigin,position,candidateObservations)){
+        publish({street:address.street,neighborhood:address.neighborhood||candidateNeighborhood});
+        candidateStreet='';candidateNeighborhood='';candidateOrigin=null;candidateObservations=0;
+      }
     }catch(error){console.warn('Não foi possível identificar a via atual:',error)}
     finally{pending=null}
     return snapshot;
