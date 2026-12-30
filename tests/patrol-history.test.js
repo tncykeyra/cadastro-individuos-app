@@ -81,3 +81,18 @@ test('estilos do histórico preservam a linha do tempo e controles responsivos',
   assert.match(historyStyles, /patrol-history-points/);
   assert.match(historyStyles, /@media\(max-width:600px\)/);
 });
+
+
+test('histórico permite buscar via, bairro e referência e ordenar turnos sem alterar os dados', () => {
+  assert.match(history, /id="patrolSearch"/);
+  assert.match(history, /Buscar via, bairro ou referência/);
+  assert.match(history, /id="patrolSort"/);
+  assert.match(history, /Mais recentes primeiro/);
+  assert.match(history, /Mais antigos primeiro/);
+  assert.match(history, /applyHistoryFilters/);
+  assert.match(history, /toLocaleLowerCase\('pt-BR'\)/);
+  assert.match(history, /data-started-at|dataset\.startedAt/);
+  assert.match(history, /patrolFilterEmpty/);
+  assert.match(history, /addEventListener\('input',applyHistoryFilters\)/);
+  assert.match(history, /addEventListener\('change',applyHistoryFilters\)/);
+});
