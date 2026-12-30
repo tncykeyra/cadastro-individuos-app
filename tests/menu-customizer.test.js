@@ -107,7 +107,7 @@ test('adicionar Serviço ao rodapé e salvar persiste a escolha após reabrir',(
 });
 
 test('remover Serviço do rodapé e salvar persiste a remoção após recarregar',()=>{
-  const valid=new Set(['people','vehicles','service','patrolMap']);
+  const valid=new Set(['dashboard','people','vehicles','service','patrolMap']);
   const storage=createStorage({side:'["dashboard"]',bottom:'["people","vehicles","service","patrolMap"]'});
   saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['dashboard'],bottom:['people','vehicles','patrolMap'],validIds:valid});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles','patrolMap']);
