@@ -52,6 +52,7 @@ test('leituras GPS imprecisas, fora de ordem ou com salto implausível são reje
   assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:5,timestamp:110000}),true);
   assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:80,timestamp:110000}),false);
   assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:5,timestamp:99000}),false);
+  assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.60020,lng:-48.80000,accuracy:5,timestamp:100000}),false);
   assert.equal(isPlausiblePatrolPosition(previous,{lat:-22.90000,lng:-48.80000,accuracy:5,timestamp:110000}),false);
  });
 test('serviço Android exige precisão, sequência temporal e deslocamento plausível', () => {
