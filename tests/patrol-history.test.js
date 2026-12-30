@@ -40,7 +40,7 @@ test('nome da via é lido do valor apresentado pela aba Mapa', () => {
 test('histórico oferece cópia completa sem coordenadas',()=>{
   assert.match(history,/patrolCopy/);
   assert.match(history,/Copiar histórico completo/);
-  assert.match(history,/navigator\\.clipboard\\?\\.writeText/);
+  assert.match(history,/navigator\.clipboard\?\.writeText/);
   assert.match(history,/sanitizeHistoryText/);
   assert.doesNotMatch(history,/latitude|longitude/);
 });
