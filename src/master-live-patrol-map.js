@@ -25,7 +25,7 @@ function distanceMeters(a,b){
   return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
-  let map=null,marker=null,accuracyCircle=null,disposed=false,lastStreet='',lastPosition=null,followDevice=true;
+  let map=null,marker=null,accuracyCircle=null,disposed=false,lastPosition=null,followDevice=true;
   let unsubscribeLocation=()=>{},releaseStreetResolver=()=>{};
   root.innerHTML=`
     <section class="patrol-map-page" aria-label="Mapa de patrulhamento">
@@ -35,17 +35,21 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
         <button class="patrol-map-center" id="patrolMapCenter" type="button" aria-label="Retomar acompanhamento da localização" title="Acompanhar dispositivo"><span aria-hidden="true">◎</span><span id="patrolMapCenterLabel">GPS seguindo</span></button>
       </div>
       <footer class="patrol-street-footer" aria-live="polite">
-        <div class="patrol-street-address"><strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong><span id="patrolStreetNumber">S/N • BAIRRO A CONFIRMAR</span></div>
+        <div class="patrol-street-address">
+          <span class="patrol-street-coordinates" id="patrolCoordinates">COORDENADAS: AGUARDANDO GPS</span>
+          <strong id="patrolStreetName">AGUARDANDO LOCALIZAÇÃO</strong>
+          <span class="patrol-street-neighborhood" id="patrolStreetNeighborhood">BAIRRO NÃO IDENTIFICADO</span>
+        </div>
       </footer>
     </section>`;
   const $=selector=>root.querySelector(selector);
-  const streetName=$('#patrolStreetName'),streetNumber=$('#patrolStreetNumber'),loading=$('#patrolMapLoading');
+  const streetName=$('#patrolStreetName'),streetNeighborhood=$('#patrolStreetNeighborhood'),coordinates=$('#patrolCoordinates'),loading=$('#patrolMapLoading');
   const gpsStatus=$('#patrolGpsStatus'),gpsText=$('#patrolGpsText'),centerButton=$('#patrolMapCenter');
   const renderStreet=({street,neighborhood,neighbourhood}={})=>{
-    lastStreet=String(street||'').trim();
-    streetName.textContent=(lastStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
+    const currentStreet=String(street||'').trim();
+    streetName.textContent=(currentStreet||'VIA NÃO IDENTIFICADA').toLocaleUpperCase('pt-BR');
     const area=String(neighborhood||neighbourhood||'').trim();
-    streetNumber.textContent='S/N • '+(area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO');
+    streetNeighborhood.textContent=area?area.toLocaleUpperCase('pt-BR'):'BAIRRO NÃO IDENTIFICADO';
   };
   const handleStreetChange=event=>renderStreet(event.detail||getPatrolStreetSnapshot());
   window.addEventListener('cadastro-current-street-change',handleStreetChange);
@@ -70,8 +74,12 @@ export function mountMasterLivePatrolMap(root,{onError=()=>{}}={}){
   centerButton.addEventListener('click',centerOnPosition);
   updateFollowControl();
   const applyPosition=(position)=>{
-    if(!map||disposed||!position)return;
+    if(disposed||!position)return;
     lastPosition=position;
+    coordinates.textContent=Number.isFinite(Number(position.lat))&&Number.isFinite(Number(position.lng))
+      ?Number(position.lat).toFixed(6)+', '+Number(position.lng).toFixed(6)
+      :'COORDENADAS INDISPONÍVEIS';
+    if(!map)return;
     const point={lat:position.lat,lng:position.lng};
     const latlng=[point.lat,point.lng];
     const accuracy=Math.max(1,position.accuracy||0);
