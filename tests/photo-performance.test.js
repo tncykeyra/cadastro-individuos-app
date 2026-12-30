@@ -20,6 +20,15 @@ test('cards criam miniaturas WebP de 480 px a partir da imagem já decodificada'
   assert.match(source, /writeCachedPhoto\(key,blob,'card_thumbnails'\)/);
 });
 
+test('cache legado e cópias de originais passam pelo redimensionador WebP', () => {
+  assert.match(main, /const reduced=await makeCardThumbnail\(original\)/);
+  assert.match(main, /writeCachedPhoto\(key,await makeCardThumbnail\(original\),'card_thumbnails'\)/);
+  assert.match(main, /const blob=thumbnail\?await makeCardThumbnail\(receivedBlob\):receivedBlob/);
+  assert.match(main, /const reduced=await makeCardThumbnail\(cached\)/);
+  assert.match(main, /blob\.type==='image\\/webp'/);
+  assert.match(main, /const max=480/);
+});
+
 test('a miniatura é gerada após o carregamento da foto do card, sem nova requisição', () => {
   assert.match(list, /onPhotoLoaded\?\.\(record, entity, cover\.photo_path, event\.currentTarget\)/);
   assert.match(main, /listProps\.onPhotoLoaded=\(record,photoEntity,path,image\)=>\{if\(path&&image\)void cacheLoadedCardThumbnail\(path,image\)\}/);
