@@ -123,7 +123,7 @@ test('salvar outros itens personalizáveis mantém a ordem e a escolha persistid
 
 test('preferências antigas válidas continuam carregando e IDs duplicados ou removidos são saneados',()=>{
   const valid=new Set(['people','vehicles','senatran','patrolMap']);
-  const storage=createStorage({bottom:'["people","service","service","legacy-item"]'});
+  const storage=createStorage({bottom:'["people","senatran","senatran","legacy-item"]'});
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','senatran']);
 });
 
@@ -150,7 +150,7 @@ test('seis atalhos são aceitos por padrão e persistem no rodapé',()=>{
 test('sétimo atalho é recusado com mensagem clara e sem alterar preferências',()=>{
   const valid=new Set(['people','vehicles','senatran','patrolMap','warrants','lencoisMaps','dashboard']);
   const storage=createStorage({side:'["people"]',bottom:'["people","vehicles"]'});
-  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','senatran','patrolMap','warrants','senatran','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
+  assert.throws(()=>saveMenuPreferences(storage,{sideKey:'side',bottomKey:'bottom',side:['people'],bottom:['people','vehicles','senatran','patrolMap','warrants','lencoisMaps','dashboard'],validIds:valid,maxBottomItems:6}),/no máximo 6 atalhos/);
   assert.deepEqual(readMenuPreference(storage,'bottom',valid),['people','vehicles']);
 });
 
