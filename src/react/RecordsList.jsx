@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { formatPersonName } from '../domain.js';
+import { rankSearchRecords, normalizeSearchText } from './search-assist.js';
 import Button from './ui/Button.jsx';
 import CardDensityControl, { getCardDensity, saveCardDensity } from './CardDensityControl.jsx';
 import './RecordsList.jsx.css';
@@ -164,6 +165,16 @@ export default function RecordsList({
     onSearch(searchValue);
   };
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const searchFields = record => people
+    ? [record.full_name, record.alias, record.cpf_digits, record.rg, record.registration, record.address_primary, record.address_secondary, ...(record.additional_addresses || [])]
+    : [record.plate, record.make, record.model, record.color, record.owner_name, record.address];
+  const rankedRecords = searchValue.trim() ? rankSearchRecords(records, searchValue, searchFields) : records;
+  const visibleRecords = rankedRecords.length || !searchValue.trim() ? rankedRecords : records;
+  const suggestionPool = [...records, ...relatedRecords];
+  const suggestions = searchValue.trim() && !visibleRecords.length
+    ? rankSearchRecords(suggestionPool, searchValue, searchFields).slice(0, 3)
+    : [];
+  const normalizedQuery = normalizeSearchText(searchValue);
   return (
     <section className="react-records-module" data-card-density={density}>
       <header className="react-records-heading">
@@ -244,9 +255,11 @@ export default function RecordsList({
           <strong>{people ? 'Indivíduos encontrados' : 'Veículos encontrados'}</strong>
           <span>{total.toLocaleString('pt-BR')} registro(s)</span>
         </div>
-        {records.length
-          ? <div className="react-record-grid">{records.map(record => <RecordCard key={entity + ':' + page + ':' + record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} onPhotoRetry={onPhotoRetry} />)}</div>
-          : <div className="react-record-empty"><strong>Nenhum registro encontrado</strong><span>Confira os termos da pesquisa ou tente novamente.</span></div>}
+        {visibleRecords.length
+          ? <div className="react-record-grid">{visibleRecords.map(record => <RecordCard key={entity + ':' + page + ':' + record.id} entity={entity} record={record} onOpen={onOpen} onPhotoVisible={onPhotoVisible} onPhotoRetry={onPhotoRetry} />)}</div>
+          : <div className="react-record-empty"><strong>Nenhum registro encontrado</strong><span>{normalizedQuery ? 'Não encontramos correspondência suficiente. Tente um nome, apelido, parte do endereço ou outro identificador.' : 'Confira os termos da pesquisa ou tente novamente.'}</span>
+            {suggestions.length > 0 && <div className="react-record-suggestions"><span>Talvez você queira dizer:</span>{suggestions.map(item => { const label = searchFields(item).find(Boolean) || ''; return <button type="button" key={item.id} onClick={() => { setSearchValue(label); onSearch(label); }}>{label} <small>{item.__searchReason}</small></button>; })}</div>}
+          </div>}
       </div>
 
       <Pagination page={page} pageSize={pageSize} total={total} onChange={onPageChange} />
