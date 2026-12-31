@@ -46,8 +46,10 @@ test('eventos online e offline são compartilhados em vez de instalados por cart
   assert.equal((list.match(/window\.addEventListener\('offline', updateConnection\)/g) || []).length, 1);
 });
 
-test('hidratação de capas não consulta a tabela legada para registros que já têm foto principal', () => {
-  assert.match(main, /const legacyIds=coverOnly\?records\.filter\(record=>!String\(record\.photo_path\|\|''\)\.trim\(\)\)\.map\(record=>record\.id\):lookupIds/);
+test('hidratação consulta galeria legada e escolhe a primeira foto com URL válida', () => {
+  assert.match(main, /const legacyIds=lookupIds/);
+  assert.match(main, /const valid=resolved\.filter\(photo=>photo\.url\)/);
+  assert.match(main, /record\.photos=coverOnly\?\(cover\?\[\{\.\.\.cover,is_cover:true\}\]:\[\]\)/);
   assert.match(main, /legacyIds\.length\s*\?state\.client\.from\(legacyTable\)/);
 });
 
