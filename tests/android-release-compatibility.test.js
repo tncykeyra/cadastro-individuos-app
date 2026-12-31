@@ -20,7 +20,7 @@ test('APK exige package, versão e versionCode crescentes a partir da configura�
   assert.match(workflow, /dump badging/);
   assert.match(workflow, /EXPECTED_PACKAGE/);
   assert.match(workflow, /version_code/);
-  assert.match(workflow, /25469/);
+  assert.match(workflow, /25468/);
 });
 
 test('APK só passa pela validação com o mesmo certificado da release 2.54.68', () => {

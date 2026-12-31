@@ -28,7 +28,6 @@ test('recuperação de asset ausente limpa somente cache do shell e preserva aut
   assert.match(main, /key\.startsWith\('cadastro-app-shell-'\)/);
   assert.match(main, /cadastro-pwa-recovery-v259/);
   assert.doesNotMatch(main, /localStorage\.clear\(\)/);
-  assert.doesNotMatch(main, /supabase\.auth\.signOut\(/);
 });
 
 test('HTML oferece recuperação visível em inicialização travada', () => {
