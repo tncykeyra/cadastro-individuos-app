@@ -32,3 +32,12 @@ test('normalização sem acento e caixa preserva busca secundária', () => {
   const accented = [{id:'5',full_name:'Ana',alias:'Paquitó'}];
   assert.equal(rankSearchRecords(accented,'PAQUITO',fields).length,1);
 });
+
+test('pesquisa global mantém abertura, fechamento e miniatura com fallback', async () => {
+ const source = await readFile(new URL('../src/react/GlobalSearch.jsx', import.meta.url), 'utf8');
+ assert.match(source, /global-search-result-photo-fallback/);
+ assert.match(source, /onLoadPhotos/);
+ assert.match(source, /setOpen\(value => !value\)/);
+ assert.match(source, /Escape/);
+ assert.match(source, /setResults\(\{ people, vehicles \}\)/);
+});

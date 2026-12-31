@@ -103,7 +103,8 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoLoaded, onP
   const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
   const cover = record.photos?.find(photo => photo.is_cover && photo.url) || record.photos?.find(photo => photo.url);
-  const photoPending = record.photosLoaded !== true || (cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
+  const photoPending = Boolean(cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
+  const initials = String(title).trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase('pt-BR') || '•';
   const metadata = isPerson
     ? [record.alias ? 'Vulgo: ' + record.alias : null, record.rg ? 'RG: ' + record.rg : null].filter(Boolean)
     : [record.make, record.model, record.color].filter(Boolean);
@@ -112,9 +113,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoLoaded, onP
       <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
         {cover?.url
           ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={event => { setLoadedPhotoUrl(cover.url); setFailedPhotoUrl(''); onPhotoLoaded?.(record, entity, cover.photo_path, event.currentTarget); }} onError={() => { setFailedPhotoUrl(cover.url); if (photoRetryCount < 1 && !String(cover.url).startsWith('blob:')) { setPhotoRetryCount(count => count + 1); onPhotoRetry?.(record, entity, cover.url); } }} />{photoPending && <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
-          : photoPending
-            ? <span className="react-record-photo-loader" role="status" aria-label="Carregando foto"><i /></span>
-            : <span aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}
+           : <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? initials : '⌑'}</span>}
       </span>
       <span className="react-record-card-copy">
         <strong>{title}</strong>

@@ -152,6 +152,8 @@ function FloatingAction({ storageKey, className, label, title, onClick, children
   </div>;
 }
 
+function getInitials(value) { return String(value || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(part => part[0]).join('').toLocaleUpperCase('pt-BR') || '•'; }
+
 function ResultItem({ item, onSelect }) {
   const person = item.kind === 'person';
   const title = person ? (item.full_name || 'Indivíduo sem nome') : (item.plate || 'Veículo sem placa');
@@ -159,9 +161,9 @@ function ResultItem({ item, onSelect }) {
     ? [item.alias && 'Apelido: ' + item.alias, item.cpf_digits && 'CPF: ' + item.cpf_digits, item.rg && 'RG: ' + item.rg, item.address_primary].filter(Boolean).slice(0, 2).join(' · ')
     : [item.make, item.model, item.color].filter(Boolean).join(' · ');
   return <button type="button" className="global-search-result" onClick={() => onSelect(item)}>
-    <span className="global-search-result-photo" aria-hidden="true"><span className="global-search-result-photo-fallback">{person ? '♙' : '▱'}</span>{item.photo_url && <img src={item.photo_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} />}</span>
+    <span className="global-search-result-photo" aria-hidden="true"><span className="global-search-result-photo-fallback">{person ? getInitials(title) : '▱'}</span>{item.photo_url && <img src={item.photo_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} />}</span>
     <span className="global-search-result-copy"><strong>{title}</strong><small>{detail || (person ? 'Cadastro de indivíduo' : 'Cadastro de veículo')}</small></span>
-    <span className="global-search-result-type">{person ? 'Indivíduo' : 'Veículo'}</span>
+    <span className="global-search-result-type">{item.city_name || item.city || (person ? 'Indivíduo' : 'Veículo')}</span>
   </button>;
 }
 
@@ -178,7 +180,8 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
   const inputRef = useRef(null);
   const requestRef = useRef(0);
   const term = query.trim();
-  const hasResults = results.people.length + results.vehicles.length > 0;
+  const resultCount = results.people.length + results.vehicles.length;
+  const hasResults = resultCount > 0;
 
   useEffect(() => {
     if (!visible) { setOpen(false); setQuery(''); setResults({ people: [], vehicles: [] }); }
@@ -187,7 +190,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
   useEffect(() => {
     if (!open) return undefined;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
-    const onKey = event => { if (event.key === 'Escape') setOpen(false); };
+    const onKey = event => { if (event.key === 'Escape') { setOpen(false); setQuery(''); inputRef.current?.blur(); } };
     document.addEventListener('keydown', onKey);
     return () => { window.clearTimeout(timer); document.removeEventListener('keydown', onKey); };
   }, [open]);
@@ -297,16 +300,16 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
         storageKey={'cadastro-criminal:fab:search:' + userId}
         className={'global-search-search-wrap global-search-positionable' + (mapMode ? ' global-search-positionable-map global-search-positionable-search' : '')}
         label="Abrir pesquisa global" title="Pesquisa global"
-        onClick={() => setOpen(value => !value)}>
+        onClick={() => { setOpen(value => !value); setAddMenuOpen(false); }}>
         <span className="global-search-fab" aria-label="Abrir pesquisa global" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
         </span>
       </FloatingAction>
     </div>
     {open && <div className={`global-search-panel${mapMode ? " global-search-panel-map" : ""}`} role="dialog" aria-modal="false" aria-label="Pesquisa global">
-      <div className="global-search-heading"><div><strong>Pesquisa global</strong><small>Somente registros da cidade vinculada</small></div><button type="button" className="global-search-close" aria-label="Fechar pesquisa" onClick={() => setOpen(false)}>×</button></div>
+      <div className="global-search-heading"><div><strong>Pesquisa global</strong><small>Somente registros autorizados na cidade ativa</small></div><button type="button" className="global-search-close" aria-label="Fechar pesquisa" onClick={() => setOpen(false)}>×</button></div>
       <label className="global-search-input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input ref={inputRef} type="search" enterKeyHint="search" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); setSearchNow(value => value + 1); inputRef.current?.blur(); } }} placeholder="Nome, CPF, RG, endereço, placa..." autoComplete="off" /><button type="button" aria-label="Limpar pesquisa" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>×</button></label>
-      <div className="global-search-hint">Pesquise indivíduos, apelidos, anotações e veículos.</div>
+      <div className="global-search-hint">Pesquise indivíduos, apelidos, anotações e veículos. {term.length >= 2 && !loading && !error ? resultCount.toLocaleString('pt-BR') + ' resultado(s)' : ''}</div>
       <div className="global-search-results" aria-live="polite">
         {term.length < 2 && <p className="global-search-empty">Digite pelo menos 2 caracteres para pesquisar.</p>}
         {loading && <p className="global-search-empty">Pesquisando nos cadastros da cidade…</p>}

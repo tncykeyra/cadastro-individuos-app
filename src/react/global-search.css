@@ -60,3 +60,6 @@
 }
 
 .global-search-positionable .global-search-add-menu{position:absolute;right:0;bottom:calc(100% + 10px);z-index:712}
+
+.global-search-result-photo{aspect-ratio:1/1;min-width:44px}.global-search-result-photo-fallback{font-weight:700;font-size:15px;letter-spacing:.03em}.global-search-result-photo img{object-fit:cover}.global-search-result-type{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.global-search-panel{isolation:isolate}.global-search-result{min-width:0}.global-search-result-copy{overflow:hidden}
+@media(max-width:600px){.global-search-panel{left:10px;right:10px;bottom:calc(138px + env(safe-area-inset-bottom));width:auto;max-height:min(68dvh,620px)}.global-search-actions{z-index:90}.global-search-panel{z-index:91}}
