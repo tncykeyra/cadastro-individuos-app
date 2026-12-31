@@ -130,3 +130,11 @@ button.city-react-metric{font:inherit;cursor:pointer}
 .city-react-quality-item>.city-react-icon{width:13px;height:13px;margin-left:auto;color:var(--muted,#737a7e)}
 @media(max-width:900px){.city-react-quality-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.city-react-quality-grid{grid-template-columns:1fr}}
+
+.city-react-quality-item.is-selected{border-color:var(--brand,#50595e);background:var(--soft,#f0f1f2)}
+.city-react-quality-results{display:grid;gap:6px;padding:12px;border:1px solid var(--line,#e6e8e9);border-radius:9px;background:var(--page,#f6f7f7)}
+.city-react-quality-results>strong{font-size:11px;margin-bottom:3px}
+.city-react-quality-results>button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 9px;border:1px solid var(--line,#e6e8e9);border-radius:7px;color:var(--ink,#171a1c);background:var(--surface,#fff);font:inherit;font-size:10px;text-align:left;cursor:pointer}
+.city-react-quality-results>button small{display:flex;align-items:center;gap:5px;color:var(--muted,#737a7e);white-space:nowrap}
+.city-react-quality-results>button .city-react-icon{width:12px;height:12px}
+.city-react-quality-results>small{color:var(--muted,#737a7e);font-size:9px}
