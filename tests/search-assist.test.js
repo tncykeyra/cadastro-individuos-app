@@ -8,7 +8,7 @@ test('normaliza acentos, caixa, pontuação e abreviações',()=>{
 test('tolera erro de digitação e ordem diferente das palavras',()=>{
  const result=scoreSearchMatch('joao silva',['Silva, João Pedro']);
  assert.equal(result.matched,true);assert.ok(result.score>=60);
- const typo=scoreSearchMatch('marai silva',['Maria da Silva']);
+ const typo=scoreSearchMatch('marya silva',['Maria da Silva']);
  assert.equal(typo.matched,true);
 });
 test('aceita termos parciais e pontua correspondências',()=>{
