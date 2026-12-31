@@ -121,7 +121,7 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoLoaded, onP
         {isPerson
           ? <><small className="react-record-card-cpf-line">CPF: <span className="react-record-card-cpf">{formattedCpf}</span></small>{metadata.map((item,index)=><small key={index}>{item}</small>)}</>
           : <small>{metadata.join(' · ') || 'Dados complementares não informados'}</small>}
-        {isPerson && Number(record.warrant_alert_count) > 0 && <small className="react-record-warning">⚠ Aviso de mandado. Confira na fonte oficial.</small>}
+        {record.__searchReason && <small className="react-record-search-reason">Correspondência: {record.__searchReason}</small>}{isPerson && Number(record.warrant_alert_count) > 0 && <small className="react-record-warning">⚠ Aviso de mandado. Confira na fonte oficial.</small>}
       </span>
       <span className="react-record-card-arrow" aria-hidden="true">›</span>
     </button>
@@ -169,7 +169,7 @@ export default function RecordsList({
     ? [record.full_name, record.alias, record.cpf_digits, record.rg, record.registration, record.address_primary, record.address_secondary, ...(record.additional_addresses || [])]
     : [record.plate, record.make, record.model, record.color, record.owner_name, record.address];
   const rankedRecords = searchValue.trim() ? rankSearchRecords(records, searchValue, searchFields) : records;
-  const visibleRecords = rankedRecords.length || !searchValue.trim() ? rankedRecords : records;
+  const visibleRecords = searchValue.trim() ? rankedRecords : records;
   const suggestionPool = [...records, ...relatedRecords];
   const suggestions = searchValue.trim() && !visibleRecords.length
     ? rankSearchRecords(suggestionPool, searchValue, searchFields).slice(0, 3)
