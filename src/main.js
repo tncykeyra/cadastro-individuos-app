@@ -4410,11 +4410,30 @@ document.addEventListener('click',async e=>{const button=e.target.closest('[data
   window.addEventListener('focus',()=>{void checkForAppUpdate();applyAvailableUpdate()});
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',applyAvailableUpdate));
   new MutationObserver(applyAvailableUpdate).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  let pwaRecoveryStarted=false;
+  const recoverFromMissingAsset=async()=>{
+    if(pwaRecoveryStarted)return;
+    pwaRecoveryStarted=true;
+    const recoveryKey='cadastro-pwa-recovery-v259';
+    try{
+      if(sessionStorage.getItem(recoveryKey)==='done'){
+        const panel=document.getElementById('appBootFailure');
+        if(panel){panel.hidden=false;panel.style.display='grid'}
+        return;
+      }
+      sessionStorage.setItem(recoveryKey,'done');
+    }catch{}
+    try{
+      const keys=await caches.keys();
+      await Promise.all(keys.filter(key=>key.startsWith('cadastro-app-shell-')).map(key=>caches.delete(key)));
+      const registration=await navigator.serviceWorker.getRegistration();
+      await registration?.update().catch(()=>{});
+    }catch(error){console.warn('Recuperação do cache PWA não concluída.',error)}
+    if(navigator.onLine)location.reload();
+    else{state.onlineFallbackPending=true;toast('Um arquivo do aplicativo foi atualizado. Conecte-se à internet e toque em Recarregar.')}
+  };
   navigator.serviceWorker.addEventListener('message',event=>{
-    if(event.data?.type==='OFFLINE_ASSET_MISSING'){
-      if(navigator.onLine)location.replace('https://tncykeyra.github.io/cadastro-individuos-app/');
-      else{state.onlineFallbackPending=true;toast('Um componente não está disponível neste aparelho. O app abrirá a versão online quando a conexão voltar.')}
-    }
+    if(event.data?.type==='OFFLINE_ASSET_MISSING')void recoverFromMissingAsset();
   });
   window.addEventListener('online',()=>{
     if(state.onlineFallbackPending){state.onlineFallbackPending=false;location.replace('https://tncykeyra.github.io/cadastro-individuos-app/')}
