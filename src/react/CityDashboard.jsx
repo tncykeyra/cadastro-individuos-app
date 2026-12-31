@@ -53,7 +53,7 @@ export function CityDashboardLoading({ cityName }) {
 export default function CityDashboard({
   cityName, roleLabel, stats, photoStats, pendingIdentityCount, pendingVehiclePlateCount,
   busy = false, error = '', onRefresh, onNavigate,
-  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload,
+  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '',
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
   const [offlineClock, setOfflineClock] = React.useState(Date.now());
@@ -128,6 +128,17 @@ export default function CityDashboard({
       <Metric icon="vehicle" label="Veículos cadastrados" value={stats?.vehicles} detail="Registros ativos na cidade" onClick={() => onNavigate('vehicles')}/>
       <Metric icon="warrant" label="Mandados ativos" value={stats?.warrants} detail="Contagem pelo procedimento atual" onClick={() => onNavigate('warrants')}/>
     </div>
+
+    <section className="city-react-panel city-react-quality-panel" aria-label="Qualidade dos cadastros">
+      <div className="city-react-panel-heading"><div><span className="city-react-eyebrow">AUDITORIA LOCAL</span><h2>Qualidade dos cadastros</h2></div><span className="city-react-pill">{qualityLoading ? 'Calculando…' : qualityData ? number(qualityData.total) + ' registros analisados' : 'Indisponível'}</span></div>
+      {qualityLoading && <p className="city-react-muted" role="status">Analisando os dados disponíveis da cidade…</p>}
+      {qualityError && <div className="city-react-error" role="alert">{qualityError}</div>}
+      {!qualityLoading && !qualityError && qualityData && qualityData.total === 0 && <p className="city-react-muted">Não há registros disponíveis para análise nesta cidade.</p>}
+      {!qualityLoading && !qualityError && qualityData && qualityData.total > 0 && <div className="city-react-quality-grid">
+        {[['noPhoto','Sem foto','photo'],['noAddress','Sem endereço','file'],['missingEssential','Campos essenciais faltando','file'],['duplicates','Possíveis duplicados','people'],['stale','Desatualizados há mais de 1 ano','refresh']].map(([key,label,icon]) => <button className="city-react-quality-item" type="button" key={key} onClick={() => onNavigate(qualityData.issues[key]?.[0]?.__kind || 'people','quality:'+key)}><span className="city-react-quality-icon"><Icon type={icon}/></span><span><strong>{number(qualityData.counts[key] || 0)}</strong><small>{label}</small></span><Icon type="arrow"/></button>)}
+      </div>}
+      <p className="city-react-muted">Indicadores calculados localmente. Nenhuma informação é gravada ou modificada para montar esta visão.</p>
+    </section>
 
     <section className="city-react-panel city-react-offline-panel" aria-label="Preparação de dados offline">
       <div className="city-react-panel-heading">
