@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Button from './ui/Button.jsx';
 import './detail-actions.css';
+import { buildRecordTimeline } from './record-timeline.js';
 
 const cpf = value => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -33,7 +34,7 @@ function Info({ label, value, wide = false }) {
   return <div className={'vehicle-native-info' + (wide ? ' is-wide' : '')}><span>{label}</span><strong>{value || '—'}</strong></div>;
 }
 
-export default function VehicleDetail({ vehicle, photos, links, plateSuggestion, recordId, canDelete, readOnly = false, onEdit }) {
+export default function VehicleDetail({ vehicle, photos = [], links, plateSuggestion, recordId, canDelete, readOnly = false, onEdit }) {
   return <div className="vehicles-react-shell is-detail">
     <header className="vehicles-react-hero">
       <div className="vehicles-react-heading">
@@ -69,6 +70,9 @@ export default function VehicleDetail({ vehicle, photos, links, plateSuggestion,
         <Info label="Cor" value={vehicle.color} />
         <Info label="Anotações" value={vehicle.notes} wide />
       </div>
+    </section>
+    <section className="vehicle-native-section record-timeline"><h3>Linha do tempo</h3>
+      {buildRecordTimeline({record:vehicle,photos}).length ? <ol>{buildRecordTimeline({record:vehicle,photos}).map((event,index)=><li key={event.type+event.date+index}><strong>{event.label}</strong><time dateTime={event.date}>{new Date(event.date).toLocaleString('pt-BR')}</time>{event.detail && <span>{event.detail}</span>}</li>)}</ol> : <div className="vehicle-native-empty">Ainda não há eventos registrados para este cadastro.</div>}
     </section>
     <section className="vehicle-native-section">
       <div className="vehicle-native-section-heading"><div><h3>Pessoas associadas</h3><p>Vínculos registrados para este veículo.</p></div>{!readOnly && <Button type="button" className="vehicle-detail-action vehicle-associate-action" data-link-vehicle={recordId}>＋ Associar pessoa</Button>}</div>
