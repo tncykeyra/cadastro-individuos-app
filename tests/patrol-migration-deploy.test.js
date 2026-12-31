@@ -12,7 +12,7 @@ test('workflow do Supabase aplica a migration de deduplicação da fila de patru
 test('versão do pacote corresponde à próxima entrega de auditoria e migrations entram no deploy', async () => {
   const workflow = await readFile(new URL('../.github/workflows/deploy-supabase-migrations.yml', import.meta.url), 'utf8');
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '2.54.73');
+  assert.equal(pkg.version, '2.54.74');
   assert.ok(workflow.includes('20261230170000_harden_cron_acl_and_patrol_city_indexes.sql'));
   assert.ok(workflow.includes('20261230180000_restrict_warrant_document_city_scope.sql'));
   const dedupMigration = await readFile(new URL('../supabase/migrations/20261230150000_patrol_background_event_dedup.sql', import.meta.url), 'utf8');
