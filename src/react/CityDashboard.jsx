@@ -56,6 +56,7 @@ export default function CityDashboard({
   offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '',
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
+  const [qualityFilter, setQualityFilter] = React.useState('');
   const [offlineClock, setOfflineClock] = React.useState(Date.now());
   React.useEffect(() => {
     const timer = window.setInterval(() => setOfflineClock(Date.now()), 1000);
@@ -134,9 +135,9 @@ export default function CityDashboard({
       {qualityLoading && <p className="city-react-muted" role="status">Analisando os dados disponíveis da cidade…</p>}
       {qualityError && <div className="city-react-error" role="alert">{qualityError}</div>}
       {!qualityLoading && !qualityError && qualityData && qualityData.total === 0 && <p className="city-react-muted">Não há registros disponíveis para análise nesta cidade.</p>}
-      {!qualityLoading && !qualityError && qualityData && qualityData.total > 0 && <div className="city-react-quality-grid">
-        {[['noPhoto','Sem foto','photo'],['noAddress','Sem endereço','file'],['missingEssential','Campos essenciais faltando','file'],['duplicates','Possíveis duplicados','people'],['stale','Desatualizados há mais de 1 ano','refresh']].map(([key,label,icon]) => <button className="city-react-quality-item" type="button" key={key} onClick={() => onNavigate(qualityData.issues[key]?.[0]?.__kind || 'people','quality:'+key)}><span className="city-react-quality-icon"><Icon type={icon}/></span><span><strong>{number(qualityData.counts[key] || 0)}</strong><small>{label}</small></span><Icon type="arrow"/></button>)}
-      </div>}
+      {!qualityLoading && !qualityError && qualityData && qualityData.total > 0 && <><div className="city-react-quality-grid">
+        {[['noPhoto','Sem foto','photo'],['noAddress','Sem endereço','file'],['missingEssential','Campos essenciais faltando','file'],['duplicates','Possíveis duplicados','people'],['stale','Desatualizados há mais de 1 ano','refresh']].map(([key,label,icon]) => <button className={'city-react-quality-item'+(qualityFilter===key?' is-selected':'')} type="button" key={key} onClick={() => setQualityFilter(qualityFilter===key?'':key)}><span className="city-react-quality-icon"><Icon type={icon}/></span><span><strong>{number(qualityData.counts[key] || 0)}</strong><small>{label}</small></span><Icon type="arrow"/></button>)}
+      </div>{qualityFilter && <div className="city-react-quality-results"><strong>{qualityData.issues[qualityFilter]?.length || 0} registros com esta pendência</strong>{(qualityData.issues[qualityFilter] || []).slice(0,12).map(record => <button type="button" key={record.__kind+':'+record.id} onClick={() => onNavigate(record.__kind)}><span>{record.__kind==='people' ? record.full_name || 'Indivíduo sem nome' : record.plate || 'Veículo sem placa'}</span><small>Corrigir cadastro <Icon type="arrow"/></small></button>)}{(qualityData.issues[qualityFilter] || []).length>12 && <small>Exibindo os 12 primeiros. Abra a lista para consultar os demais.</small>}</div>}</>}
       <p className="city-react-muted">Indicadores calculados localmente. Nenhuma informação é gravada ou modificada para montar esta visão.</p>
     </section>
 
