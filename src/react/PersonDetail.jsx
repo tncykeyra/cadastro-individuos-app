@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Button from './ui/Button.jsx';
 import './detail-actions.css';
+import { buildRecordTimeline } from './record-timeline.js';
 
 const cpf = value => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -41,7 +42,7 @@ function Info({label,value,wide=false,copy}) {
   </section>;
 }
 
-export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,modal=false,canAddWarrant=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',onEdit,onAddWarrant,onClose}) {
+export default function PersonDetail({person,photos=[],vehicles=[],canDelete=false,readOnly=false,modal=false,canAddWarrant=false,identityHtml='',warrantHtml='',crossCityHtml='',relationshipsHtml='',timelineEvents=[],onEdit,onAddWarrant,onClose}) {
   // O compartilhamento é tratado pelo listener único em fase de captura.
   // Assim, PWA e APK usam o mesmo fluxo e o seletor abre após a geração do PDF.
   const name = person?.full_name || 'Nome não informado';
@@ -91,6 +92,9 @@ export default function PersonDetail({person,photos=[],vehicles=[],canDelete=fal
           <Info label="Referência da ocorrência" value={person.occurrence_reference} wide/>
           <Info label="Características" value={person.characteristics} wide/>
         </div>
+        <section className="person-relationships record-timeline"><div className="section-heading"><h2>Linha do tempo</h2></div>
+          {buildRecordTimeline({record:person,photos,patrols:timelineEvents.filter(event=>event.type==='patrol')}).length ? <ol>{buildRecordTimeline({record:person,photos,patrols:timelineEvents.filter(event=>event.type==='patrol')}).map((event,index)=><li key={event.type+event.date+index}><strong>{event.label}</strong><time dateTime={event.date}>{new Date(event.date).toLocaleString('pt-BR')}</time>{event.detail && <span>{event.detail}</span>}</li>)}</ol> : <div className="empty">Ainda não há eventos registrados para este cadastro.</div>}
+        </section>
         {relationshipsHtml && <div dangerouslySetInnerHTML={{__html:relationshipsHtml}}/>}
         <section className="person-relationships vehicle-relationships">
           <div className="section-heading association-section-heading">
