@@ -41,6 +41,14 @@ export function scoreSearchMatch(query, fields) {
   score=Math.round(score/tokens.length*coverage);
   return {score,matched:matched===tokens.length,coverage,reason:exactPhrase?'expressão encontrada':matched===tokens.length?'termos correspondentes':matched? 'correspondência parcial':'',};
 }
+export function getRecordSearchFields(record, entity='people') {
+  if(entity==='people') return [
+    record?.full_name, record?.alias, record?.cpf_digits, record?.rg, record?.registration,
+    record?.address_primary, record?.address_secondary, ...(Array.isArray(record?.additional_addresses)?record.additional_addresses:[]),
+    record?.notes, record?.occurrence_notes, record?.occurrence_reference, record?.characteristics
+  ];
+  return [record?.plate,record?.make,record?.model,record?.color,record?.owner_name,record?.address,record?.notes];
+}
 export function rankSearchRecords(records, query, getFields) {
   return (records||[]).map((record,index)=>({record,index,...scoreSearchMatch(query,getFields(record))}))
     .filter(item=>item.score>=38 && item.coverage>=0.5)

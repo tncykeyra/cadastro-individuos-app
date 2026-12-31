@@ -3644,7 +3644,7 @@ async function renderRecordsNative(){
    await renderRecords();return;
   }
   try{await loadRecords(request);if(request===state.searchRequest)await renderRecords()}
-  catch(error){if(request===state.searchRequest)toast(msg(error))}
+  catch(error){if(request===state.searchRequest){toast('Não foi possível concluir a pesquisa: '+msg(error));await renderRecords()}}
  };
  const onPageChange=async nextPage=>{
   const requestedPage=Math.max(0,Number(nextPage)||0);

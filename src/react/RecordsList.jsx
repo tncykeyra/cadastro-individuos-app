@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { formatPersonName } from '../domain.js';
-import { rankSearchRecords, normalizeSearchText } from './search-assist.js';
+import { rankSearchRecords, normalizeSearchText, getRecordSearchFields } from './search-assist.js';
 import Button from './ui/Button.jsx';
 import CardDensityControl, { getCardDensity, saveCardDensity } from './CardDensityControl.jsx';
 import './RecordsList.jsx.css';
@@ -165,9 +165,10 @@ export default function RecordsList({
     onSearch(searchValue);
   };
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  const searchFields = record => people
-    ? [record.full_name, record.alias, record.cpf_digits, record.rg, record.registration, record.address_primary, record.address_secondary, ...(record.additional_addresses || [])]
-    : [record.plate, record.make, record.model, record.color, record.owner_name, record.address];
+  // A consulta remota já aplica escopo de cidade e paginação. O filtro local
+  // deve considerar os mesmos campos secundários para não descartar resultados
+  // que já foram contabilizados pela RPC (apelido, anotações e características).
+  const searchFields = record => getRecordSearchFields(record, people ? 'people' : 'vehicles');
   const rankedRecords = searchValue.trim() ? rankSearchRecords(records, searchValue, searchFields) : records;
   const visibleRecords = searchValue.trim() ? rankedRecords : records;
   const suggestionPool = [...records, ...relatedRecords];
