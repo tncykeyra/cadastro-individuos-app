@@ -198,3 +198,9 @@
   .warrant-person-actions { justify-content: stretch; }
   .warrant-person-actions .button { width: 100%; }
 }
+
+.record-timeline ol{display:grid;gap:0;margin:12px 0 0;padding:0 0 0 18px;list-style:none;border-left:2px solid var(--line,#e6e8e9)}
+.record-timeline li{position:relative;display:grid;gap:4px;padding:0 0 16px 12px}
+.record-timeline li:before{position:absolute;top:4px;left:-24px;width:10px;height:10px;border:2px solid var(--surface,#fff);border-radius:50%;background:var(--brand,#50595e);content:""}
+.record-timeline li strong{font-size:12px}
+.record-timeline li time,.record-timeline li span{color:var(--muted,#737a7e);font-size:10px}
