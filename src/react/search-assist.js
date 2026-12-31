@@ -49,9 +49,29 @@ export function getRecordSearchFields(record, entity='people') {
   ];
   return [record?.plate,record?.make,record?.model,record?.color,record?.owner_name,record?.address,record?.notes];
 }
+export function isDirectSearchMatch(query, fields) {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return false;
+  const values = (Array.isArray(fields) ? fields : [fields]).flat(Infinity)
+    .filter(value => value !== null && value !== undefined && String(value).trim());
+  const normalizedValues = values.map(normalizeSearchText).filter(Boolean);
+  const tokens = normalizedQuery.split(' ').filter(Boolean);
+  const numericQuery = String(query ?? '').replace(/\\D/g, '');
+  return normalizedValues.some(value => value.includes(normalizedQuery) ||
+    tokens.every(token => value.split(' ').some(word => word.includes(token)))) ||
+    (numericQuery.length >= 2 && values.some(value => String(value).replace(/\\D/g, '').includes(numericQuery)));
+}
+export function selectSearchPage(records, query, getFields, { serverPaged = false, total = 0 } = {}) {
+  const source = Array.isArray(records) ? records : [];
+  const items = serverPaged ? source : rankSearchRecords(source, query, getFields);
+  return { items, total: serverPaged ? Number(total) || 0 : items.length };
+}
 export function rankSearchRecords(records, query, getFields) {
-  return (records||[]).map((record,index)=>({record,index,...scoreSearchMatch(query,getFields(record))}))
-    .filter(item=>item.score>=38 && item.coverage>=0.5)
+  return (records||[]).map((record,index)=>{
+    const fields=getFields(record);
+    const direct=isDirectSearchMatch(query,fields);
+    return {record,index,...(direct?{score:120,matched:true,coverage:1,reason:'correspondência direta'}:scoreSearchMatch(query,fields))};
+  }).filter(item=>item.score>=38 && item.coverage>=0.5)
     .sort((a,b)=>b.score-a.score||a.index-b.index)
     .map(({record,score,reason})=>({...record,__searchScore:score,__searchReason:reason}));
 }

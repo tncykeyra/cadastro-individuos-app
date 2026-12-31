@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { getRecordSearchFields, rankSearchRecords } from '../src/react/search-assist.js';
+import { getRecordSearchFields, rankSearchRecords, selectSearchPage } from '../src/react/search-assist.js';
 
 const records = [
   { id: '1', full_name: 'João da Silva', alias: 'Paquito', notes: '' },
@@ -41,4 +41,18 @@ test('pesquisa global mantém abertura, fechamento e miniatura com fallback', as
  assert.match(source, /setOpen\(value => !value\)/);
  assert.match(source, /Escape/);
  assert.match(source, /setResults\(\{ people, vehicles \}\)/);
+});
+
+test('fluxo da página preserva seis resultados remotos encontrados somente no apelido', () => {
+  const rpcRows = Array.from({ length: 6 }, (_, index) => ({
+    id: String(index + 1), full_name: 'Pessoa ' + (index + 1),
+    alias: 'Paquito ' + index, notes: ''
+  }));
+  const rpcResponse = { data: rpcRows, total_count: 6 };
+  const page = selectSearchPage(rpcResponse.data, 'paquito', fields, {
+    serverPaged: true, total: rpcResponse.total_count
+  });
+  assert.equal(page.total, 6);
+  assert.equal(page.items.length, 6);
+  assert.deepEqual(page.items.map(item => item.id), rpcRows.map(item => item.id));
 });

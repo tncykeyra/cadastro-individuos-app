@@ -106,7 +106,8 @@ function FloatingAction({ storageKey, className, label, title, onClick, children
       dragging: false
     };
     movedRef.current = false;
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+    // Captura do ponteiro somente após o limiar de arrasto; capturar no down
+    // redireciona o click ao wrapper e impede o onClick do botão filho.
   };
   const handlePointerMove = event => {
     const drag = dragRef.current;
@@ -116,6 +117,7 @@ function FloatingAction({ storageKey, className, label, title, onClick, children
     if (!drag.dragging && Math.hypot(dx, dy) < 7) return;
     drag.dragging = true;
     movedRef.current = true;
+    try { rootRef.current?.setPointerCapture(event.pointerId); } catch {}
     const next = clampPosition(drag.left + dx, drag.top + dy);
     const normalized = { x: next.x / Math.max(1, window.innerWidth), y: next.y / Math.max(1, window.innerHeight) };
     setPosition(normalized);

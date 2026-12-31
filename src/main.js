@@ -3011,14 +3011,15 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
    if(!sources.length&&record.photos?.length)sources.push(...record.photos);
    const photos=normalizeRecordPhotos(sources,record.photo_path);
    record.photo_count=Math.max(Number(record.photo_count)||0,photos.length);
-   record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
+   record.photos=coverOnly?photos:photos.slice(0,6);
    for(const photo of record.photos)if(photo.photo_path)offlineSources.set(String(photo.photo_path),photo);
   }
   const urls=await galleryPhotoUrls([...offlineSources.keys()]);
   for(const record of records){
    const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
-   const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-   record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+   const valid=resolved.filter(photo=>photo.url);
+   const cover=valid.find(photo=>photo.is_cover)||valid[0]||null;
+   record.photos=coverOnly?(cover?[{...cover,is_cover:true}]:[]):valid.map(photo=>({...photo,is_cover:photo===cover}));
    record.photosLoaded=true;
   }
   return;
@@ -3031,7 +3032,9 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
  // O photo_path principal é a capa canônica. Só consulta as galerias antiga/nova
  // para registros sem capa principal, evitando duas consultas extras por lote.
  if(lookupIds.length){
-  const legacyIds=coverOnly?records.filter(record=>!String(record.photo_path||'').trim()).map(record=>record.id):lookupIds;
+  // A capa principal pode estar vazia ou inválida mesmo quando a galeria tem
+  // outra foto válida. Consultar também as fotos legadas para todos os IDs.
+  const legacyIds=lookupIds;
   const unifiedPromise=state.client.from('record_photos').select('id,entity_id,photo_path,is_cover,crop_position,created_at').eq('entity',entity).in('entity_id',lookupIds).order('created_at',{ascending:true});
   const legacyFirstPromise=legacyIds.length
    ?state.client.from(legacyTable).select('photo_path,created_at,sort_order,'+foreignKey).in(foreignKey,legacyIds).order('sort_order',{ascending:true}).order('created_at',{ascending:true})
@@ -3055,16 +3058,18 @@ async function galleryPhotosForRecords(entity,records,{coverOnly=false}={}){
   const photos=normalizeRecordPhotos(sources,record.photo_path);
   if(!coverOnly)record.photo_count=photos.length;
   else record.photo_count=Math.max(Number(record.photo_count)||0,photos.length);
-  record.photos=coverOnly?(photos.length?[photos.find(photo=>photo.is_cover)||photos[0]]:[]):photos.slice(0,6);
+  // Preservar candidatos até validar URLs: capa quebrada não bloqueia outra foto.
+  record.photos=coverOnly?photos:photos.slice(0,6);
   pending.push(...record.photos.map(photo=>photo.photo_path));
  }
  await cacheCardPhotoRefs(entity,records);
  const urls=coverOnly?await galleryCardPhotoUrls(pending):await galleryPhotoUrls(pending);
  for(const record of records){
   const resolved=(record.photos||[]).map(photo=>({...photo,url:urls.get(String(photo.photo_path))||''}));
-  if(coverOnly)record.prefetchCover=resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-  const cover=resolved.find(photo=>photo.is_cover&&photo.url)||resolved.find(photo=>photo.url)||resolved.find(photo=>photo.is_cover)||resolved[0]||null;
-  record.photos=resolved.filter(photo=>photo.url).map(photo=>({...photo,is_cover:photo===cover}));
+  const valid=resolved.filter(photo=>photo.url);
+  const cover=valid.find(photo=>photo.is_cover)||valid[0]||null;
+  if(coverOnly)record.prefetchCover=cover;
+  record.photos=coverOnly?(cover?[{...cover,is_cover:true}]:[]):valid.map(photo=>({...photo,is_cover:photo===cover}));
   record.photosLoaded=true;
  }
 }

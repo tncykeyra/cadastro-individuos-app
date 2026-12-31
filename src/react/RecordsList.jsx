@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { formatPersonName } from '../domain.js';
-import { rankSearchRecords, normalizeSearchText, getRecordSearchFields } from './search-assist.js';
+import { rankSearchRecords, normalizeSearchText, getRecordSearchFields, selectSearchPage } from './search-assist.js';
 import Button from './ui/Button.jsx';
 import CardDensityControl, { getCardDensity, saveCardDensity } from './CardDensityControl.jsx';
 import './RecordsList.jsx.css';
@@ -168,8 +168,8 @@ export default function RecordsList({
   // deve considerar os mesmos campos secundários para não descartar resultados
   // que já foram contabilizados pela RPC (apelido, anotações e características).
   const searchFields = record => getRecordSearchFields(record, people ? 'people' : 'vehicles');
-  const rankedRecords = searchValue.trim() ? rankSearchRecords(records, searchValue, searchFields) : records;
-  const visibleRecords = searchValue.trim() ? rankedRecords : records;
+  const searchPage = selectSearchPage(records, searchValue, searchFields, { serverPaged, total });
+  const visibleRecords = searchValue.trim() ? searchPage.items : records;
   const suggestionPool = [...records, ...relatedRecords];
   const suggestions = searchValue.trim() && !visibleRecords.length
     ? rankSearchRecords(suggestionPool, searchValue, searchFields).slice(0, 3)
