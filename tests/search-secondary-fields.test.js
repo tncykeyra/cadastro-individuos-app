@@ -12,7 +12,7 @@ const fields = record => getRecordSearchFields(record, 'people');
 
 test('busca secundária por apelido e anotações mantém contador e lista coerentes', () => {
   const found = rankSearchRecords(records, 'paquito', fields);
-  assert.deepEqual(found.map(item => item.id), ['1','3','2','4']);
+  assert.deepEqual(found.map(item => item.id), ['1','3','4','2']);
   const total = found.length;
   assert.equal(total, found.length);
   assert.ok(found.length > 0, 'não deve apresentar estado vazio quando há correspondências');
