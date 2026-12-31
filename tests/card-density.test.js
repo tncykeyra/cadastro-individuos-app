@@ -47,7 +47,7 @@ test('versão, cache e atualização do service worker acompanham a correção',
   assert.match(worker, /const CACHE = 'cadastro-app-shell-v\d+';/);
   assert.match(worker, /const CACHE_PREFIX = 'cadastro-app-shell-';/);
   assert.match(main, /sw\.js\?v=\d+/);
-  assert.match(index, /card-density\.css\?v=5/);
+  assert.match(index, /card-density\.css\?v=6/);
 });
 
 

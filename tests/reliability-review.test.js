@@ -12,7 +12,7 @@ const [worker, updater, vite, androidWorkflow, previewWorkflow] = await Promise.
 
 test('Service Worker mantém isolamento dos caches de outros aplicativos', () => {
   assert.match(worker, /CACHE_PREFIX = 'cadastro-app-shell-'/);
-  assert.match(worker, /keys\.filter\(key=>key\.startsWith\(CACHE_PREFIX\)&&key!==CACHE\)/);
+  assert.match(worker, /keys\.filter\(key=>key.startsWith\(CACHE_PREFIX\).*key!==CACHE\)/);
   assert.match(worker, /build-manifest\.json/);
   assert.match(worker, /Object\.values\(manifest\)/);
 });
@@ -81,5 +81,5 @@ test('APK exibe URLs assinadas do Supabase sem aguardar baixar o arquivo complet
 
 test('nova versão invalida o cache offline antigo e força atualização do Service Worker', () => {
   assert.match(worker, /CACHE = 'cadastro-app-shell-v259'/);
-  assert.match(mainSource, /sw\.js\?v=200/);
+  assert.match(mainSource, /sw\.js\?v=201/);
 });

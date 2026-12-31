@@ -18,7 +18,7 @@ test('service worker usa cache versionado e ativa imediatamente sem cache antigo
   assert.match(sw, /cadastro-app-shell-v259/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
-  assert.match(sw, /key\.startsWith\(CACHE_PREFIX\).*key !== CACHE/);
+  assert.match(sw, /keys\.filter\(key=>key.startsWith\(CACHE_PREFIX\).*key!==CACHE\)/);
   assert.match(sw, /isNavigation \? 12000 : 9000/);
 });
 
