@@ -1,121 +1,104 @@
 const scope = new URL('.', self.registration.scope);
 const base = scope.pathname;
-const ONLINE_APP_URL = 'https://tncykeyra.github.io/cadastro-individuos-app/';
-// Pré-cache de todas as capas dos cards para consulta offline.
-// O download automático de miniaturas exige conexão Wi-Fi.
-// A hidratação das capas também consulta o IndexedDB ao perder a conexão.
-const CACHE = 'cadastro-app-shell-v250';
+const CACHE = 'cadastro-app-shell-v259';
 const CACHE_PREFIX = 'cadastro-app-shell-';
 const CORE = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'icon.svg'];
-
+const timeoutFetch = async (request, timeoutMs = 10000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(request, { cache: 'reload', signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+};
 async function notifyMissingAsset(request) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  for (const client of clients) client.postMessage({ type: 'OFFLINE_ASSET_MISSING', url: request.url });
+  for (const client of clients) client.postMessage({ type: 'OFFLINE_ASSET_MISSING', url: request.url, cacheVersion: CACHE });
 }
-
-function missingScriptResponse() {
-  const target = JSON.stringify(ONLINE_APP_URL);
-  const source = `(()=>{const target=${target};const openOnline=()=>{if(location.href!==target)location.replace(target)};if(navigator.onLine)openOnline();else addEventListener('online',openOnline,{once:true})})();`;
-  return new Response(source, { status: 200, headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
+async function precache(url) {
+  try {
+    const response = await timeoutFetch(url, 12000);
+    if (response.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(url, response.clone());
+    }
+  } catch (error) {
+    console.warn('Pré-cache indisponível para', url, error);
+  }
 }
-
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(CORE);
-    const page = await cache.match(base + 'index.html');
-    if (page) {
-      const html = await page.text();
-      const assets = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
-        .map(match => new URL(match[1], self.registration.scope))
-        .filter(url => url.origin === self.location.origin && url.pathname.startsWith(base) && !CORE.includes(url.pathname))
-        .map(url => url.href);
-      await Promise.allSettled(assets.map(async url => {
-        const response = await fetch(url, { cache: 'reload' });
-        if (response.ok) await cache.put(url, response.clone());
-      }));
-    }
-    // O manifesto do Vite lista também os módulos carregados por importação dinâmica.
-    // Pré-armazenar esses arquivos evita falhas ao abrir fichas e módulos pela primeira vez offline.
+    // A instalação do worker não deve falhar por um único recurso lento ou ausente.
+    await Promise.allSettled(CORE.map(url => precache(url)));
+    const manifestUrl = new URL('build-manifest.json', self.registration.scope);
     try {
-      const manifestUrl = new URL('build-manifest.json', self.registration.scope);
-      const manifestResponse = await fetch(manifestUrl, { cache: 'reload' });
-      if (manifestResponse.ok) {
-        const manifest = await manifestResponse.json();
-        const buildAssets = new Set();
+      const response = await timeoutFetch(manifestUrl, 12000);
+      if (response.ok) {
+        const manifest = await response.json();
+        const assets = new Set();
         for (const entry of Object.values(manifest)) {
-          if (entry.file) buildAssets.add(entry.file);
-          for (const file of [...(entry.css || []), ...(entry.assets || [])]) buildAssets.add(file);
+          if (entry.file) assets.add(entry.file);
+          for (const file of [...(entry.css || []), ...(entry.assets || [])]) assets.add(file);
         }
-        await Promise.allSettled([...buildAssets].map(async file => {
-          const assetUrl = new URL(file, self.registration.scope);
-          if (assetUrl.origin !== self.location.origin || !assetUrl.pathname.startsWith(base)) return;
-          const response = await fetch(assetUrl, { cache: 'reload' });
-          if (response.ok) await cache.put(assetUrl.href, response.clone());
+        await Promise.allSettled([...assets].map(file => {
+          const url = new URL(file, self.registration.scope);
+          return url.origin === self.location.origin && url.pathname.startsWith(base) ? precache(url.href) : Promise.resolve();
         }));
       }
     } catch (error) {
-      console.warn('Não foi possível pré-carregar todos os módulos do aplicativo.', error);
+      console.warn('Manifesto de compilação indisponível; o PWA usará carregamento online.', error);
     }
     await self.skipWaiting();
   })());
 });
-
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
-
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(base)) return;
-
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const isNavigation = request.mode === 'navigate' || request.destination === 'document';
-    // Arquivos com hash no nome são imutáveis e podem ser servidos direto do cache.
-    const isImmutableAsset = url.pathname.startsWith(base + 'assets/') && /[.-][a-f0-9]{8,}\./i.test(url.pathname);
-    if (isImmutableAsset) {
-      const cached = await cache.match(request);
-      if (cached) return cached;
-    }
+    const isAppAsset = url.pathname.startsWith(base + 'assets/');
     try {
-      const controller = new AbortController();
-      const timeoutMs = isNavigation ? 1800 : isImmutableAsset ? 3000 : 2500;
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      let response;
-      try {
-        response = await fetch(request, { signal: controller.signal });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      // Rede primeiro para HTML e módulos; cache é fallback, evitando HTML antigo apontar
+      // para chunks removidos em um deploy mais recente.
+      const response = await timeoutFetch(request, isNavigation ? 12000 : 9000);
       if (response.ok) {
         await cache.put(request, response.clone());
         return response;
       }
-      if (response.status === 404) {
+      if (response.status === 404 && isAppAsset) {
         await notifyMissingAsset(request);
-        if (isNavigation) return Response.redirect(ONLINE_APP_URL, 302);
-        if (request.destination === 'script' || request.destination === 'worker') return missingScriptResponse();
+        return new Response('Recurso atualizado. Recarregando o Cadastro Criminal…', {
+          status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+        });
+      }
+      if (isNavigation) {
+        const fallback = await cache.match(base + 'index.html') || await cache.match(base);
+        if (fallback) return fallback;
+      } else {
+        const fallback = await cache.match(request);
+        if (fallback) return fallback;
       }
       return response;
-    } catch {
-      const cached = await cache.match(request);
-      if (cached) return cached;
-      if (isNavigation) {
-        const shell = await cache.match(base + 'index.html');
-        if (shell) return shell;
-        return Response.redirect(ONLINE_APP_URL, 302);
-      }
-      await notifyMissingAsset(request);
-      if (request.destination === 'script' || request.destination === 'worker') return missingScriptResponse();
-      return new Response('Recurso não disponível offline. A versão online será aberta quando a conexão retornar.', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+    } catch (error) {
+      const fallback = isNavigation
+        ? (await cache.match(base + 'index.html') || await cache.match(base))
+        : await cache.match(request);
+      if (fallback) return fallback;
+      if (isAppAsset) await notifyMissingAsset(request);
+      if (isNavigation) return new Response(
+        '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cadastro Criminal</title><body style="font:16px system-ui;padding:2rem;color:#30383c"><h2>Não foi possível abrir o Cadastro Criminal</h2><p>Verifique a conexão e tente novamente.</p><button onclick="location.reload()">Recarregar</button></body></html>',
+        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
+      );
+      return new Response('Recurso indisponível. Tente recarregar o aplicativo.', {
+        status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
       });
     }
   })());

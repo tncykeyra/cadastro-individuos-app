@@ -14,13 +14,13 @@
   "description": "Cadastro Criminal de indivíduos e veículos",
   "icons": [
     {
-      "src": "/cadastro-individuos-app/icon.svg?v=10",
+      "src": "/cadastro-individuos-app/icon.svg?v=12",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/cadastro-individuos-app/icon-maskable.svg?v=1",
+      "src": "/cadastro-individuos-app/icon-maskable.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
