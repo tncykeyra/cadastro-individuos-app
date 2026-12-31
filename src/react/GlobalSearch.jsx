@@ -280,8 +280,8 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
     setOpen(false);
     setQuery('');
     setResults({ people: [], vehicles: [] });
-    if (item.kind === 'person') onOpenPerson?.(item.id);
-    else onOpenVehicle?.(item.id);
+    if (item.kind === 'person') onOpenPerson?.(item.id, item);
+    else onOpenVehicle?.(item.id, item);
   };
 
   if (!visible || !cityId || !userId) return null;
