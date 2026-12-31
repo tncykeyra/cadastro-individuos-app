@@ -1,0 +1,31 @@
+const text = value => String(value ?? '').trim();
+const hasAddress = record => Boolean(text(record.address_primary || record.address || record.street || record.address_text));
+const hasPhoto = record => Boolean(text(record.photo_path || record.photo_url || record.photo || record.cover_photo_path) || Number(record.photo_count || record.photos_count) > 0);
+const dateValue = value => { const time=Date.parse(value || ''); return Number.isFinite(time)?time:0; };
+export function calculateCadastroQuality(people=[], vehicles=[], now=Date.now()) {
+ const records=[...(people||[]).map(record=>({...record,__kind:'people'})),...(vehicles||[]).map(record=>({...record,__kind:'vehicles'}))];
+ const issues={noPhoto:[],noAddress:[],missingEssential:[],duplicates:[],stale:[]};
+ for(const record of records){
+  if(!hasPhoto(record))issues.noPhoto.push(record);
+  if(!hasAddress(record))issues.noAddress.push(record);
+  const missing=record.__kind==='people'
+   ? !text(record.full_name)||(!text(record.cpf_digits)&&!text(record.rg))
+   : !text(record.plate)||(!text(record.make)&&!text(record.model));
+  if(missing)issues.missingEssential.push(record);
+  const updated=dateValue(record.updated_at||record.created_at);
+  if(updated>0&&now-updated>365*24*60*60*1000)issues.stale.push(record);
+ }
+ const groups=new Map();
+ for(const record of records){
+  const key=record.__kind==='people'
+   ? (text(record.cpf_digits).replace(/\D/g,'') || text(record.full_name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim())
+   : text(record.plate).replace(/[^a-z0-9]/gi,'').toUpperCase();
+  if(key){const group=groups.get(record.__kind+':'+key)||[];group.push(record);groups.set(record.__kind+':'+key,group);}
+ }
+ for(const group of groups.values())if(group.length>1)issues.duplicates.push(...group);
+ return {total:records.length,issues,counts:Object.fromEntries(Object.entries(issues).map(([key,value])=>[key,value.length])),complete:records.length>0};
+}
+export function filterCadastroQuality(result, issue='all') {
+ if(!result)return [];
+ return issue==='all'?Object.values(result.issues).flat().filter((record,index,array)=>array.findIndex(item=>item.__kind===record.__kind&&item.id===record.id)===index):result.issues[issue]||[];
+}
