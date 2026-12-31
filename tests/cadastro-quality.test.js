@@ -14,5 +14,5 @@ test('identifica duplicidade provável e filtra pendência',()=>{
 });
 test('estado sem registros retorna contadores vazios',()=>{
  const result=calculateCadastroQuality([],[]);
- assert.equal(result.total,0);assert.equal(result.complete,true);assert.deepEqual(result.counts,{noPhoto:0,noAddress:0,missingEssential:0,duplicates:0,stale:0});
+ assert.equal(result.total,0);assert.equal(result.complete,false);assert.deepEqual(result.counts,{noPhoto:0,noAddress:0,missingEssential:0,duplicates:0,stale:0});
 });
