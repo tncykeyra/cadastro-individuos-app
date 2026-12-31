@@ -1,7 +1,7 @@
 const ABBREVIATIONS = new Map([
   ['av','avenida'],['av.','avenida'],['r','rua'],['r.','rua'],['rod','rodovia'],['rod.','rodovia'],
   ['jd','jardim'],['jd.','jardim'],['vl','vila'],['vl.','vila'],['dr','doutor'],['dr.','doutor'],
-  ['d','doutor'],['sta','santa'],['sto','santo'],[' prof','professor'],[' cel','coronel'],[' ten','tenente'],
+  ['sta','santa'],['sto','santo'],[' prof','professor'],[' cel','coronel'],[' ten','tenente'],
   ['ap','apartamento'],['apto','apartamento'],['res','residencial'],['pq','parque'],['pq.','parque']
 ]);
 export function normalizeSearchText(value) {
