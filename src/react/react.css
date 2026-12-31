@@ -419,3 +419,14 @@
     padding: 6px 8px;
   }
 }
+
+
+/* Abertura progressiva a partir dos resultados da pesquisa global. */
+.record-opening-shell{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:18px;min-height:190px;padding:22px;border:1px solid var(--react-border,#d9dee3);border-radius:16px;background:var(--react-panel,#fff);box-shadow:0 8px 28px rgba(20,32,44,.06)}
+.record-opening-photo{width:112px;height:132px;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#e8edf0,#f5f7f8);display:grid;place-items:center}
+.record-opening-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.record-opening-shell h2{margin:7px 0;font-size:clamp(19px,3vw,25px)}
+.record-opening-shell p{margin:0;color:var(--react-muted,#68747d)}
+.record-opening-progress{height:4px;max-width:260px;margin-top:18px;border-radius:5px;background:linear-gradient(90deg,#82939e 0 35%,#e6eaed 35% 100%);background-size:220% 100%;animation:record-opening-progress 1.1s linear infinite}
+@keyframes record-opening-progress{to{background-position:-220% 0}}
+@media(max-width:520px){.record-opening-shell{grid-template-columns:82px minmax(0,1fr);gap:13px;padding:15px}.record-opening-photo{width:82px;height:102px}}
