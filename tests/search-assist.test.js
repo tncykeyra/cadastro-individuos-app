@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeSearchText,scoreSearchMatch,rankSearchRecords} from '../src/react/search-assist.js';
 
 test('normaliza acentos, caixa, pontuação e abreviações',()=>{
- assert.equal(normalizeSearchText('AV. João d’Ávila, JD. América'),'avenida joao doutoravila jardim america');
+ assert.equal(normalizeSearchText('AV. João d’Ávila, JD. América'),'avenida joao avila jardim america');
 });
 test('tolera erro de digitação e ordem diferente das palavras',()=>{
  const result=scoreSearchMatch('joao silva',['Silva, João Pedro']);
