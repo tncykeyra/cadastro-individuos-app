@@ -3175,13 +3175,6 @@ async function renderDashboardReact(forceRefresh=false){
     }else{
       cityDashboardRoot.render(React.createElement(CityDashboardLoading,{cityName:dashboardCityName}));
     }
-    const cacheFresh=cached&&Date.now()-cached.updatedAt<30000;
-    if(cacheFresh&&!forceRefresh){
-      if(stalePhotoStats)void refreshDashboardPhotoStats().then(next=>{
-        if(next&&current()){photoStats=next;renderContent(cached.stats,cached.identityCount,cached.error||'')}
-      });
-      return;
-    }
     const qualityRequest=Promise.all([
       state.client.from('people').select('id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at').is('archived_at',null).eq('city_id',cityId).limit(5000),
       state.client.from('vehicles').select('id,plate,make,model,address,photo_path,created_at,updated_at').is('archived_at',null).eq('city_id',cityId).limit(5000),
