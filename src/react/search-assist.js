@@ -56,10 +56,10 @@ export function isDirectSearchMatch(query, fields) {
     .filter(value => value !== null && value !== undefined && String(value).trim());
   const normalizedValues = values.map(normalizeSearchText).filter(Boolean);
   const tokens = normalizedQuery.split(' ').filter(Boolean);
-  const numericQuery = String(query ?? '').replace(/\\D/g, '');
+  const numericQuery = String(query ?? '').replace(/\D/g, '');
   return normalizedValues.some(value => value.includes(normalizedQuery) ||
     tokens.every(token => value.split(' ').some(word => word.includes(token)))) ||
-    (numericQuery.length >= 2 && values.some(value => String(value).replace(/\\D/g, '').includes(numericQuery)));
+    (numericQuery.length >= 2 && values.some(value => String(value).replace(/\D/g, '').includes(numericQuery)));
 }
 export function selectSearchPage(records, query, getFields, { serverPaged = false, total = 0 } = {}) {
   const source = Array.isArray(records) ? records : [];
