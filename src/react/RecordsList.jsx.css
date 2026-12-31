@@ -154,3 +154,9 @@
 @keyframes react-record-search-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.react-record-search-loader i{animation:none;border-right-color:transparent}}
 
+
+.react-record-search-reason{color:var(--muted,#687176);font-size:10px;font-weight:650}
+.react-record-suggestions{display:grid;gap:7px;width:min(100%,420px);margin-top:12px;text-align:left}
+.react-record-suggestions>span{font-size:12px;font-weight:700}
+.react-record-suggestions button{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line,#dfe3e5);border-radius:9px;background:var(--surface,#fff);color:var(--ink,#20272b);font:inherit;text-align:left;cursor:pointer}
+.react-record-suggestions button small{color:var(--muted,#687176);font-size:10px}
