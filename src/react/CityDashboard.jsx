@@ -125,7 +125,7 @@ export default function CityDashboard({
 
     <div className="city-react-metrics">
       <Metric icon="people" label="Indivíduos cadastrados" value={stats?.people} detail="Registros ativos na cidade" onClick={() => onNavigate('people')}/>
-      <Metric icon="photo" label="Indivíduos com foto" value={photoStats?.complete ? photoStats.count : null} detail="Fotos vinculadas aos cadastros" onClick={() => onNavigate('people')}/>
+      <Metric icon="photo" label="Indivíduos com foto" value={photoStats?.count ?? null} detail={photoStats?.complete ? 'Fotos vinculadas aos cadastros' : 'Contagem parcial disponível'} onClick={() => onNavigate('people')}/>
       <Metric icon="vehicle" label="Veículos cadastrados" value={stats?.vehicles} detail="Registros ativos na cidade" onClick={() => onNavigate('vehicles')}/>
       <Metric icon="warrant" label="Mandados ativos" value={stats?.warrants} detail="Contagem pelo procedimento atual" onClick={() => onNavigate('warrants')}/>
     </div>
@@ -134,8 +134,8 @@ export default function CityDashboard({
       <div className="city-react-panel-heading"><div><span className="city-react-eyebrow">AUDITORIA LOCAL</span><h2>Qualidade dos cadastros</h2></div><span className="city-react-pill">{qualityLoading ? 'Calculando…' : qualityData ? number(qualityData.total) + ' registros analisados' : 'Indisponível'}</span></div>
       {qualityLoading && <p className="city-react-muted" role="status">Analisando os dados disponíveis da cidade…</p>}
       {qualityError && <div className="city-react-error" role="alert"><span>{qualityError}</span> <Button type="button" onClick={onQualityRetry} disabled={qualityLoading}>Tentar novamente</Button></div>}
-      {!qualityLoading && !qualityError && qualityData && qualityData.total === 0 && <p className="city-react-muted">Não há registros disponíveis para análise nesta cidade.</p>}
-      {!qualityLoading && !qualityError && qualityData && qualityData.total > 0 && <><div className="city-react-quality-grid">
+      {!qualityLoading && qualityData && qualityData.total === 0 && <p className="city-react-muted">Não há registros disponíveis para análise nesta cidade.</p>}
+      {!qualityLoading && qualityData && qualityData.total > 0 && <><div className="city-react-quality-grid">
         {[['noPhoto','Sem foto','photo'],['noAddress','Sem endereço','file'],['missingEssential','Campos essenciais faltando','file'],['duplicates','Possíveis duplicados','people'],['stale','Desatualizados há mais de 1 ano','refresh']].map(([key,label,icon]) => <Button className={'city-react-quality-item'+(qualityFilter===key?' is-selected':'')} type="button" key={key} onClick={() => setQualityFilter(qualityFilter===key?'':key)}><span className="city-react-quality-icon"><Icon type={icon}/></span><span><strong>{number(qualityData.counts[key] || 0)}</strong><small>{label}</small></span><Icon type="arrow"/></Button>)}
       </div>{qualityData.truncated && <p className="city-react-muted">A análise atingiu o limite de segurança de registros. Refine a cidade ou solicite uma análise segmentada.</p>}{qualityFilter && <div className="city-react-quality-results"><strong>{qualityData.issues[qualityFilter]?.length || 0} registros com esta pendência</strong>{(qualityData.issues[qualityFilter] || []).slice(0,12).map(record => <Button type="button" key={record.__kind+':'+record.id} onClick={() => onNavigate(record.__kind)}><span>{record.__kind==='people' ? record.full_name || 'Indivíduo sem nome' : record.plate || 'Veículo sem placa'}</span><small>Corrigir cadastro <Icon type="arrow"/></small></Button>)}{(qualityData.issues[qualityFilter] || []).length>12 && <small>Exibindo os 12 primeiros. Abra a lista para consultar os demais.</small>}</div>}</>}
       <p className="city-react-muted">Indicadores calculados localmente. Nenhuma informação é gravada ou modificada para montar esta visão.</p>
