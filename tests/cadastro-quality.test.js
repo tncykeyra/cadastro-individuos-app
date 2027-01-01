@@ -42,7 +42,7 @@ test('consulta usa somente colunas existentes no schema real e pagina 3.512 indi
  assert.equal(result.people.rows.length,3512);assert.equal(result.partial,false);
  assert.deepEqual(ranges,[[0,749],[750,1499],[1500,2249],[2250,2999],[3000,3749]]);
 });
-test('erro de coluna inexistente na fonte veículos não derruba indivíduos',async()=>{
+test('falha isolada na fonte veículos não derruba indivíduos',async()=>{
  let vehicleAttempts=0;
  const client={from(entity){return {select(columns){if(entity==='vehicles'){vehicleAttempts++;assert.equal(columns,'id,plate,make,model,photo_path,created_at,updated_at');assert.equal(columns.includes('address'),false)}return this},is(){return this},eq(){return this},order(){return this},range(){if(entity==='vehicles')return Promise.reject(Object.assign(new Error('simulated source error'),{code:'42703'}));return Promise.resolve({data:[{id:'p1',full_name:'Pessoa',cpf_digits:'',rg:'',address_primary:'Rua',photo_path:null}],error:null})}}}};
  const result=await fetchCadastroQualitySources(client,'city-1',{pageSize:750,maxRows:50000});
