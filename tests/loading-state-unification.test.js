@@ -49,6 +49,8 @@ test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
  assert.ok(main.includes("seedRecord:captureRecordPreviewFromElement(personCard,'people')"));
  assert.ok(main.includes("seedRecord:captureRecordPreviewFromElement(vehicleCard,'vehicles')"));
  assert.ok(main.includes('photo_path:seedRecord.photos?.[0]?.photo_path'));
+ assert.match(main,/else renderRecordOpeningShell\('people',seedRecord,true\)/);
+ assert.match(main,/renderRecordDialog\(markup\);showTrackedDialog\(dialog\)/);
 });
 
 test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consulta',()=>{
