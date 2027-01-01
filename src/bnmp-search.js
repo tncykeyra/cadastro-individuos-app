@@ -20,8 +20,7 @@ export function renderBnmpSearch() {
         .bnmp-portal-placeholder[hidden]{display:none}
         .bnmp-portal-placeholder strong{color:var(--text,#20272b)}
         .bnmp-portal-placeholder p{max-width:520px;margin:0;line-height:1.5}
-        .bnmp-portal-spinner{width:28px;height:28px;border:3px solid var(--border,#d9dfe1);border-top-color:var(--accent,#59656a);border-radius:50%;animation:bnmp-spin .8s linear infinite}
-        @keyframes bnmp-spin{to{transform:rotate(360deg)}}
+        .bnmp-portal-spinner{display:none}.bnmp-portal-placeholder .app-loading-state__card{max-width:380px;padding:26px 22px}.bnmp-portal-placeholder .app-loading-state__track{margin:17px 0 10px}
         .bnmp-central-note{padding:12px 15px;border-radius:12px;background:var(--surface-muted,#f2f4f4);color:var(--muted,#657176);font-size:.82rem;line-height:1.5}
         .bnmp-central-note strong{color:var(--text,#20272b)}
         .bnmp-native-state{display:none}
@@ -40,9 +39,7 @@ export function renderBnmpSearch() {
       </header>
       <div class="bnmp-portal-shell" id="bnmpPortalShell">
         <div class="bnmp-portal-placeholder" id="bnmpPortalStatus" role="status" aria-live="polite">
-          <span class="bnmp-portal-spinner" aria-hidden="true"></span>
-          <strong>Conectando ao portal BNMP…</strong>
-          <p>O conteúdo é carregado diretamente do endereço oficial. Se o portal não permitir incorporação, utilize “Abrir em nova aba”.</p>
+          <div class="app-loading-state__card"><img class="app-loading-state__logo" src="${import.meta.env.BASE_URL}icon.svg" alt=""><strong class="app-loading-state__brand">Cadastro Criminal</strong><span class="app-loading-state__track" aria-hidden="true"><i></i></span><strong class="app-loading-state__title">Conectando ao portal BNMP</strong><small class="app-loading-state__message">O conteúdo é carregado diretamente do endereço oficial. Se a incorporação for bloqueada, utilize “Abrir em nova aba”.</small></div>
         </div>
         <iframe class="bnmp-portal-frame" id="bnmpPortalFrame" title="Portal oficial do Banco Nacional de Medidas Penais e Prisões" src="about:blank" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-read; clipboard-write; fullscreen" loading="eager"></iframe>
       </div>
@@ -63,8 +60,8 @@ export function wireBnmpSearch() {
   const setStatus = (title, message, spinner = false) => {
     if (!status) return;
     status.hidden = false;
-    status.innerHTML = (spinner ? '<span class="bnmp-portal-spinner" aria-hidden="true"></span>' : '') +
-      '<strong>' + title + '</strong><p>' + message + '</p>';
+    status.setAttribute('aria-busy', spinner ? 'true' : 'false');
+    status.innerHTML = spinner ? '<div class="app-loading-state__card"><img class="app-loading-state__logo" src="' + import.meta.env.BASE_URL + 'icon.svg" alt=""><strong class="app-loading-state__brand">Cadastro Criminal</strong><span class="app-loading-state__track" aria-hidden="true"><i></i></span><strong class="app-loading-state__title">' + title + '</strong><small class="app-loading-state__message">' + message + '</small></div>' : '<strong>' + title + '</strong><p>' + message + '</p>';
   };
   const hideStatus = () => { if (status) status.hidden = true; };
   const loadPwaFrame = () => {
