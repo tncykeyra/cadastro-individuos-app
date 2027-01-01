@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const files=['src/react/ui/LoadingState.jsx','src/react/ui/loading-state.css','src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx','src/react/ui/Button.jsx','src/main.js','src/react/RecordsList.jsx','src/react/PersonDetail.jsx','src/react/VehicleDetail.jsx'];
+const files=['src/react/ui/LoadingState.jsx','src/react/ui/loading-state.css','src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx','src/react/ui/Button.jsx','src/main.js','src/react/RecordsList.jsx','src/react/PersonDetail.jsx','src/react/VehicleDetail.jsx','src/bnmp-search.js'];
 const sources=Object.fromEntries(await Promise.all(files.map(async path=>[path,await readFile(new URL('../'+path,import.meta.url),'utf8')])));
 test('telas React usam o mesmo componente profissional para estados de espera',()=>{
  for(const path of ['src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx']){
@@ -20,6 +20,8 @@ test('inicialização legada mantém a mesma identidade visual e feedback acess�
 test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/react/ui/Button.jsx'],/aria-busy=\{loading \? true/);
  assert.match(sources['src/react/ui/loading-state.css'],/\.ui-button--loading::after/);
+ assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
+ assert.doesNotMatch(sources['src/bnmp-search.js'],/bnmp-portal-spinner/);
 });
 test('fichas e resultados preservam feedback de abertura acessível',()=>{
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
