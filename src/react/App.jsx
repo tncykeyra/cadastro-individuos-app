@@ -189,6 +189,8 @@ export default function App() {
   const [accessBlocked, setAccessBlocked] = useState(false);
   const [records, setRecords] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [selectedLoading, setSelectedLoading] = useState(false);
+  const detailRequestRef = useRef(0);
   const [search, setSearch] = useState('');
   const [stats, setStats] = useState({ people: null, cpf: null, vehicles: null, warrants: null });
   const [authorizedUsers, setAuthorizedUsers] = useState([]);
@@ -385,35 +387,47 @@ export default function App() {
   }, [session, activeCity, page, search, loadDashboard, loadRecords]);
 
   const openDetail = async (id) => {
-    setBusy(true);
+    const requestId = ++detailRequestRef.current;
+    const kind = page === 'people' ? 'people' : 'vehicles';
+    const preview = records.find(record => String(record.id) === String(id));
+    if (!preview || !activeCity?.id) return;
+    // Mostra a ficha provisória imediatamente com identificação e capa já hidratadas na lista.
+    setSelected({ kind, data: preview, photos: preview.photo_url ? [{ photo_path: preview.photo_path, url: preview.photo_url, is_cover: true }] : [], provisional: true });
+    setSelectedLoading(true);
     setError('');
+    setBusy(false);
     try {
-      const kind = page === 'people' ? 'people' : 'vehicles';
       const columns = kind === 'people'
         ? 'id,full_name,cpf_digits,rg,registration,alias,birthday,address_primary,address_secondary,additional_addresses,notes,occurrence_notes,occurrence_reference,created_at,photo_path,photo_paths,photo_position'
         : 'id,plate,make,model,color,notes,created_at,photo_path,photo_paths,photo_position';
-      const result = await supabase.from(kind).select(columns).eq('id', id).eq('city_id', activeCity.id).is('archived_at', null).single();
-      if (result.error) throw result.error;
-      const gallery = await supabase.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity', kind).eq('entity_id', id).order('created_at', { ascending: true });
-      let sources = gallery.error ? [] : (gallery.data || []);
+      const [detailResult, galleryResult] = await Promise.all([
+        supabase.from(kind).select(columns).eq('id', id).eq('city_id', activeCity.id).is('archived_at', null).single(),
+        supabase.from('record_photos').select('id,photo_path,is_cover,crop_position,created_at').eq('entity', kind).eq('entity_id', id).order('created_at', { ascending: true }),
+      ]);
+      if (requestId !== detailRequestRef.current) return;
+      if (detailResult.error) throw detailResult.error;
+      let sources = galleryResult.error ? [] : (galleryResult.data || []);
       if (!sources.length) {
         const legacyTable = kind === 'people' ? 'person_photos' : 'vehicle_photos';
         const foreignKey = kind === 'people' ? 'person_id' : 'vehicle_id';
         const legacy = await supabase.from(legacyTable).select('id,photo_path,is_cover,crop_position,created_at').eq(foreignKey, id).order('created_at', { ascending: true });
         if (!legacy.error) sources = legacy.data || [];
       }
-      if (Array.isArray(result.data.photo_paths)) sources.push(...result.data.photo_paths.map((photoPath) => ({ photo_path: photoPath })));
-      if (result.data.photo_path) sources.push({ photo_path: result.data.photo_path, is_cover: true, crop_position: result.data.photo_position });
-      const unique = [...new Map(sources.filter((photo) => photo && photo.photo_path).map((photo) => [String(photo.photo_path), photo])).values()];
-      const photos = await Promise.all(unique.map(async (photo) => { const url = await resolvePhoto(photo.photo_path); return { ...photo, url }; }));
-      const usable = photos.filter((photo) => photo.url);
-      const coverPath = String(result.data.photo_path || '');
+      if (Array.isArray(detailResult.data.photo_paths)) sources.push(...detailResult.data.photo_paths.map(photoPath => ({ photo_path: photoPath })));
+      if (detailResult.data.photo_path) sources.push({ photo_path: detailResult.data.photo_path, is_cover: true, crop_position: detailResult.data.photo_position });
+      const unique = [...new Map(sources.filter(photo => photo?.photo_path).map(photo => [String(photo.photo_path), photo])).values()];
+      const photos = await Promise.all(unique.map(async photo => ({ ...photo, url: await resolvePhoto(photo.photo_path) })));
+      if (requestId !== detailRequestRef.current) return;
+      const usable = photos.filter(photo => photo.url);
+      const coverPath = String(detailResult.data.photo_path || '');
       usable.sort((a, b) => Number((String(b.photo_path) === coverPath) || b.is_cover) - Number((String(a.photo_path) === coverPath) || a.is_cover));
-      setSelected({ kind, data: result.data, photos: usable });
+      setSelected({ kind, data: detailResult.data, photos: usable });
     } catch (detailError) {
+      if (requestId !== detailRequestRef.current) return;
       setError(cleanError(detailError));
+      setSelected(current => current ? { ...current, detailError: cleanError(detailError) } : current);
     } finally {
-      setBusy(false);
+      if (requestId === detailRequestRef.current) setSelectedLoading(false);
     }
   };
 
@@ -591,7 +605,7 @@ export default function App() {
 
           {(page === 'people' || page === 'vehicles') && !selected && <section className="react-panel"><div className="react-list-heading"><div><span className="react-eyebrow">PESQUISA</span><h2>{page === 'people' ? 'Localizar indivíduo' : 'Localizar veículo'}</h2></div><span className="react-count">{number(records.length)} resultado(s)</span></div><div className="react-search-wrap"><DashboardIcon name="search" /><input className="react-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={page === 'people' ? 'Nome, CPF, RG ou matrícula' : 'Placa, marca, modelo ou cor'} aria-label="Pesquisar registros" /></div><p className="react-helper">A pesquisa respeita a cidade ativa e as regras de acesso do banco.</p>{busy && <LoadingState variant="inline" title="Consultando registros" message="" />}{!busy && records.length === 0 && <EmptyState title="Nenhum registro encontrado" detail="Confira os termos da pesquisa ou tente novamente." />}{records.length > 0 && <div className="react-record-list">{records.map((record) => <Button className="react-record-row" key={record.id} onClick={() => void openDetail(record.id)}><span className="react-record-avatar">{record.photo_url ? <img src={record.photo_url} alt="" loading="lazy" decoding="async" /> : <DashboardIcon name={page === 'people' ? 'people' : 'vehicle'} />}</span><span className="react-record-copy"><strong>{page === 'people' ? record.full_name : record.plate}</strong><small>{page === 'people' ? ['CPF: ' + (record.cpf_digits || '—'), 'RG: ' + (record.rg || '—')].join(' · ') : [record.make, record.model, record.color].filter(Boolean).join(' · ') || 'Dados complementares não informados'}</small></span><span className="react-record-arrow"><DashboardIcon name="arrow" /></span></Button>)}</div>}</section>}
 
-          {selected && <section className="react-panel react-detail"><Button className="react-back" onClick={() => setSelected(null)}><DashboardIcon name="arrow" /> Voltar à lista</Button><span className="react-eyebrow">CONSULTA INDIVIDUAL</span><h2>{selected.kind === 'people' ? selected.data.full_name : selected.data.plate}</h2>{selected.photos?.length > 0 && <div className="react-detail-gallery">{selected.photos.map((photo, index) => <a key={photo.id || photo.photo_path || index} href={photo.url} target="_blank" rel="noopener noreferrer"><img src={photo.url} alt={"Fotografia " + (index + 1)} loading={index === 0 ? "eager" : "lazy"} /><small>{photo.is_cover ? "Foto principal" : "Fotografia " + (index + 1)}</small></a>)}</div>}<div className="react-detail-grid">{Object.entries(selected.data).filter(([key, value]) => !['id', 'created_at'].includes(key) && value !== null && value !== '').map(([key, value]) => <div className="react-detail-field" key={key}><small>{({ full_name: 'Nome completo', cpf_digits: 'CPF', rg: 'RG', registration: 'Matrícula', alias: 'Apelido / vulgo', birthday: 'Nascimento', address_primary: 'Endereço principal', address_secondary: 'Endereço secundário', occurrence_notes: 'Crimes / anotações de ocorrência', occurrence_reference: 'Referência da ocorrência', notes: 'Anotações', plate: 'Placa', make: 'Marca', model: 'Modelo', color: 'Cor' })[key] || key}</small><strong>{key === 'birthday' ? date(value) : String(value)}</strong></div>)}</div><small className="react-detail-date">Cadastro criado em {selected.data.created_at ? new Date(selected.data.created_at).toLocaleString('pt-BR') : '—'}</small></section>}
+          {selected && <section className="react-panel react-detail" aria-busy={selectedLoading}><Button className="react-back" onClick={() => { detailRequestRef.current += 1; setSelectedLoading(false); setSelected(null); }}><DashboardIcon name="arrow" /> Voltar à lista</Button><span className="react-eyebrow">CONSULTA INDIVIDUAL</span><h2>{selected.kind === 'people' ? selected.data.full_name : selected.data.plate}</h2>{selected.photos?.length > 0 && <div className="react-detail-gallery">{selected.photos.map((photo, index) => <a key={photo.id || photo.photo_path || index} href={photo.url} target="_blank" rel="noopener noreferrer"><img src={photo.url} alt={"Fotografia " + (index + 1)} loading={index === 0 ? "eager" : "lazy"} /><small>{photo.is_cover ? "Foto principal" : "Fotografia " + (index + 1)}</small></a>)}</div>}{selectedLoading && <LoadingState variant="inline" title={selected.kind === 'people' ? 'Carregando ficha do indivíduo' : 'Carregando ficha do veículo'} message="Identificação e foto inicial já disponíveis. Buscando os demais dados." skeleton />} {selected.detailError && <div className="react-error" role="alert">{selected.detailError} <Button type="button" variant="secondary" onClick={() => void openDetail(selected.data.id)}>Tentar novamente</Button></div>}<div className="react-detail-grid">{Object.entries(selected.data).filter(([key, value]) => !['id', 'created_at'].includes(key) && value !== null && value !== '').map(([key, value]) => <div className="react-detail-field" key={key}><small>{({ full_name: 'Nome completo', cpf_digits: 'CPF', rg: 'RG', registration: 'Matrícula', alias: 'Apelido / vulgo', birthday: 'Nascimento', address_primary: 'Endereço principal', address_secondary: 'Endereço secundário', occurrence_notes: 'Crimes / anotações de ocorrência', occurrence_reference: 'Referência da ocorrência', notes: 'Anotações', plate: 'Placa', make: 'Marca', model: 'Modelo', color: 'Cor' })[key] || key}</small><strong>{key === 'birthday' ? date(value) : String(value)}</strong></div>)}</div><small className="react-detail-date">Cadastro criado em {selected.data.created_at ? new Date(selected.data.created_at).toLocaleString('pt-BR') : '—'}</small></section>}
           {!['vehicleInterest', 'fiscalization'].includes(page) && <p className="react-readonly-note">Etapa de consulta: esta interface não cria, edita, arquiva nem exclui registros.</p>}
         </section>
       </main>
