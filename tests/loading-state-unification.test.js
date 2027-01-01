@@ -66,6 +66,17 @@ test('abertura de ficha usa a identidade única do LoadingState sem prévia gen�
  assert.match(sources['src/react/ui/LoadingState.jsx'],/app-loading-state__track/);
  assert.match(sources['src/react/ui/LoadingState.jsx'],/Cadastro Criminal/);
 });
+test('cards legados exibem spinner antes da URL e removem em foto ausente ou erro',()=>{
+ const main=sources['src/main.js'];
+ assert.match(main,/function cardPhotoPending\\(label,portrait=false\\)/);
+ assert.match(main,/p\\.photo_path\\|\\|Number\\(p\\.photo_count\\|\\|0\\)>0\\?cardPhotoPending/);
+ assert.match(main,/v\\.photo_path\\|\\|Number\\(v\\.photo_count\\|\\|0\\)>0\\?cardPhotoPending/);
+ assert.match(main,/renderCards\\(selected,false\\);[\\s\\S]*?const coverPromise=/);
+ assert.match(main,/if\\(complete\\)record\\.photoHydrationComplete=true/);
+ assert.match(main,/!p\\.photoHydrationComplete/);
+ assert.match(main,/!v\\.photoHydrationComplete/);
+ assert.match(main,/renderCards\\(selected,true\\);[\\s\\S]*?catch\\(error\\)/);
+});
 test('spinner da foto aparece somente durante carregamento e sai em load ou erro',()=>{
  const cards=sources['src/react/RecordsList.jsx'];
  const global=sources['src/react/GlobalSearch.jsx'];
