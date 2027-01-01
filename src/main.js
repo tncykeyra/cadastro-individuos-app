@@ -4105,13 +4105,13 @@ async function openRecordFromUI(kind,id,options={}){
   const entity=kind==='people'?'people':'vehicles',key=String(state.activeCityId||'')+':'+entity+':'+String(id||'');
   if(!id)return;
   if(recordOpenPromises.has(key))return recordOpenPromises.get(key);
-  const element=options.element||null;
-  if(element){element.classList.add('is-opening');element.setAttribute('aria-busy','true');element.setAttribute('aria-label',(entity==='people'?'Abrindo ficha do indivíduo ':'Abrindo ficha do veículo ')+String(element.getAttribute('aria-label')||''));}
+  const element=options.element||null,originalLabel=element?.getAttribute('aria-label');
+  if(element){element.classList.add('is-opening');element.setAttribute('aria-busy','true');element.setAttribute('aria-label',(entity==='people'?'Abrindo ficha do indivíduo':'Abrindo ficha do veículo')+(originalLabel?': '+originalLabel:''));}
   const task=(async()=>{
     try{
       if(entity==='people')return await openPerson(id,Boolean(options.restoring),options.saveView!==false,Boolean(options.popup),options.seedRecord||null);
       return await openVehicle(id,Boolean(options.restoring),options.seedRecord||null);
-    }finally{recordOpenPromises.delete(key);if(element?.isConnected){element.classList.remove('is-opening');element.setAttribute('aria-busy','false')}}
+    }finally{recordOpenPromises.delete(key);if(element?.isConnected){element.classList.remove('is-opening');element.setAttribute('aria-busy','false');if(originalLabel)element.setAttribute('aria-label',originalLabel)}}
   })();
   recordOpenPromises.set(key,task);
   return task;
