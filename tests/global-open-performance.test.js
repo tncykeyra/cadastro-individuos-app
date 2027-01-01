@@ -10,8 +10,8 @@ const [main, globalSearch] = await Promise.all([
 test('abertura global encaminha os dados já hidratados e a miniatura ao fluxo de indivíduo e veículo', () => {
   assert.match(globalSearch, /onOpenPerson\?\.\(item\.id, item\)/);
   assert.match(globalSearch, /onOpenVehicle\?\.\(item\.id, item\)/);
-  assert.match(main, /onOpenPerson:\(id,record\)=>\{void openPerson\(id,false,true,false,record\)\}/);
-  assert.match(main, /onOpenVehicle:\(id,record\)=>\{void openVehicle\(id,false,record\)\}/);
+  assert.match(main, /onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id/);
+  assert.match(main, /onOpenVehicle:\(id,record\)=>\{void openRecordFromUI\('vehicles',id/);
 });
 
 test('a pesquisa global apresenta imediatamente a foto e a identificação sem chamar o carregador global de workspace', () => {
