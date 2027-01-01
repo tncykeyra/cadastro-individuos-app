@@ -39,8 +39,8 @@
 
 /* Indicador temporário de miniatura: some quando a imagem carrega ou falha. */
 .react-record-card-media,.global-search-result-photo{position:relative;overflow:hidden}
-.record-photo-loading-indicator{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:1;transition:opacity .16s ease}
-.record-photo-loading-indicator i{display:block;width:22px;height:22px;border:2px solid color-mix(in srgb,var(--brand,#50595e) 24%,transparent);border-top-color:var(--brand,#50595e);border-radius:50%;animation:app-loading-state-spin .72s linear infinite;background:color-mix(in srgb,var(--surface,#fff) 78%,transparent)}
+.record-photo-loading-indicator{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;opacity:1;transition:opacity .16s ease;background:color-mix(in srgb,var(--surface,#fff) 24%,transparent)}
+.record-photo-loading-indicator i{display:block;width:27px;height:27px;border:3px solid color-mix(in srgb,var(--brand,#50595e) 28%,#fff);border-top-color:var(--brand-dark,#30383c);border-right-color:var(--brand-dark,#30383c);border-radius:50%;animation:app-loading-state-spin .72s linear infinite;background:var(--surface,#fff);box-shadow:0 1px 7px #0005}
 .global-search-result-photo .record-photo-loading-indicator i{width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){.record-photo-loading-indicator i{animation:none!important;opacity:.72}.record-photo-loading-indicator{transition:none}}
 
