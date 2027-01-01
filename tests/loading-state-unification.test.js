@@ -30,6 +30,12 @@ test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profi
  assert.match(sources['src/react/App.jsx'],/Carregando ficha do indivíduo/);
  assert.match(sources['src/react/App.jsx'],/Carregando ficha do veículo/);
  assert.match(sources['src/react/App.jsx'],/setSelected\(\{ kind, data: preview/);
+ assert.match(sources['src/react/App.jsx'],/openDetail\(record\.id, page, record\)/,'O clique na lista deve passar o registro completo como prévia');
+ assert.match(sources['src/react/App.jsx'],/variant="section" className="record-detail-loading"/);
+ assert.match(sources['src/react/App.jsx'],/photoUrl: selected\.photos\?\.\[0\]\?\.url \|\| selected\.data\.photo_url/);
+ assert.match(sources['src/react/ui/LoadingState.jsx'],/preview\.photoUrl/);
+ assert.match(sources['src/react/ui/LoadingState.jsx'],/preview\.title/);
+ assert.match(sources['src/react/ui/loading-state.css'],/\.record-detail-loading \.app-loading-state__preview/);
  assert.match(sources['src/react/App.jsx'],/Promise\.all\(\[\s*supabase\.from\(kind\)/);
  assert.match(sources['src/react/App.jsx'],/detailRequestRef\.current/);
  assert.match(sources['src/react/App.jsx'],/Tentar novamente/);
