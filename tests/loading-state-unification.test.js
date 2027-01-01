@@ -26,7 +26,7 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
 test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profissional',()=>{
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
  assert.match(sources['src/react/GlobalSearch.jsx'],/aria-busy=\{opening\}/);
- assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="inline"/);
+ assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="section" className="record-detail-loading"/);
  assert.match(sources['src/react/App.jsx'],/Carregando ficha do indivíduo/);
  assert.match(sources['src/react/App.jsx'],/Carregando ficha do veículo/);
  assert.match(sources['src/react/App.jsx'],/setSelected\(\{ kind, data: preview/);
