@@ -159,13 +159,16 @@ function getInitials(value) { return String(value || '').trim().split(/\s+/).fil
 
 function ResultItem({ item, onSelect }) {
   const [opening, setOpening] = React.useState(false);
+  const [photoLoaded, setPhotoLoaded] = React.useState(false);
+  const [photoFailed, setPhotoFailed] = React.useState(false);
   const person = item.kind === 'person';
+  const photoLoading = Boolean(item.photo_url && !photoLoaded && !photoFailed);
   const title = person ? (item.full_name || 'Indivíduo sem nome') : (item.plate || 'Veículo sem placa');
   const detail = person
     ? [item.alias && 'Apelido: ' + item.alias, item.cpf_digits && 'CPF: ' + item.cpf_digits, item.rg && 'RG: ' + item.rg, item.address_primary].filter(Boolean).slice(0, 2).join(' · ')
     : [item.make, item.model, item.color].filter(Boolean).join(' · ');
   return <button type="button" className={'global-search-result record-open-trigger' + (opening ? ' is-opening' : '')} aria-label={'Abrir ficha de ' + title} aria-busy={opening} onClick={async () => { if (opening) return; setOpening(true); try { await onSelect(item); } finally { setOpening(false); } }}>
-    <span className="global-search-result-photo" aria-hidden="true"><span className="global-search-result-photo-fallback">{person ? getInitials(title) : '▱'}</span>{item.photo_url && <img src={item.photo_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} />}</span>
+    <span className="global-search-result-photo" aria-hidden="true" aria-busy={photoLoading}><span className="global-search-result-photo-fallback">{person ? getInitials(title) : '▱'}</span>{photoLoading && <span className="record-photo-loading-indicator"><i /></span>}{item.photo_url && <img src={item.photo_url} alt="" loading="lazy" decoding="async" onLoad={() => { setPhotoLoaded(true); setPhotoFailed(false); }} onError={event => { setPhotoFailed(true); event.currentTarget.style.display = 'none'; }} />}</span>
     <span className="global-search-result-copy"><strong>{title}</strong><small>{detail || (person ? 'Cadastro de indivíduo' : 'Cadastro de veículo')}</small></span>
     <span className="global-search-result-type">{item.city_name || item.city || (person ? 'Indivíduo' : 'Veículo')}</span>
   </button>;
