@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const files=['src/react/ui/LoadingState.jsx','src/react/ui/loading-state.css','src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx','src/react/ui/Button.jsx','src/main.js','src/react/RecordsList.jsx','src/react/PersonDetail.jsx','src/react/VehicleDetail.jsx','src/bnmp-search.js'];
+const files=['src/main.js','src/react/ui-system.css','src/react/ui/LoadingState.jsx','src/react/ui/loading-state.css','src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx','src/react/ui/Button.jsx','src/main.js','src/react/RecordsList.jsx','src/react/PersonDetail.jsx','src/react/VehicleDetail.jsx','src/bnmp-search.js'];
 const sources=Object.fromEntries(await Promise.all(files.map(async path=>[path,await readFile(new URL('../'+path,import.meta.url),'utf8')])));
 test('telas React usam o mesmo componente profissional para estados de espera',()=>{
  for(const path of ['src/react/App.jsx','src/react/CityDashboard.jsx','src/react/GlobalSearch.jsx']){
@@ -23,6 +23,21 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
  assert.doesNotMatch(sources['src/bnmp-search.js'],/<span class="bnmp-portal-spinner"/);
 });
+test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consulta',()=>{
+ const main=sources['src/main.js'];
+ assert.match(main,/onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id,\{seedRecord:record\}\)\}/);
+ assert.match(main,/onOpenVehicle:\(id,record\)=>\{void openRecordFromUI\('vehicles',id,\{seedRecord:record\}\)\}/);
+ assert.match(main,/function renderRecordOpeningShell\(kind,record\)/);
+ assert.match(main,/photos=Array\.isArray\(record\?\.photos\)\?record\.photos:\[\]/);
+ assert.match(main,/cover=photos\.find\(photo=>photo\?\.is_cover&&photo\?\.url\)\|\|photos\.find\(photo=>photo\?\.url\)/);
+ assert.match(main,/photoUrl=cover\?\.url\|\|record\?\.photo_url/);
+ assert.match(main,/record\?\.full_name\|\|record\?\.name/);
+ assert.match(main,/record-opening-professional/);
+ assert.match(main,/app-loading-state__preview/);
+ assert.match(main,/Preparando ficha do /);
+ assert.match(sources['src/react/ui-system.css'],/\.record-opening-professional \.app-loading-state__preview/);
+});
+
 test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profissional',()=>{
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
  assert.match(sources['src/react/GlobalSearch.jsx'],/aria-busy=\{opening\}/);
