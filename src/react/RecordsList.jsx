@@ -104,15 +104,16 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoLoaded, onP
   const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
   const cover = record.photos?.find(photo => photo.is_cover && photo.url) || record.photos?.find(photo => photo.url);
+  const photoLoading = Boolean(cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
   const initials = String(title).trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase('pt-BR') || '•';
   const metadata = isPerson
     ? [record.alias ? 'Vulgo: ' + record.alias : null, record.rg ? 'RG: ' + record.rg : null].filter(Boolean)
     : [record.make, record.model, record.color].filter(Boolean);
   return (
     <button ref={cardRef} className={'react-record-card record-open-trigger ' + (isPerson ? 'is-person person-card' : 'is-vehicle') + (isOpening ? ' is-opening' : '')} type="button" onClick={async () => { if (isOpening) return; setIsOpening(true); try { await onOpen(record.id, entity); } finally { setIsOpening(false); } }} aria-label={'Abrir ficha de ' + title} aria-busy={isOpening}>
-      <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')}>
+      <span className={'react-record-card-media ' + (isPerson ? 'avatar' : '')} aria-busy={photoLoading}>
         {cover?.url
-          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={event => { setLoadedPhotoUrl(cover.url); setFailedPhotoUrl(''); onPhotoLoaded?.(record, entity, cover.photo_path, event.currentTarget); }} onError={() => { setFailedPhotoUrl(cover.url); if (photoRetryCount < 1 && !String(cover.url).startsWith('blob:')) { setPhotoRetryCount(count => count + 1); onPhotoRetry?.(record, entity, cover.url); } }} />{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
+          ? <><img src={cover.url} data-cache-photo-path={cover.photo_path || ''} alt={isPerson ? 'Foto de ' + title : 'Foto do veículo'} style={getRecordPhotoStyle(cover, record, isPerson)} decoding="async" loading={isNearViewport ? "eager" : "lazy"} fetchPriority={isNearViewport ? "high" : "auto"} onLoad={event => { setLoadedPhotoUrl(cover.url); setFailedPhotoUrl(''); onPhotoLoaded?.(record, entity, cover.photo_path, event.currentTarget); }} onError={() => { setFailedPhotoUrl(cover.url); if (photoRetryCount < 1 && !String(cover.url).startsWith('blob:')) { setPhotoRetryCount(count => count + 1); onPhotoRetry?.(record, entity, cover.url); } }} />{photoLoading && <span className="record-photo-loading-indicator" aria-hidden="true"><i /></span>}{failedPhotoUrl === cover.url && <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? '♙' : '⌑'}</span>}</>
            : <span className="react-record-photo-fallback" aria-hidden="true">{isPerson ? initials : '⌑'}</span>}
       </span>
       <span className="react-record-card-copy">
