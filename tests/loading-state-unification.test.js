@@ -29,6 +29,18 @@ test('fichas e resultados preservam feedback de abertura acessível',()=>{
  assert.match(sources['src/react/PersonDetail.jsx'],/loading=/);
  assert.match(sources['src/react/VehicleDetail.jsx'],/loading=/);
 });
+test('cards e miniaturas nunca exibem spinner sobre a foto',()=>{
+ const cards=sources['src/react/RecordsList.jsx'];
+ const global=sources['src/react/GlobalSearch.jsx'];
+ const css=sources['src/react/ui/loading-state.css'];
+ assert.doesNotMatch(cards,/react-record-photo-loader|photoPending/);
+ assert.doesNotMatch(css,/react-record-photo-loader/);
+ assert.match(cards,/<img src=\{cover\.url\}/);
+ assert.match(cards,/react-record-photo-fallback/);
+ assert.match(global,/global-search-result-photo-fallback/);
+ assert.match(global,/<img src=\{item\.photo_url\}/);
+ assert.doesNotMatch(global,/spinner|loader.*photo|photo.*loader/i);
+});
 test('padrão único respeita movimento reduzido, tema escuro e contextos',()=>{
  const css=sources['src/react/ui/loading-state.css'];
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
