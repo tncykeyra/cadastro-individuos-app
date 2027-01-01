@@ -16,3 +16,20 @@ test('estado sem registros retorna contadores vazios',()=>{
  const result=calculateCadastroQuality([],[]);
  assert.equal(result.total,0);assert.equal(result.complete,false);assert.deepEqual(result.counts,{noPhoto:0,noAddress:0,missingEssential:0,duplicates:0,stale:0});
 });
+
+test('consulta qualidade em páginas completas acima do limite padrão do PostgREST', async()=>{
+ const {fetchCadastroQualityRows}=await import('../src/react/cadastro-quality.js');
+ const all=Array.from({length:3512},(_,i)=>({id:String(i+1),full_name:'Pessoa '+i}));
+ const ranges=[];
+ const client={from(entity){assert.equal(entity,'people');return {select(){return this},is(){return this},eq(){return this},order(){return this},range(from,to){ranges.push([from,to]);const data=all.slice(from,to+1);return Promise.resolve({data,error:null})}}}};
+ const result=await fetchCadastroQualityRows(client,'people','city-1',{pageSize:750,maxRows:50000});
+ assert.equal(result.rows.length,3512);
+ assert.equal(result.truncated,false);
+ assert.deepEqual(ranges,[[0,749],[750,1499],[1500,2249],[2250,2999],[3000,3749]]);
+});
+test('limite de segurança é sinalizado sem ocultar que há mais registros',async()=>{
+ const {fetchCadastroQualityRows}=await import('../src/react/cadastro-quality.js');
+ const client={from(){return {select(){return this},is(){return this},eq(){return this},order(){return this},range(from,to){return Promise.resolve({data:Array.from({length:to-from+1},(_,i)=>({id:String(from+i)})),error:null})}}}};
+ const result=await fetchCadastroQualityRows(client,'vehicles','city-1',{pageSize:10,maxRows:20});
+ assert.equal(result.rows.length,20);assert.equal(result.truncated,true);
+});
