@@ -24,7 +24,7 @@ test('timeout e falha oferecem retry sem remover sessão ou dados locais',()=>{
 });
 test('transições internas reutilizam o mesmo componente de carregamento',()=>{
  assert.match(main,/function loadingPage\([\s\S]*?app-loading-inline/);
- assert.match(main,/class="app-loading-card"/);
+ assert.match(main,/class="app-loading-card(?:\s|")/);
  assert.match(styles,/\.app-loading-screen/);
  assert.match(styles,/\.app-loading-inline/);
 });
