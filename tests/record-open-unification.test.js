@@ -28,7 +28,7 @@ test('pendências de qualidade abrem a ficha específica, não somente a lista',
  assert.match(main,/\['people','vehicles'\]\.includes\(page\)&&teamPage\)\{await openRecordFromUI\(page,teamPage\)/);
 });
 test('a ficha provisória usa foto/identificação e animação respeita movimento reduzido',()=>{
- assert.match(main,/function renderRecordOpeningShell\(kind,record\)/);
+ assert.match(main,/function renderRecordOpeningShell\(kind,record,popup=false\)/);
  assert.match(main,/aria-busy="true"/);
  assert.match(styles,/\.record-opening-photo img/);
  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
