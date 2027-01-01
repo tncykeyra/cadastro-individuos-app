@@ -24,14 +24,14 @@ test('timeout e falha oferecem retry sem remover sessão ou dados locais',()=>{
  assert.match(main,/location\.reload\(\)/);
 });
 test('transições internas reutilizam o mesmo componente de carregamento',()=>{
- assert.match(main,/function loadingPage\([\s\S]*?app-loading-inline/);
- assert.match(main,/class="app-loading-card(?:\s|")/);
+ assert.match(main,/function loadingPage\([\s\S]*?app-loading-state--section/);
+ assert.match(main,/class="app-loading-state__card(?:\s|")/);
  assert.match(styles,/\.app-loading-screen/);
- assert.match(styles,/\.app-loading-inline/);
+ assert.match(shared,/\.app-loading-state--section/);
 });
 test('movimento reduzido é respeitado e o progresso não inventa percentuais',()=>{
  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
- assert.match(styles,/\.app-loading-indicator span/);
+ assert.match(styles,/\.app-loading-state__track i/);
  assert.doesNotMatch(html,/[0-9]{1,3}%/);
 });
 test('manifesto mantém nome, ícone e cores coerentes com a tela inicial',()=>{
