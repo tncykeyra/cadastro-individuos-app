@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const [html,main,styles,manifest,pkg]=await Promise.all([
+const [html,main,styles,manifest,pkg,shared]=await Promise.all([
  readFile(new URL('../index.html',import.meta.url),'utf8'),
  readFile(new URL('../src/main.js',import.meta.url),'utf8'),
  readFile(new URL('../src/react/ui-system.css',import.meta.url),'utf8'),
  readFile(new URL('../public/manifest.webmanifest',import.meta.url),'utf8'),
- readFile(new URL('../package.json',import.meta.url),'utf8')
+ readFile(new URL('../package.json',import.meta.url),'utf8'),
+ readFile(new URL('../src/react/ui/loading-state.css',import.meta.url),'utf8')
 ]);
 test('tela inicial real usa ícone do app, status acessível e etapas de sessão/cidade',()=>{
  assert.match(html,/id="appLoadingScreen"/);
