@@ -25,7 +25,7 @@ test('controlador global impede acionamento repetido durante a geração do docu
 
 test('abre a ficha individual em diálogo modal sem substituir a tela de origem', () => {
   assert.match(main, /async function openPerson\(id,restoring=false,saveView=true,popup=false,seedRecord=null\)/);
-  assert.match(main, /openRecordFromUI\('people',card\.dataset\.openPerson,\{saveView:false,popup:true,element:card\}\)/);
+  assert.match(main, /openRecordFromUI\('people',card\.dataset\.openPerson,\{saveView:false,popup:true,element:card,seedRecord:captureRecordPreviewFromElement\(card,'people'\)\}\)/);
   assert.match(main, /const root=popup\?\$\('#recordDialog'\):\$\('#mainContent'\)/);
   assert.match(main, /modal:true/);
   assert.match(main, /showTrackedDialog\(root\)/);
