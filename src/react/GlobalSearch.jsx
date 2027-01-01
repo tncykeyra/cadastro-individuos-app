@@ -1,3 +1,4 @@
+import LoadingState from './ui/LoadingState.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { getCachedRecordPages, getPendingMutations } from '../offline.js';
 import './global-search.css';
@@ -315,7 +316,7 @@ export default function GlobalSearch({ client, cityId, userId, visible, mapMode 
       <div className="global-search-hint">Pesquise indivíduos, apelidos, anotações e veículos. {term.length >= 2 && !loading && !error ? resultCount.toLocaleString('pt-BR') + ' resultado(s)' : ''}</div>
       <div className="global-search-results" aria-live="polite">
         {term.length < 2 && <p className="global-search-empty">Digite pelo menos 2 caracteres para pesquisar.</p>}
-        {loading && <p className="global-search-empty">Pesquisando nos cadastros da cidade…</p>}
+        {loading && <LoadingState variant="inline" title="Pesquisando nos cadastros da cidade" message="" />}
         {error && <p className="global-search-error">{error}</p>}
         {!loading && !error && term.length >= 2 && !hasResults && <p className="global-search-empty">Nenhum resultado encontrado nesta cidade.</p>}
         {truncated && <p className="global-search-hint">Exibindo até {MAX_GLOBAL_RESULTS} resultados por categoria. Refine a pesquisa para localizar registros adicionais.</p>}
