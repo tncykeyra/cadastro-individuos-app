@@ -7,7 +7,7 @@ test('abrir veículo em qualquer lista usa o despachante compartilhado e fecha o
  assert.match(main,/await openRecordFromUI\('vehicles',recordId,\{element:ov\}\)/);
 });
 test('abrir indivíduo por nome/CPF usa o despachante compartilhado',()=>{
- assert.match(main,/await openRecordFromUI\('people',card\.dataset\.openPerson,\{saveView:false,popup:true,element:card\}\)/);
+ assert.match(main,/await openRecordFromUI\('people',card\.dataset\.openPerson,\{saveView:false,popup:true,element:card,seedRecord:captureRecordPreviewFromElement\(card,'people'\)\}\)/);
 });
 test('abertura de registro existente não cria novo cadastro',()=>{
  assert.match(main,/async function openRecordFromUI\(kind,id,options=\{\}\)/);
