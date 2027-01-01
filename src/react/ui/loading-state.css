@@ -36,3 +36,6 @@
 @media(prefers-reduced-motion:reduce){.app-loading-screen .app-loading-indicator span,.record-opening-progress::after,.react-loading-inline::before{animation:none!important}}
 :root[data-theme="dark"] .app-loading-screen{background:var(--app-bg,#171b1e);color:var(--text,#f0f2f3)}
 :root[data-theme="dark"] .app-loading-screen .app-loading-card{background:var(--surface,#22282c);border-color:var(--line,#394247)}
+
+.react-record-photo-loader i{border-color:color-mix(in srgb,var(--brand,#50595e) 22%,transparent);border-top-color:var(--brand,#50595e);animation:app-loading-state-spin .7s linear infinite}
+@media(prefers-reduced-motion:reduce){.react-record-photo-loader i{animation:none!important;opacity:.75}}
