@@ -69,8 +69,8 @@ test('abertura de ficha usa a identidade única do LoadingState sem prévia gen�
 test('cards legados exibem spinner antes da URL e removem em foto ausente ou erro',()=>{
  const main=sources['src/main.js'];
  assert.ok(main.includes('function cardPhotoPending(label,portrait=false)'));
- assert.ok(main.includes('!p.photoHydrationComplete&&(p.photo_path||Number(p.photo_count||0)>0?cardPhotoPending'));
- assert.ok(main.includes('!v.photoHydrationComplete&&(v.photo_path||Number(v.photo_count||0)>0?cardPhotoPending'));
+ assert.ok(main.includes('(!p.photoHydrationComplete&&(p.photo_path||Number(p.photo_count||0)>0?cardPhotoPending'));
+ assert.ok(main.includes('(!v.photoHydrationComplete&&(v.photo_path||Number(v.photo_count||0)>0?cardPhotoPending'));
  assert.ok(main.includes('renderCards(selected,false);'));
  assert.ok(main.includes('if(complete)record.photoHydrationComplete=true'));
  assert.ok(main.includes('!p.photoHydrationComplete'));
