@@ -257,3 +257,6 @@ button.button.success,
 @keyframes app-loading-travel{0%{transform:translateX(-120%)}100%{transform:translateX(340%)}}
 @media(prefers-reduced-motion:reduce){.app-loading-screen{transition:none}.app-loading-indicator span{animation:none;width:100%;opacity:.7}}
 @media(prefers-color-scheme:dark){.app-loading-screen{background:#171b1e;color:#f0f2f3}.app-loading-card{background:#22282c;border-color:#394247}.app-loading-brand{color:#f0f2f3}.app-loading-card small{color:#aab4b9}}
+
+.app-loading-inline{min-height:min(70vh,620px);display:grid;place-items:center;padding:22px;background:var(--app-bg,#f5f6f6)}
+.app-loading-inline .app-loading-card{width:min(420px,100%)}
