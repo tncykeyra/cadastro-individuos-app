@@ -5,7 +5,7 @@ test('calcula indicadores de qualidade sem modificar registros',()=>{
  const people=[{id:'p1',full_name:'Ana',cpf_digits:'123',address_primary:'Rua A',photo_path:'drive/a',updated_at:'2026-12-01'},{id:'p2',full_name:'',cpf_digits:'',address_primary:'',updated_at:'2024-01-01'}];
  const vehicles=[{id:'v1',plate:'ABC1234',make:'Fiat',address:'Rua B',updated_at:'2026-11-01'}];
  const before=JSON.stringify([people,vehicles]);const result=calculateCadastroQuality(people,vehicles,Date.parse('2026-12-31'));
- assert.equal(result.total,3);assert.equal(result.counts.noPhoto,2);assert.equal(result.counts.noAddress,0);assert.equal(result.counts.missingEssential,1);assert.equal(result.counts.stale,1);assert.equal(JSON.stringify([people,vehicles]),before);
+ assert.equal(result.total,3);assert.equal(result.counts.noPhoto,2);assert.equal(result.counts.noAddress,1);assert.equal(result.counts.missingEssential,1);assert.equal(result.counts.stale,1);assert.equal(JSON.stringify([people,vehicles]),before);
 });
 test('identifica duplicidade provável e filtra pendência',()=>{
  const people=[{id:'a',full_name:'José Silva',cpf_digits:'123.456'},{id:'b',full_name:'Jose Silva',cpf_digits:'123456'}];
@@ -37,14 +37,14 @@ test('limite de segurança é sinalizado sem ocultar que há mais registros',asy
 test('consulta usa somente colunas existentes no schema real e pagina 3.512 indivíduos',async()=>{
  const people=Array.from({length:3512},(_,i)=>({id:String(i+1),full_name:'Pessoa '+i,cpf_digits:'',rg:'',address_primary:'',photo_path:null,created_at:'2026-01-01',updated_at:'2026-01-01'}));
  const ranges=[];
- const client={from(entity){return {select(columns){assert.equal(entity,'people');assert.equal(columns,'id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at');return this},is(column,value){assert.equal(column,'archived_at');assert.equal(value,null);return this},eq(column,value){assert.equal(column,'city_id');assert.equal(value,'city-lencois');return this},order(column){assert.equal(column,'id');return this},range(from,to){ranges.push([from,to]);return Promise.resolve({data:people.slice(from,to+1),error:null})}}}};
+ const client={from(entity){return {select(columns){if(entity==='people')assert.equal(columns,'id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at');else assert.equal(columns,'id,plate,make,model,photo_path,created_at,updated_at');return this},is(column,value){assert.equal(column,'archived_at');assert.equal(value,null);return this},eq(column,value){assert.equal(column,'city_id');assert.equal(value,'city-lencois');return this},order(column){assert.equal(column,'id');return this},range(from,to){if(entity==='vehicles')return Promise.resolve({data:[],error:null});ranges.push([from,to]);return Promise.resolve({data:people.slice(from,to+1),error:null})}}}};
  const result=await fetchCadastroQualitySources(client,'city-lencois',{pageSize:750,maxRows:50000});
  assert.equal(result.people.rows.length,3512);assert.equal(result.partial,false);
  assert.deepEqual(ranges,[[0,749],[750,1499],[1500,2249],[2250,2999],[3000,3749]]);
 });
 test('erro de coluna inexistente na fonte veículos não derruba indivíduos',async()=>{
  let vehicleAttempts=0;
- const client={from(entity){return {select(columns){if(entity==='vehicles'){vehicleAttempts++;assert.equal(columns,'id,plate,make,model,photo_path,created_at,updated_at');assert.equal(columns.includes('address'),false)}return this},is(){return this},eq(){return this},order(){return this},range(){if(entity==='vehicles')return Promise.reject(Object.assign(new Error('column vehicles.address does not exist'),{code:'42703'}));return Promise.resolve({data:[{id:'p1',full_name:'Pessoa',cpf_digits:'',rg:'',address_primary:'Rua',photo_path:null}],error:null})}}}};
+ const client={from(entity){return {select(columns){if(entity==='vehicles'){vehicleAttempts++;assert.equal(columns,'id,plate,make,model,photo_path,created_at,updated_at');assert.equal(columns.includes('address'),false)}return this},is(){return this},eq(){return this},order(){return this},range(){if(entity==='vehicles')return Promise.reject(Object.assign(new Error('simulated source error'),{code:'42703'}));return Promise.resolve({data:[{id:'p1',full_name:'Pessoa',cpf_digits:'',rg:'',address_primary:'Rua',photo_path:null}],error:null})}}}};
  const result=await fetchCadastroQualitySources(client,'city-1',{pageSize:750,maxRows:50000});
  assert.equal(result.people.rows.length,1);assert.equal(result.vehicles.rows.length,0);assert.equal(result.partial,true);
  assert.equal(result.errors[0].source,'vehicles');assert.equal(result.errors[0].code,'42703');assert.equal(vehicleAttempts,1);
