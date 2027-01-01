@@ -4494,7 +4494,26 @@ async function initializeNativeAuthBridge(){
   const launch=await App.getLaunchUrl();
   if(launch?.url)await handleAuthUrl(launch.url);
 }
-async function initialize(){void openPhotoDb();if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{const native=Capacitor.isNativePlatform();state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,flowType:native?'pkce':'implicit',detectSessionInUrl:!native}});if(native)await initializeNativeAuthBridge();state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});await loadUser(session);if(navigator.onLine)void syncOfflineWork().catch(error=>console.warn('Sincronização offline inicial pendente.',error));setTimeout(()=>void refreshDriveConnectionAlert(),1500)}}
+
+let appBootFinished=false,appBootTimer=null;
+function setAppBootStage(message,hint='Aguarde enquanto validamos seu acesso.'){
+ const screen=document.getElementById('appLoadingScreen');if(!screen||appBootFinished)return;
+ const title=document.getElementById('appLoadingMessage'),detail=document.getElementById('appLoadingHint');
+ if(title)title.textContent=message;if(detail)detail.textContent=hint;
+}
+function finishAppBoot(){
+ if(appBootFinished)return;appBootFinished=true;clearTimeout(appBootTimer);
+ const screen=document.getElementById('appLoadingScreen');if(!screen)return;
+ screen.classList.add('is-leaving');setTimeout(()=>screen.remove(),220);
+}
+function failAppBoot(error){
+ const screen=document.getElementById('appLoadingScreen');if(!screen)return;
+ setAppBootStage('Não foi possível concluir o carregamento','Verifique a conexão e tente novamente. Sua sessão e seus dados locais foram preservados.');
+ const retry=document.getElementById('appLoadingRetry');if(retry)retry.hidden=false;
+ console.error('Falha ao iniciar o Cadastro Criminal.',error);
+}
+
+async function initialize(){setAppBootStage('Preparando seu espaço de trabalho','Inicializando os recursos do aplicativo.');void openPhotoDb();if(!config.url||!config.key){frame('<div class="auth-wrap"><section class="auth-card"><div class="brand-mark auth-mark"><img src="'+appIconUrl+'" alt=""></div><h1>Cadastro Criminal</h1><p class="auth-caption">A interface está pronta para conectar ao banco em nuvem. Para ativar login e dados compartilhados, configure o projeto Supabase e as variáveis de ambiente seguindo o README.</p><div class="notice">Nenhum dado está sendo salvo neste aparelho. A conexão ao banco ainda não foi configurada.</div></section></div>')}else{setAppBootStage('Validando sessão','Verificando sua conta e as credenciais locais.');const native=Capacitor.isNativePlatform();state.client=createClient(config.url,config.key,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true,flowType:native?'pkce':'implicit',detectSessionInUrl:!native}});if(native)await initializeNativeAuthBridge();state.passwordSetup=/#.*type=(invite|recovery)/.test(location.hash);const {data:{session}}=await state.client.auth.getSession();state.session=session;state.client.auth.onAuthStateChange((event,newSession)=>{if(event==='INITIAL_SESSION')return;if(event==='TOKEN_REFRESHED'){if(newSession)state.session=newSession;return}const sameLoadedUser=!!newSession&&newSession.user?.id===state.session?.user?.id&&state.profile?.id===newSession.user.id&&state.cityContextReady;if(event==='SIGNED_IN'&&sameLoadedUser){state.session=newSession;return}if(event==='PASSWORD_RECOVERY')state.passwordSetup=true;setTimeout(()=>loadUser(newSession),0)});setAppBootStage('Carregando cidade e permissões','Validando o acesso aos dados da cidade atribuída.');await loadUser(session);if(navigator.onLine)void syncOfflineWork().catch(error=>console.warn('Sincronização offline inicial pendente.',error));setTimeout(()=>void refreshDriveConnectionAlert(),1500)}finishAppBoot()}
 
 document.addEventListener('click',async event=>{const target=event.target instanceof Element?event.target:null;const button=target?.closest('[data-record-pdf]');if(!button)return;event.preventDefault();event.stopPropagation();if(button.dataset.shareBusy==='true')return;const [entity,id]=String(button.dataset.recordPdf||'').split(':');if(!['people','vehicles'].includes(entity)||!id){toast('Não foi possível identificar o cadastro para compartilhar.');return}const label=button.querySelector('.people-share-button-label')||button.querySelector('span');const originalLabel=label?.textContent||'Compartilhar';const updateProgress=message=>{if(button.isConnected&&label)label.textContent=message};button.dataset.shareBusy='true';button.disabled=true;button.setAttribute('aria-busy','true');updateProgress('Preparando…');try{await generateRecordPdf(entity,id,updateProgress)}finally{if(button.isConnected){button.dataset.shareBusy='false';button.disabled=false;button.removeAttribute('aria-busy');updateProgress(originalLabel)}}},true);
 
@@ -4763,7 +4782,9 @@ if(appUpdateButton&&Capacitor.isNativePlatform()){
 }
 if(Capacitor.isNativePlatform())void loadNativeUpdater().then(({startNativeAppUpdateChecks})=>startNativeAppUpdateChecks()).catch(error=>console.warn('Verificação automática de atualização indisponível.',error));
 
-initialize().catch(error=>{console.error(error);frame('<div class="error-box">Não foi possível iniciar o aplicativo.</div>')});
+initialize().catch(error=>{failAppBoot(error);frame('<div class="error-box">Não foi possível iniciar o aplicativo. <button class="button secondary" type="button" onclick="location.reload()">Tentar novamente</button></div>')});
+document.getElementById('appLoadingRetryButton')?.addEventListener('click',()=>location.reload());
+appBootTimer=setTimeout(()=>{if(!appBootFinished){setAppBootStage('O carregamento está demorando mais que o esperado','A conexão pode estar instável. Tente novamente sem perder seus dados.');const retry=document.getElementById('appLoadingRetry');if(retry)retry.hidden=false}},35000);
 
 
 
