@@ -36,3 +36,10 @@
 @media(prefers-reduced-motion:reduce){.app-loading-screen .app-loading-indicator span,.record-opening-progress::after,.react-loading-inline::before{animation:none!important}}
 :root[data-theme="dark"] .app-loading-screen{background:var(--app-bg,#171b1e);color:var(--text,#f0f2f3)}
 :root[data-theme="dark"] .app-loading-screen .app-loading-card{background:var(--surface,#22282c);border-color:var(--line,#394247)}
+
+/* Indicador temporário de miniatura: some quando a imagem carrega ou falha. */
+.react-record-card-media,.global-search-result-photo{position:relative;overflow:hidden}
+.record-photo-loading-indicator{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:1;transition:opacity .16s ease}
+.record-photo-loading-indicator i{display:block;width:22px;height:22px;border:2px solid color-mix(in srgb,var(--brand,#50595e) 24%,transparent);border-top-color:var(--brand,#50595e);border-radius:50%;animation:app-loading-state-spin .72s linear infinite;background:color-mix(in srgb,var(--surface,#fff) 78%,transparent)}
+.global-search-result-photo .record-photo-loading-indicator i{width:17px;height:17px}
+@media(prefers-reduced-motion:reduce){.record-photo-loading-indicator i{animation:none!important;opacity:.72}.record-photo-loading-indicator{transition:none}}
