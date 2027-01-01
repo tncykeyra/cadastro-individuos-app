@@ -57,7 +57,7 @@ test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consu
  const main=sources['src/main.js'];
  assert.match(main,/onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id,\{seedRecord:record\}\)\}/);
  assert.match(main,/onOpenVehicle:\(id,record\)=>\{void openRecordFromUI\('vehicles',id,\{seedRecord:record\}\)\}/);
- assert.match(main,/function renderRecordOpeningShell\(kind,record\)/);
+ assert.match(main,/function renderRecordOpeningShell\(kind,record,popup=false\)/);
  assert.match(main,/photos=Array\.isArray\(record\?\.photos\)\?record\.photos:\[\]/);
  assert.match(main,/cover=photos\.find\(photo=>photo\?\.is_cover&&photo\?\.url\)\|\|photos\.find\(photo=>photo\?\.url\)/);
  assert.match(main,/photoUrl=cover\?\.url\|\|record\?\.photo_url/);
