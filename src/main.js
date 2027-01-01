@@ -513,7 +513,7 @@ function scheduleMasterActivityRefresh(){
     if(isAdmin()){void refreshEntitySuggestionBadges();void refreshPendingIdentitySuggestionPopup();}
   },60000);
 }
-function captureAppView(){return{page:state.page,selected:state.selected,query:state.query,searchInput:state.searchInput,listPage:state.listPage,letter:state.letter}}
+function captureAppView(){return{page:state.page,selected:null,query:state.query,searchInput:state.searchInput,listPage:state.listPage,letter:state.letter}}
 function pushAppRoute(){state.routeStack.push(captureAppView());history.pushState({cadastroRoute:true},'',location.href)}
 function showTrackedDialog(dialog){if(!dialog||dialog.open)return;if(!state.modalHistory){history.pushState({cadastroModal:true},'',location.href);state.modalHistory=true}dialog.showModal()}
 function openDrawer(){const drawer=$('#drawer'),button=$('#menuToggle'),backdrop=$('#drawerBackdrop');if(!drawer||drawer.hidden)return;if(drawer.classList.contains('open')){closeDrawer();return}history.pushState({cadastroDrawer:true},'',location.href);state.drawerHistory=true;drawer.classList.add('open');if(backdrop)backdrop.hidden=false;button?.setAttribute('aria-expanded','true')}
@@ -594,15 +594,13 @@ function syncGlobalSearch(){
     onAddVehicle:!isReadOnlyViewer()?()=>void showForm('vehicle'):undefined,
     onLoadPhotos:async(entity,records)=>{
       const hydrated=records.map(record=>({...record}));
-      // Reutiliza o carregador completo da galeria: ele consulta record_photos,
-      // tabelas legadas person_photos/vehicle_photos e o cache offline.
-      await galleryPhotosForRecords(entity,hydrated,{coverOnly:true});
+      // A pesquisa precisa apenas da capa: resolver em lote as miniaturas
+      // conhecidas evita consultar galerias completas antes de exibir resultados.
+      const paths=[...new Set(hydrated.map(record=>String(record.photo_path||'').trim()).filter(Boolean))];
+      const urls=paths.length?await galleryCardPhotoUrls(paths):new Map();
       for(const record of hydrated){
-        const cover=(record.photos||[]).find(photo=>photo.is_cover&&photo.url)
-          ||(record.photos||[]).find(photo=>photo.url)
-          ||null;
-        record.photo_url=cover?.url||'';
-        record.photo_position=cover?.crop_position||'50% 25%';
+        record.photo_url=record.photo_path?urls.get(String(record.photo_path))||'':'';
+        record.photo_position=record.photo_position||'50% 25%';
       }
       return hydrated;
     }
