@@ -3146,7 +3146,7 @@ async function renderDashboardReact(forceRefresh=false){
   releaseLegacyPageRoot();
   root.replaceChildren();
   try{
-    const [{createRoot},{default:React},{default:CityDashboard,CityDashboardLoading},{calculateCadastroQuality}]=await Promise.all([import('react-dom/client'),import('react'),import('./react/CityDashboard.jsx'),import('./react/cadastro-quality.js')]);
+    const [{createRoot},{default:React},{default:CityDashboard,CityDashboardLoading},{calculateCadastroQuality,fetchCadastroQualityRows}]=await Promise.all([import('react-dom/client'),import('react'),import('./react/CityDashboard.jsx'),import('./react/cadastro-quality.js')]);
     if(token!==dashboardRenderToken||state.page!=='dashboard'||state.activeCityId!==cityId)return;
     const dashboardCityName=state.cities.find(city=>city.id===cityId)?.name||'Cidade ativa';
     cityDashboardRoot=createRoot(root);
@@ -3160,7 +3160,7 @@ async function renderDashboardReact(forceRefresh=false){
       if(!current())return;
       const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':isReadOnlyViewer()?'Consulta (somente leitura)':'Acesso autorizado';
       cityDashboardRoot.render(React.createElement(CityDashboard,{
-        cityName:dashboardCityName,roleLabel:role,stats,photoStats,qualityData,qualityLoading,qualityError,
+        cityName:dashboardCityName,roleLabel:role,stats,photoStats,qualityData,qualityLoading,qualityError,onQualityRetry:()=>{void renderDashboardReact(true)},
         offlineDownload:getCityOfflineDownloadState(),
         onDownloadOffline:enableCityOfflineDownload,
         onDisableOfflineDownload:disableCityOfflineDownload,
@@ -3181,15 +3181,15 @@ async function renderDashboardReact(forceRefresh=false){
       cityDashboardRoot.render(React.createElement(CityDashboardLoading,{cityName:dashboardCityName}));
     }
     const qualityRequest=Promise.all([
-      state.client.from('people').select('id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at').is('archived_at',null).eq('city_id',cityId).limit(5000),
-      state.client.from('vehicles').select('id,plate,make,model,address,photo_path,created_at,updated_at').is('archived_at',null).eq('city_id',cityId).limit(5000),
+      fetchCadastroQualityRows(state.client,'people',cityId,{pageSize:750,maxRows:50000}),
+      fetchCadastroQualityRows(state.client,'vehicles',cityId,{pageSize:750,maxRows:50000}),
     ]);
     const cacheFresh=cached&&Date.now()-cached.updatedAt<30000;
     if(cacheFresh&&!forceRefresh){
       void qualityRequest.then(([p,v])=>{
         if(!current())return;
-        if(p.error||v.error){qualityLoading=false;qualityError='Não foi possível calcular a qualidade dos cadastros.';}
-        else{qualityData=calculateCadastroQuality(p.data||[],v.data||[]);qualityLoading=false;qualityError='';}
+        if(p.error||v.error){qualityLoading=false;qualityError='Não foi possível consultar os registros de qualidade. Verifique a conexão e tente novamente.';}
+        else{qualityData=calculateCadastroQuality(p.rows||[],v.rows||[]);qualityData.truncated=Boolean(p.truncated||v.truncated);qualityLoading=false;qualityError='';}
         renderContent(cached.stats,cached.identityCount,cached.error||'');
       }).catch(()=>{if(current()){qualityLoading=false;qualityError='Não foi possível calcular a qualidade dos cadastros.';renderContent(cached.stats,cached.identityCount,cached.error||'')}});
       if(stalePhotoStats)void refreshDashboardPhotoStats().then(next=>{
@@ -3205,7 +3205,7 @@ async function renderDashboardReact(forceRefresh=false){
       admin?state.client.from('person_identity_change_proposals').select('id',{count:'exact',head:true}).eq('city_id',cityId).eq('status','pending'):Promise.resolve({count:0,error:null})
     ]);
     if(!current())return;
-    try{const [qualityPeople,qualityVehicles]=await qualityRequest;if(qualityPeople.error||qualityVehicles.error)throw qualityPeople.error||qualityVehicles.error;qualityData=calculateCadastroQuality(qualityPeople.data||[],qualityVehicles.data||[]);qualityLoading=false;qualityError='';}catch(qualityFailure){qualityLoading=false;qualityError='Não foi possível calcular a qualidade dos cadastros. Atualize o painel para tentar novamente.';console.warn('Falha ao calcular qualidade cadastral.',qualityFailure)}
+    try{const [qualityPeople,qualityVehicles]=await qualityRequest;qualityData=calculateCadastroQuality(qualityPeople.rows||[],qualityVehicles.rows||[]);qualityData.truncated=Boolean(qualityPeople.truncated||qualityVehicles.truncated);qualityLoading=false;qualityError='';}catch(qualityFailure){qualityLoading=false;qualityError='Não foi possível consultar todos os registros para a análise de qualidade. Verifique a conexão e tente novamente.';console.warn('Falha ao calcular qualidade cadastral.',qualityFailure)}
     if(admin){state.pendingIdentityCount=identityResult.error?null:Number(identityResult.count||0);nav()}
     const failed=[peopleResult,cpfResult,vehicleResult,warrantResult].find(result=>result.error);
     const stats={people:failed?null:Number(peopleResult.count||0),cpf:failed?null:Number(cpfResult.count||0),vehicles:failed?null:Number(vehicleResult.count||0),warrants:failed?null:Number(warrantResult.data||0)};
