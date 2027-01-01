@@ -55,7 +55,7 @@ test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
 
 test('abertura de ficha usa a identidade única do LoadingState sem prévia genérica',()=>{
  const main=sources['src/main.js'];
- assert.match(main,/function renderRecordOpeningShell\\(kind,record,popup=false\\)/);
+ assert.ok(main.includes('function renderRecordOpeningShell(kind,record,popup=false)'));
  assert.match(main,/app-loading-state--section/);
  assert.match(main,/app-loading-state__logo/);
  assert.match(main,/app-loading-state__track/);
