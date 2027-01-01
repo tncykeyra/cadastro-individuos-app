@@ -390,11 +390,11 @@ jobs:
               raise SystemExit(f"Package incompatível: {package_name} != {expected_package}")
           if version_name != expected_name:
               raise SystemExit(f"versionName incompatível: {version_name} != {expected_name}")
-          if version_code != expected_code or int(version_code) <= 25473:
-              raise SystemExit(f"versionCode não permite atualização: {version_code}; esperado {expected_code} e > 25473")
+          if version_code != expected_code or int(version_code) <= 25474:
+              raise SystemExit(f"versionCode não permite atualização: {version_code}; esperado {expected_code} e > 25474")
           print("APK package:", package_name)
           print("APK versionName:", version_name)
-          print("APK versionCode:", version_code, "(anterior: 25473)")
+          print("APK versionCode:", version_code, "(anterior: 25474)")
           PY
           ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_OUTPUT" | awk '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
           ACTUAL_PUBLIC_KEY_SHA256="$(printf '%s\n' "$CERT_OUTPUT" | awk '/public key SHA-256 digest:/ {print $NF; exit}' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
