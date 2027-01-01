@@ -1,5 +1,5 @@
 const text = value => String(value ?? '').trim();
-const hasAddress = record => Boolean(text(record.address_primary || record.address || record.street || record.address_text));
+const hasAddress = record => record.__kind === 'vehicles' ? true : Boolean(text(record.address_primary || record.street || record.address_text));
 const hasPhoto = record => Boolean(text(record.photo_path || record.photo_url || record.photo || record.cover_photo_path) || Number(record.photo_count || record.photos_count) > 0);
 const dateValue = value => { const time=Date.parse(value || ''); return Number.isFinite(time)?time:0; };
 export function calculateCadastroQuality(people=[], vehicles=[], now=Date.now()) {
@@ -48,4 +48,26 @@ export async function fetchCadastroQualityRows(client, entity, cityId, { pageSiz
     if (page.length < pageSize) return { rows, truncated: false };
   }
   return { rows, truncated: true };
+}
+
+/** Executa cada fonte de forma independente: uma falha não elimina os dados da outra. */
+export async function fetchCadastroQualitySources(client, cityId, options = {}) {
+  const [peopleResult, vehiclesResult] = await Promise.allSettled([
+    fetchCadastroQualityRows(client, 'people', cityId, options),
+    fetchCadastroQualityRows(client, 'vehicles', cityId, options),
+  ]);
+  const people = peopleResult.status === 'fulfilled' ? peopleResult.value : { rows: [], truncated: false };
+  const vehicles = vehiclesResult.status === 'fulfilled' ? vehiclesResult.value : { rows: [], truncated: false };
+  const errors = [];
+  for (const [source, result] of [['people', peopleResult], ['vehicles', vehiclesResult]]) {
+    if (result.status === 'rejected') {
+      const error = result.reason || {};
+      errors.push({ source, code: String(error.code || error.status || 'UNKNOWN'), message: String(error.message || 'Consulta não concluída').slice(0, 180) });
+    }
+  }
+  return {
+    people, vehicles, errors,
+    partial: errors.length > 0,
+    truncated: Boolean(people.truncated || vehicles.truncated),
+  };
 }
