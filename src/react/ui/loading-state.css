@@ -43,3 +43,16 @@
 .record-photo-loading-indicator i{display:block;width:22px;height:22px;border:2px solid color-mix(in srgb,var(--brand,#50595e) 24%,transparent);border-top-color:var(--brand,#50595e);border-radius:50%;animation:app-loading-state-spin .72s linear infinite;background:color-mix(in srgb,var(--surface,#fff) 78%,transparent)}
 .global-search-result-photo .record-photo-loading-indicator i{width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){.record-photo-loading-indicator i{animation:none!important;opacity:.72}.record-photo-loading-indicator{transition:none}}
+
+
+/* Prévia contextual da ficha durante a hidratação: mesma marca e animação do app. */
+.record-detail-loading{min-height:230px;padding:14px 0;background:transparent}
+.record-detail-loading .app-loading-state__card{width:min(560px,100%);align-items:stretch;text-align:left;padding:22px;gap:0}
+.record-detail-loading .app-loading-state__logo{width:44px;height:44px;align-self:center;margin-bottom:8px}
+.record-detail-loading .app-loading-state__brand,.record-detail-loading .app-loading-state__track,.record-detail-loading .app-loading-state__title{text-align:center;align-self:center}
+.record-detail-loading .app-loading-state__preview{display:flex;align-items:center;gap:14px;width:100%;margin-top:18px;padding:12px;border:1px solid var(--line,#dce1e3);border-radius:13px;background:var(--soft,#f5f6f6)}
+.record-detail-loading .app-loading-state__preview>img,.record-detail-loading .app-loading-state__preview>span{width:64px;height:64px;flex:0 0 64px;object-fit:cover;border-radius:10px;display:grid;place-items:center;background:var(--surface,#fff);font-size:1.35rem;font-weight:750}
+.record-detail-loading .app-loading-state__preview>div{display:flex;flex-direction:column;min-width:0;gap:5px}
+.record-detail-loading .app-loading-state__preview strong{font-size:1rem;color:var(--text,var(--ink,#30383c))}
+.record-detail-loading .app-loading-state__preview small{font-size:.76rem;color:var(--muted,#69747a);overflow-wrap:anywhere}
+:root[data-theme="dark"] .record-detail-loading .app-loading-state__preview{background:var(--soft,#292f33)}
