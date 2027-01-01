@@ -104,7 +104,6 @@ function RecordCard({ entity, record, onOpen, onPhotoVisible, onPhotoLoaded, onP
   const title = isPerson ? formatPersonName(record.full_name || 'Nome não informado') : record.plate || 'Placa não informada';
   const formattedCpf = formatCpf(record.cpf_digits);
   const cover = record.photos?.find(photo => photo.is_cover && photo.url) || record.photos?.find(photo => photo.url);
-  const photoPending = Boolean(cover?.url && loadedPhotoUrl !== cover.url && failedPhotoUrl !== cover.url);
   const initials = String(title).trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase('pt-BR') || '•';
   const metadata = isPerson
     ? [record.alias ? 'Vulgo: ' + record.alias : null, record.rg ? 'RG: ' + record.rg : null].filter(Boolean)
