@@ -29,3 +29,23 @@ export function filterCadastroQuality(result, issue='all') {
  if(!result)return [];
  return issue==='all'?Object.values(result.issues).flat().filter((record,index,array)=>array.findIndex(item=>item.__kind===record.__kind&&item.id===record.id)===index):result.issues[issue]||[];
 }
+
+/** Busca os registros de qualidade em páginas limitadas, respeitando o limite do PostgREST. */
+export async function fetchCadastroQualityRows(client, entity, cityId, { pageSize = 750, maxRows = 50000 } = {}) {
+  if (!client || !['people','vehicles'].includes(entity) || !cityId) throw new Error('Parâmetros inválidos para análise de qualidade.');
+  const columns = entity === 'people'
+    ? 'id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at'
+    : 'id,plate,make,model,address,photo_path,created_at,updated_at';
+  const rows = [];
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const to = Math.min(from + pageSize - 1, maxRows - 1);
+    const { data, error } = await client.from(entity).select(columns)
+      .is('archived_at', null).eq('city_id', cityId)
+      .order('id', { ascending: true }).range(from, to);
+    if (error) throw error;
+    const page = data || [];
+    rows.push(...page);
+    if (page.length < pageSize) return { rows, truncated: false };
+  }
+  return { rows, truncated: true };
+}
