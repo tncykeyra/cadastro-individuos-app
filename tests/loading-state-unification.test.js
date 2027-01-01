@@ -29,17 +29,23 @@ test('fichas e resultados preservam feedback de abertura acessível',()=>{
  assert.match(sources['src/react/PersonDetail.jsx'],/loading=/);
  assert.match(sources['src/react/VehicleDetail.jsx'],/loading=/);
 });
-test('cards e miniaturas nunca exibem spinner sobre a foto',()=>{
+test('spinner da foto aparece somente durante carregamento e sai em load ou erro',()=>{
  const cards=sources['src/react/RecordsList.jsx'];
  const global=sources['src/react/GlobalSearch.jsx'];
  const css=sources['src/react/ui/loading-state.css'];
- assert.doesNotMatch(cards,/react-record-photo-loader|photoPending/);
- assert.doesNotMatch(css,/react-record-photo-loader/);
+ assert.match(cards,/photoLoading = Boolean\(cover\?\.url && loadedPhotoUrl !== cover\.url && failedPhotoUrl !== cover\.url\)/);
+ assert.match(cards,/record-photo-loading-indicator/);
+ assert.match(cards,/setLoadedPhotoUrl\(cover\.url\)/);
+ assert.match(cards,/setFailedPhotoUrl\(cover\.url\)/);
+ assert.match(css,/\.record-photo-loading-indicator i/);
  assert.match(cards,/<img src=\{cover\.url\}/);
  assert.match(cards,/react-record-photo-fallback/);
  assert.match(global,/global-search-result-photo-fallback/);
  assert.match(global,/<img src=\{item\.photo_url\}/);
- assert.doesNotMatch(global,/spinner|loader.*photo|photo.*loader/i);
+ assert.match(global,/photoLoading = Boolean\(item\.photo_url && !photoLoaded && !photoFailed\)/);
+ assert.match(global,/record-photo-loading-indicator/);
+ assert.match(global,/setPhotoLoaded\(true\)/);
+ assert.match(global,/setPhotoFailed\(true\)/);
 });
 test('padrão único respeita movimento reduzido, tema escuro e contextos',()=>{
  const css=sources['src/react/ui/loading-state.css'];
