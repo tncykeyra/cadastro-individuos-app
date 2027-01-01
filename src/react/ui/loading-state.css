@@ -1,0 +1,27 @@
+.app-loading-state{display:grid;place-items:center;min-width:0;color:var(--text,var(--ink,#30383c));font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.app-loading-state--screen{position:fixed;inset:0;z-index:100000;padding:24px;background:var(--app-bg,var(--page,#f5f6f6))}
+.app-loading-state--section{min-height:min(58vh,520px);padding:22px;background:var(--app-bg,var(--page,#f5f6f6))}
+.app-loading-state--inline{min-height:52px;display:flex;justify-content:flex-start;padding:10px 0;background:transparent}
+.app-loading-state__card{display:flex;flex-direction:column;align-items:center;width:min(420px,100%);padding:30px 25px;border:1px solid var(--line,#dce1e3);border-radius:20px;background:var(--surface,#fff);box-shadow:0 18px 55px #17212b12;text-align:center}
+.app-loading-state--inline .app-loading-state__card{flex-direction:row;gap:10px;width:auto;padding:8px 12px;border:0;border-radius:12px;box-shadow:none;text-align:left}
+.app-loading-state__logo{width:58px;height:58px;object-fit:contain;margin-bottom:12px}
+.app-loading-state--inline .app-loading-state__logo{width:24px;height:24px;margin:0}
+.app-loading-state__brand{font-size:1.12rem;font-weight:780;letter-spacing:-.035em;color:var(--brand-dark,#3e484d)}
+.app-loading-state--inline .app-loading-state__brand{display:none}
+.app-loading-state__track{display:block;width:min(250px,80%);height:5px;margin:21px 0 14px;overflow:hidden;border-radius:999px;background:var(--line,#e2e6e8)}
+.app-loading-state__track i{display:block;width:38%;height:100%;border-radius:inherit;background:var(--brand,#50595e);animation:app-loading-state-travel 1.25s ease-in-out infinite}
+.app-loading-state__title{font-size:.94rem;font-weight:680}
+.app-loading-state__message{margin-top:7px;color:var(--muted,#69747a);font-size:.78rem}
+.app-loading-state--inline .app-loading-state__track{width:54px;margin:0}
+.app-loading-state--inline .app-loading-state__title{font-size:.8rem}
+.app-loading-state--inline .app-loading-state__message{display:none}
+.app-loading-state__skeleton{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;width:100%;margin-top:22px}
+.app-loading-state__skeleton i{height:28px;border:1px solid var(--line,#e6e8e9);border-radius:7px;background:linear-gradient(100deg,var(--soft,#f0f1f2) 25%,var(--surface,#fff) 45%,var(--soft,#f0f1f2) 65%);background-size:220% 100%;animation:app-loading-state-shimmer 1.7s ease-in-out infinite}
+@keyframes app-loading-state-travel{0%{transform:translateX(-120%)}100%{transform:translateX(340%)}}
+@keyframes app-loading-state-shimmer{to{background-position:-220% 0}}
+.ui-button--loading{position:relative;cursor:progress}
+.ui-button--loading::after{content:"";width:13px;height:13px;margin-left:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:middle;animation:app-loading-state-spin .7s linear infinite}
+@keyframes app-loading-state-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.app-loading-state__track i,.app-loading-state__skeleton i,.ui-button--loading::after{animation:none!important}.app-loading-state__track i{width:65%;opacity:.7}}
+:root[data-theme="dark"] .app-loading-state__card{background:var(--surface,#22282c);border-color:var(--line,#394247)}
+@media(max-width:520px){.app-loading-state--screen,.app-loading-state--section{padding:16px}.app-loading-state__card{padding:26px 18px;border-radius:16px}}
