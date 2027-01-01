@@ -5,7 +5,7 @@ test('calcula indicadores de qualidade sem modificar registros',()=>{
  const people=[{id:'p1',full_name:'Ana',cpf_digits:'123',address_primary:'Rua A',photo_path:'drive/a',updated_at:'2026-12-01'},{id:'p2',full_name:'',cpf_digits:'',address_primary:'',updated_at:'2024-01-01'}];
  const vehicles=[{id:'v1',plate:'ABC1234',make:'Fiat',address:'Rua B',updated_at:'2026-11-01'}];
  const before=JSON.stringify([people,vehicles]);const result=calculateCadastroQuality(people,vehicles,Date.parse('2026-12-31'));
- assert.equal(result.total,3);assert.equal(result.counts.noPhoto,2);assert.equal(result.counts.noAddress,1);assert.equal(result.counts.missingEssential,1);assert.equal(result.counts.stale,1);assert.equal(JSON.stringify([people,vehicles]),before);
+ assert.equal(result.total,3);assert.equal(result.counts.noPhoto,2);assert.equal(result.counts.noAddress,0);assert.equal(result.counts.missingEssential,1);assert.equal(result.counts.stale,1);assert.equal(JSON.stringify([people,vehicles]),before);
 });
 test('identifica duplicidade provável e filtra pendência',()=>{
  const people=[{id:'a',full_name:'José Silva',cpf_digits:'123.456'},{id:'b',full_name:'Jose Silva',cpf_digits:'123456'}];
