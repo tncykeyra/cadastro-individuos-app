@@ -25,14 +25,14 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
 });
 test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
  const main=sources['src/main.js'];
- assert.match(main,/function captureRecordPreviewFromElement\\(element,entity\\)/);
- assert.match(main,/element\\.querySelector\\(person\\?'h3, h2, \\[data-record-name\\], \\.row-title, strong'/);
- assert.match(main,/image\\?\\.currentSrc\\|\\|image\\?\\.src/);
- assert.match(main,/seedRecord=options\\.seedRecord\\|\\|domPreview\\|\\|null/);
- assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(card,'people'\\)/);
- assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(personCard,'people'\\)/);
- assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(vehicleCard,'vehicles'\\)/);
- assert.match(main,/photos=\\[\\{id:null,photo_path:seedRecord\\.photos\\?\\.\\[0\\]\\?\\.photo_path/);
+ assert.ok(main.includes('function captureRecordPreviewFromElement(element,entity)'));
+ assert.ok(main.includes("element.querySelector(person?'h3, h2, [data-record-name], .row-title, strong'"));
+ assert.ok(main.includes('image?.currentSrc||image?.src'));
+ assert.ok(main.includes('seedRecord=options.seedRecord||domPreview||null'));
+ assert.ok(main.includes("seedRecord:captureRecordPreviewFromElement(card,'people')"));
+ assert.ok(main.includes("seedRecord:captureRecordPreviewFromElement(personCard,'people')"));
+ assert.ok(main.includes("seedRecord:captureRecordPreviewFromElement(vehicleCard,'vehicles')"));
+ assert.ok(main.includes('photo_path:seedRecord.photos?.[0]?.photo_path'));
 });
 
 test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consulta',()=>{
