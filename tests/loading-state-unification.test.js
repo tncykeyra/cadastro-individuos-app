@@ -23,11 +23,16 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
  assert.doesNotMatch(sources['src/bnmp-search.js'],/<span class="bnmp-portal-spinner"/);
 });
-test('fichas e resultados preservam feedback de abertura acessível',()=>{
+test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profissional',()=>{
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
  assert.match(sources['src/react/GlobalSearch.jsx'],/aria-busy=\{opening\}/);
- assert.match(sources['src/react/PersonDetail.jsx'],/loading=/);
- assert.match(sources['src/react/VehicleDetail.jsx'],/loading=/);
+ assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="inline"/);
+ assert.match(sources['src/react/App.jsx'],/Carregando ficha do indivíduo/);
+ assert.match(sources['src/react/App.jsx'],/Carregando ficha do veículo/);
+ assert.match(sources['src/react/App.jsx'],/setSelected\(\{ kind, data: preview/);
+ assert.match(sources['src/react/App.jsx'],/Promise\.all\(\[\s*supabase\.from\(kind\)/);
+ assert.match(sources['src/react/App.jsx'],/detailRequestRef\.current/);
+ assert.match(sources['src/react/App.jsx'],/Tentar novamente/);
 });
 test('spinner da foto aparece somente durante carregamento e sai em load ou erro',()=>{
  const cards=sources['src/react/RecordsList.jsx'];
