@@ -23,6 +23,22 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
  assert.doesNotMatch(sources['src/bnmp-search.js'],/<span class="bnmp-portal-spinner"/);
 });
+test('simula clique no nome com cache vazio e extrai foto/nome do próprio card DOM',()=>{
+ const source=sources['src/main.js'];
+ const start=source.indexOf('function captureRecordPreviewFromElement(');
+ const end=source.indexOf('async function openRecordFromUI(',start);
+ assert.ok(start>=0&&end>start,'helper DOM precisa existir antes do handler');
+ const helper=source.slice(start,end);
+ const capture=new Function(helper+'; return captureRecordPreviewFromElement;')();
+ const image={currentSrc:'https://cdn.example/foto-miniatura.jpg',src:'https://cdn.example/foto-miniatura.jpg',dataset:{cachePhotoPath:'people/abel/thumb.jpg'}};
+ const card={dataset:{openPerson:'person-1'},getAttribute:()=> 'Abrir cadastro de Abel Vaz Filho',querySelector:selector=>selector.startsWith('h3')?{textContent:'Abel Vaz Filho'}:image};
+ const preview=capture(card,'people');
+ assert.equal(preview.full_name,'Abel Vaz Filho');
+ assert.equal(preview.photo_url,'https://cdn.example/foto-miniatura.jpg');
+ assert.equal(preview.photos[0].url,'https://cdn.example/foto-miniatura.jpg');
+ assert.equal(preview.photos[0].photo_path,'people/abel/thumb.jpg');
+});
+
 test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
  const main=sources['src/main.js'];
  assert.ok(main.includes('function captureRecordPreviewFromElement(element,entity)'));
