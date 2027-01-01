@@ -23,6 +23,18 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
  assert.doesNotMatch(sources['src/bnmp-search.js'],/<span class="bnmp-portal-spinner"/);
 });
+test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
+ const main=sources['src/main.js'];
+ assert.match(main,/function captureRecordPreviewFromElement\\(element,entity\\)/);
+ assert.match(main,/element\\.querySelector\\(person\\?'h3, h2, \\[data-record-name\\], \\.row-title, strong'/);
+ assert.match(main,/image\\?\\.currentSrc\\|\\|image\\?\\.src/);
+ assert.match(main,/seedRecord=options\\.seedRecord\\|\\|domPreview\\|\\|null/);
+ assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(card,'people'\\)/);
+ assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(personCard,'people'\\)/);
+ assert.match(main,/seedRecord:captureRecordPreviewFromElement\\(vehicleCard,'vehicles'\\)/);
+ assert.match(main,/photos=\\[\\{id:null,photo_path:seedRecord\\.photos\\?\\.\\[0\\]\\?\\.photo_path/);
+});
+
 test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consulta',()=>{
  const main=sources['src/main.js'];
  assert.match(main,/onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id,\{seedRecord:record\}\)\}/);
