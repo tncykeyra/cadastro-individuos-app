@@ -53,37 +53,18 @@ test('clique no nome captura nome e foto do DOM mesmo com cache vazio',()=>{
  assert.match(main,/renderRecordDialog\(markup\);showTrackedDialog\(dialog\)/);
 });
 
-test('clique real na miniatura usa seedRecord e exibe foto e nome antes da consulta',()=>{
+test('abertura de ficha usa a identidade única do LoadingState sem prévia genérica',()=>{
  const main=sources['src/main.js'];
- assert.match(main,/onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id,\{seedRecord:record\}\)\}/);
- assert.match(main,/onOpenVehicle:\(id,record\)=>\{void openRecordFromUI\('vehicles',id,\{seedRecord:record\}\)\}/);
- assert.match(main,/function renderRecordOpeningShell\(kind,record,popup=false\)/);
- assert.match(main,/photos=Array\.isArray\(record\?\.photos\)\?record\.photos:\[\]/);
- assert.match(main,/cover=photos\.find\(photo=>photo\?\.is_cover&&photo\?\.url\)\|\|photos\.find\(photo=>photo\?\.url\)/);
- assert.match(main,/photoUrl=cover\?\.url\|\|record\?\.photo_url/);
- assert.match(main,/record\?\.full_name\|\|record\?\.name/);
- assert.match(main,/record-opening-professional/);
- assert.match(main,/app-loading-state__preview/);
- assert.match(main,/Preparando ficha do /);
- assert.match(sources['src/react/ui-system.css'],/\.record-opening-professional \.app-loading-state__preview/);
-});
-
-test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profissional',()=>{
- assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
- assert.match(sources['src/react/GlobalSearch.jsx'],/aria-busy=\{opening\}/);
- assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="section" className="record-detail-loading"/);
- assert.match(sources['src/react/App.jsx'],/Preparando ficha do indivíduo/);
- assert.match(sources['src/react/App.jsx'],/Preparando ficha do veículo/);
- assert.match(sources['src/react/App.jsx'],/setSelected\(\{ kind, data: preview/);
- assert.match(sources['src/react/App.jsx'],/openDetail\(record\.id, page, record\)/,'O clique na lista deve passar o registro completo como prévia');
- assert.match(sources['src/react/App.jsx'],/variant="section" className="record-detail-loading"/);
- assert.match(sources['src/react/App.jsx'],/photoUrl: selected\.photos\?\.\[0\]\?\.url \|\| selected\.data\.photo_url/);
- assert.match(sources['src/react/ui/LoadingState.jsx'],/preview\.photoUrl/);
- assert.match(sources['src/react/ui/LoadingState.jsx'],/preview\.title/);
- assert.match(sources['src/react/ui/loading-state.css'],/\.record-detail-loading \.app-loading-state__preview/);
- assert.match(sources['src/react/App.jsx'],/Promise\.all\(\[\s*supabase\.from\(kind\)/);
- assert.match(sources['src/react/App.jsx'],/detailRequestRef\.current/);
- assert.match(sources['src/react/App.jsx'],/Tentar novamente/);
+ assert.match(main,/function renderRecordOpeningShell\\(kind,record,popup=false\\)/);
+ assert.match(main,/app-loading-state--section/);
+ assert.match(main,/app-loading-state__logo/);
+ assert.match(main,/app-loading-state__track/);
+ assert.match(main,/Preparando seu espaço de trabalho/);
+ assert.doesNotMatch(main,/app-loading-state__preview|record-opening-initial|Preparando ficha do/);
+ assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="section" className="record-detail-loading" skeleton \/>/);
+ assert.doesNotMatch(sources['src/react/App.jsx'],/preview=\\{\\{|Preparando ficha do indivíduo|Preparando ficha do veículo/);
+ assert.match(sources['src/react/ui/LoadingState.jsx'],/app-loading-state__track/);
+ assert.match(sources['src/react/ui/LoadingState.jsx'],/Cadastro Criminal/);
 });
 test('spinner da foto aparece somente durante carregamento e sai em load ou erro',()=>{
  const cards=sources['src/react/RecordsList.jsx'];
