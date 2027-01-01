@@ -35,7 +35,7 @@ export async function fetchCadastroQualityRows(client, entity, cityId, { pageSiz
   if (!client || !['people','vehicles'].includes(entity) || !cityId) throw new Error('Parâmetros inválidos para análise de qualidade.');
   const columns = entity === 'people'
     ? 'id,full_name,cpf_digits,rg,address_primary,photo_path,created_at,updated_at'
-    : 'id,plate,make,model,address,photo_path,created_at,updated_at';
+    : 'id,plate,make,model,photo_path,created_at,updated_at';
   const rows = [];
   for (let from = 0; from < maxRows; from += pageSize) {
     const to = Math.min(from + pageSize - 1, maxRows - 1);
