@@ -114,7 +114,7 @@ export default function CityDashboard({
 
     <section className="city-react-panel city-react-quality-panel" aria-label="Qualidade dos cadastros">
       <div className="city-react-panel-heading"><div><span className="city-react-eyebrow">AUDITORIA LOCAL</span><h2>Qualidade dos cadastros</h2></div><span className="city-react-pill">{qualityLoading ? 'Calculando…' : qualityData ? number(qualityData.total) + ' registros analisados' : 'Indisponível'}</span></div>
-      {qualityLoading && <p className="city-react-muted" role="status">Analisando os dados disponíveis da cidade…</p>}
+      {qualityLoading && <LoadingState variant="inline" title="Analisando a qualidade dos cadastros" message="" />}
       {qualityError && <div className="city-react-error" role="alert"><span>{qualityError}</span> <Button type="button" onClick={onQualityRetry} disabled={qualityLoading}>Tentar novamente</Button></div>}
       {!qualityLoading && qualityData && qualityData.total === 0 && <p className="city-react-muted">Não há registros disponíveis para análise nesta cidade.</p>}
       {!qualityLoading && qualityData && qualityData.total > 0 && <><div className="city-react-quality-grid">
