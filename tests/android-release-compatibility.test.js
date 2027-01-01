@@ -15,8 +15,8 @@ test('APK exige package, vers√£o e versionCode crescentes a partir da configura√
   const [, major, minor, patch] = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   const expectedVersionCode = Number(major) * 10000 + Number(minor) * 100 + Number(patch);
   assert.equal(appId, 'br.com.cadastrocriminal.app');
-  assert.equal(version, '2.54.79');
-  assert.equal(expectedVersionCode, 25479);
+  assert.equal(version, '2.54.80');
+  assert.equal(expectedVersionCode, 25480);
   assert.match(workflow, /dump badging/);
   assert.match(workflow, /EXPECTED_PACKAGE/);
   assert.match(workflow, /version_code/);
