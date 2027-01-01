@@ -80,7 +80,7 @@ function Login({ onLogin, busy, error }) {
         <h1>Entre no sistema</h1>
         <p>Use a mesma conta Google autorizada no aplicativo atual.</p>
         {error && <div className="react-alert error" role="alert">{error}</div>}
-        <Button className="react-primary react-login-button" type="button" onClick={onLogin} disabled={busy}>
+        <Button className="react-primary react-login-button" type="button" onClick={onLogin} disabled={busy} loading={busy}>
           <span aria-hidden="true">G</span>{busy ? 'Conectando…' : 'Continuar com Google'}
         </Button>
         <small className="react-auth-foot">Acesso protegido pelas permissões já configuradas no Supabase.</small>
@@ -526,7 +526,7 @@ export default function App() {
           {error && <div className="react-alert error" role="alert">{error}</div>}
           <div className="react-page-heading">
             <div className="react-heading-copy"><span className="react-eyebrow">{page === 'dashboard' ? 'CENTRAL OPERACIONAL' : activeCity.name.toUpperCase()}</span><h1>{selected ? 'Detalhes do cadastro' : ({ dashboard: 'Painel da cidade', people: 'Indivíduos cadastrados', vehicles: 'Veículos cadastrados', vehicleInterest: 'Veículos de interesse', fiscalization: 'Materiais de fiscalização', patrolMap: 'Mapa', users: 'Gerenciar usuários' }[page] || 'Cadastro de Indivíduos')}</h1><p>{page === 'dashboard' ? 'Acompanhe os principais indicadores e acesse os módulos da unidade.' : 'Consulta protegida pelo mesmo acesso do sistema atual.'}</p></div>
-            {page === 'dashboard' && <Button className="react-refresh-button" type="button" onClick={() => void loadDashboard()} disabled={busy} aria-busy={busy}><DashboardIcon name="refresh" />{busy ? 'Atualizando…' : 'Atualizar dados'}</Button>}
+            {page === 'dashboard' && <Button className="react-refresh-button" type="button" onClick={() => void loadDashboard()} disabled={busy} loading={busy} aria-busy={busy}><DashboardIcon name="refresh" />{busy ? 'Atualizando…' : 'Atualizar dados'}</Button>}
           </div>
 
           {page === 'users' && isMaster && (
@@ -540,12 +540,12 @@ export default function App() {
                   <label>E-mail<input className="react-search" type="email" required value={newUserEmail} onChange={(event) => setNewUserEmail(event.target.value)} placeholder="usuario@exemplo.com" /></label>
                   <label>Cidade<select className="react-search" required value={newUserCity || activeCity.id} onChange={(event) => setNewUserCity(event.target.value)}>{cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
                   <div className="react-user-role"><strong>Perfil: Consulta (somente leitura)</strong><small>Permissão aplicada no banco de dados, não apenas na interface.</small></div>
-                  <Button className="react-primary react-user-submit" type="submit" disabled={userBusy || !newUserEmail.trim()}>{userBusy ? 'Processando…' : 'Criar acesso e gerar código'}</Button>
+                  <Button className="react-primary react-user-submit" type="submit" disabled={userBusy || !newUserEmail.trim()} loading={userBusy}>{userBusy ? 'Processando…' : 'Criar acesso e gerar código'}</Button>
                 </form>
                 {activationCode && <div className="react-activation-code"><strong>Código de primeiro acesso</strong><code>{activationCode}</code><p>Entregue este código ao usuário junto com o e-mail informado. O código expira em 7 dias e será usado para cadastrar a senha pessoal.</p></div>}
               </section>
               <section className="react-panel">
-                <div className="react-list-heading"><div><span className="react-eyebrow">ACESSOS AUTORIZADOS</span><h2>Contas cadastradas</h2></div><Button className="react-refresh-button" type="button" onClick={() => void loadUsers()} disabled={userBusy}>{userBusy ? 'Atualizando…' : 'Atualizar lista'}</Button></div>
+                <div className="react-list-heading"><div><span className="react-eyebrow">ACESSOS AUTORIZADOS</span><h2>Contas cadastradas</h2></div><Button className="react-refresh-button" type="button" onClick={() => void loadUsers()} disabled={userBusy} loading={userBusy}>{userBusy ? 'Atualizando…' : 'Atualizar lista'}</Button></div>
                 {userBusy && <LoadingState variant="inline" title="Carregando usuários" message="" />}
                 {!userBusy && authorizedUsers.length === 0 && <EmptyState title="Nenhuma autorização encontrada" detail="Os acessos autorizados aparecerão aqui." />}
                 <div className="react-authorized-list">{authorizedUsers.map((entry) => <div className="react-authorized-row" key={entry.email}><span><strong>{entry.email}</strong><small>{(entry.city_roles || []).map((item) => cities.find((city) => city.id === item.city_id)?.name || 'Cidade').join(', ') || 'Cidade não identificada'}</small></span><span className="react-user-role-pill">{entry.role === 'viewer' ? 'Consulta' : entry.role === 'admin' ? 'Administrador' : 'Operador'}</span></div>)}</div>
