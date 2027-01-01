@@ -31,7 +31,7 @@ test('transições internas reutilizam o mesmo componente de carregamento',()=>{
 });
 test('movimento reduzido é respeitado e o progresso não inventa percentuais',()=>{
  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
- assert.match(styles,/\.app-loading-state__track i/);
+ assert.match(shared,/\.app-loading-state__track i/);
  assert.doesNotMatch(html,/[0-9]{1,3}%/);
 });
 test('manifesto mantém nome, ícone e cores coerentes com a tela inicial',()=>{
