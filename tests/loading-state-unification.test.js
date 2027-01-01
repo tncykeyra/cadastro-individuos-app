@@ -12,9 +12,9 @@ test('telas React usam o mesmo componente profissional para estados de espera',(
  assert.match(sources['src/react/ui/LoadingState.jsx'],/aria-busy="true"/);
 });
 test('inicialização legada mantém a mesma identidade visual e feedback acessível',()=>{
- assert.match(sources['src/main.js'],/app-loading-inline/);
- assert.match(sources['src/main.js'],/app-loading-logo/);
- assert.match(sources['src/main.js'],/app-loading-indicator/);
+ assert.match(sources['src/main.js'],/app-loading-state--section/);
+ assert.match(sources['src/main.js'],/app-loading-state__logo/);
+ assert.match(sources['src/main.js'],/app-loading-state__track/);
  assert.match(sources['src/main.js'],/role="status" aria-live="polite" aria-busy="true"/);
 });
 test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
