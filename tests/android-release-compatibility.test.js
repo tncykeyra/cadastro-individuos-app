@@ -15,15 +15,15 @@ test('APK exige package, versão e versionCode crescentes a partir da configura�
   const [, major, minor, patch] = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   const expectedVersionCode = Number(major) * 10000 + Number(minor) * 100 + Number(patch);
   assert.equal(appId, 'br.com.cadastrocriminal.app');
-  assert.equal(version, '2.54.74');
-  assert.equal(expectedVersionCode, 25474);
+  assert.equal(version, '2.54.75');
+  assert.equal(expectedVersionCode, 25475);
   assert.match(workflow, /dump badging/);
   assert.match(workflow, /EXPECTED_PACKAGE/);
   assert.match(workflow, /version_code/);
-  assert.match(workflow, /25473/);
+  assert.match(workflow, /25474/);
 });
 
-test('APK só passa pela validação com o mesmo certificado da release 2.54.68', () => {
+test('APK só passa pela validação com o mesmo certificado da release 2.54.74', () => {
   assert.match(workflow, /871600140eeb5206e37a63b2ec6c284b19d7470f158cf9711f703138ed352106/);
   assert.match(workflow, /409a635067b0858930cac63be7ff10d6605addf3a406b517aff39eb3f0abc96a/);
   assert.match(workflow, /certificate SHA-256 digest/);
