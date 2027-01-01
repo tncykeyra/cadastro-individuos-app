@@ -25,3 +25,14 @@
 @media(prefers-reduced-motion:reduce){.app-loading-state__track i,.app-loading-state__skeleton i,.ui-button--loading::after{animation:none!important}.app-loading-state__track i{width:65%;opacity:.7}}
 :root[data-theme="dark"] .app-loading-state__card{background:var(--surface,#22282c);border-color:var(--line,#394247)}
 @media(max-width:520px){.app-loading-state--screen,.app-loading-state--section{padding:16px}.app-loading-state__card{padding:26px 18px;border-radius:16px}}
+
+/* Pontos legados que permanecem por compatibilidade visual usam a mesma identidade. */
+.app-loading-screen .app-loading-card{border-radius:20px;background:var(--surface,#fff);border-color:var(--line,#dce1e3);box-shadow:0 18px 55px #17212b12}
+.app-loading-screen .app-loading-indicator span{background:var(--brand,#50595e);animation:app-loading-state-travel 1.25s ease-in-out infinite}
+.record-opening-progress{height:5px;background:var(--line,#e2e6e8);border-radius:999px;overflow:hidden}
+.record-opening-progress::after{background:var(--brand,#50595e);animation:app-loading-state-travel 1.25s ease-in-out infinite}
+.react-loading-inline{display:flex;align-items:center;gap:10px;color:var(--muted,#69747a)}
+.react-loading-inline::before{content:"";width:18px;height:18px;flex:0 0 18px;border:2px solid var(--line,#dce1e3);border-top-color:var(--brand,#50595e);border-radius:50%;animation:app-loading-state-spin .7s linear infinite}
+@media(prefers-reduced-motion:reduce){.app-loading-screen .app-loading-indicator span,.record-opening-progress::after,.react-loading-inline::before{animation:none!important}}
+:root[data-theme="dark"] .app-loading-screen{background:var(--app-bg,#171b1e);color:var(--text,#f0f2f3)}
+:root[data-theme="dark"] .app-loading-screen .app-loading-card{background:var(--surface,#22282c);border-color:var(--line,#394247)}
