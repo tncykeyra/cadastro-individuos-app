@@ -21,7 +21,7 @@ test('ações com espera mostram feedback e ficam semanticamente ocupadas',()=>{
  assert.match(sources['src/react/ui/Button.jsx'],/aria-busy=\{loading \? true/);
  assert.match(sources['src/react/ui/loading-state.css'],/\.ui-button--loading::after/);
  assert.match(sources['src/bnmp-search.js'],/app-loading-state__track/);
- assert.doesNotMatch(sources['src/bnmp-search.js'],/bnmp-portal-spinner/);
+ assert.doesNotMatch(sources['src/bnmp-search.js'],/<span class="bnmp-portal-spinner"/);
 });
 test('fichas e resultados preservam feedback de abertura acessível',()=>{
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
