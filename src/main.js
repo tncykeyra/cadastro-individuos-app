@@ -4508,6 +4508,7 @@ function finishAppBoot(){
 }
 function failAppBoot(error){
  const screen=document.getElementById('appLoadingScreen');if(!screen)return;
+ clearTimeout(appBootTimer);appBootFinished=true;
  setAppBootStage('Não foi possível concluir o carregamento','Verifique a conexão e tente novamente. Sua sessão e seus dados locais foram preservados.');
  const retry=document.getElementById('appLoadingRetry');if(retry)retry.hidden=false;
  console.error('Falha ao iniciar o Cadastro Criminal.',error);
