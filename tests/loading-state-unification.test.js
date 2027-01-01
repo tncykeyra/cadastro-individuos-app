@@ -27,8 +27,8 @@ test('fichas de indivíduo e veículo usam o mesmo padrão de carregamento profi
  assert.match(sources['src/react/RecordsList.jsx'],/aria-busy=\{isOpening\}/);
  assert.match(sources['src/react/GlobalSearch.jsx'],/aria-busy=\{opening\}/);
  assert.match(sources['src/react/App.jsx'],/selectedLoading && <LoadingState variant="section" className="record-detail-loading"/);
- assert.match(sources['src/react/App.jsx'],/Carregando ficha do indivíduo/);
- assert.match(sources['src/react/App.jsx'],/Carregando ficha do veículo/);
+ assert.match(sources['src/react/App.jsx'],/Preparando ficha do indivíduo/);
+ assert.match(sources['src/react/App.jsx'],/Preparando ficha do veículo/);
  assert.match(sources['src/react/App.jsx'],/setSelected\(\{ kind, data: preview/);
  assert.match(sources['src/react/App.jsx'],/openDetail\(record\.id, page, record\)/,'O clique na lista deve passar o registro completo como prévia');
  assert.match(sources['src/react/App.jsx'],/variant="section" className="record-detail-loading"/);
