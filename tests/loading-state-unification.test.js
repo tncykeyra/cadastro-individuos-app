@@ -80,7 +80,10 @@ test('spinner da foto aparece somente durante carregamento e sai em load ou erro
  const cards=sources['src/react/RecordsList.jsx'];
  const global=sources['src/react/GlobalSearch.jsx'];
  const css=sources['src/react/ui/loading-state.css'];
- assert.match(cards,/photoLoading = Boolean\(cover\?\.url && loadedPhotoUrl !== cover\.url && failedPhotoUrl !== cover\.url\)/);
+ assert.match(cards,/photoExpected = Boolean\(cover\?\.url/);
+ assert.match(cards,/photoHydrationComplete = record\.photoHydrationComplete === true/);
+ assert.match(cards,/photoLoading = cover\?\.url/);
+ assert.match(cards,/photoLoading && <span className="record-photo-loading-indicator"/);
  assert.match(cards,/record-photo-loading-indicator/);
  assert.match(cards,/setLoadedPhotoUrl\(cover\.url\)/);
  assert.match(cards,/setFailedPhotoUrl\(cover\.url\)/);
