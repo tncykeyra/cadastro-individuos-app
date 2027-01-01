@@ -10,7 +10,7 @@ const [main,globalSearch,records,dashboard,styles]=await Promise.all([
 ]);
 test('abertura por indivíduo/veículo usa um único despachante e bloqueia clique duplicado',()=>{
  assert.match(main,/async function openRecordFromUI\(kind,id,options=\{\}\)/);
- assert.match(main,/recordOpenPromises\.has\(key\)/);
+ assert.match(main,/recordOpenPromises\.has\(key\)/);\n assert.match(main,/const vehicleCard=e\.target\.closest\('\[data-open-vehicle\]'\)/);\n assert.match(main,/element\.setAttribute\('aria-busy','true'\)/);
  assert.match(main,/onOpen:\(id,recordEntity\)=>openRecordFromUI\(recordEntity,id\)/);
  assert.match(main,/onOpenPerson:\(id,record\)=>\{void openRecordFromUI\('people',id/);
  assert.match(main,/onOpenVehicle:\(id,record\)=>\{void openRecordFromUI\('vehicles',id/);
