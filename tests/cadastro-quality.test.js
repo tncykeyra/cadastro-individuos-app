@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateCadastroQuality,filterCadastroQuality,fetchCadastroQualitySources} from '../src/react/cadastro-quality.js';
+import {calculateCadastroQuality,filterCadastroQuality,fetchCadastroQualitySources,duplicateReviewPairKey,markDuplicatePairNotDuplicate,loadDismissedDuplicatePairs} from '../src/react/cadastro-quality.js';
 test('calcula indicadores de qualidade sem modificar registros',()=>{
  const people=[{id:'p1',full_name:'Ana',cpf_digits:'123',address_primary:'Rua A',photo_path:'drive/a',updated_at:'2026-12-01'},{id:'p2',full_name:'',cpf_digits:'',address_primary:'',updated_at:'2024-01-01'}];
  const vehicles=[{id:'v1',plate:'ABC1234',make:'Fiat',address:'Rua B',updated_at:'2026-11-01'}];
@@ -56,4 +56,30 @@ test('retry recupera fonte após falha transitória sem perder a fonte saudável
  assert.equal(first.partial,true);assert.equal(first.people.rows.length,1);
  const second=await fetchCadastroQualitySources(client,'city-1',{pageSize:750,maxRows:50000});
  assert.equal(second.partial,false);assert.equal(second.vehicles.rows.length,1);
+});
+
+test('decisão não é duplicado persiste após recarregar e não depende da ordem do par',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
+ const a={id:'person-a',__kind:'people',full_name:'Ana',cpf_digits:'12345678901'};
+ const b={id:'person-b',__kind:'people',full_name:'Ana Maria',cpf_digits:'12345678901'};
+ const otherA={id:'person-c',__kind:'people',full_name:'Bruna',cpf_digits:'99999999999'};
+ const otherB={id:'person-d',__kind:'people',full_name:'Bruna Silva',cpf_digits:'99999999999'};
+ const key=markDuplicatePairNotDuplicate(a,b,storage);
+ assert.equal(loadDismissedDuplicatePairs(storage).has(key),true);
+ const reloaded=loadDismissedDuplicatePairs(storage);
+ assert.equal(reloaded.has(duplicateReviewPairKey(b,a)),true);
+ const result=calculateCadastroQuality([a,b,otherA,otherB],[]);
+ assert.equal(result.duplicatePairs.length,1);
+ assert.equal(result.duplicatePairs[0].left.id,'person-c');
+ assert.equal(result.duplicatePairs[0].right.id,'person-d');
+ assert.equal(result.counts.duplicates,2);
+});
+test('chave estável usa CPF/placa normalizados quando não há ID',()=>{
+ const person1={__kind:'people',cpf_digits:'123.456.789-00'};
+ const person2={__kind:'people',cpf_digits:'12345678900'};
+ const vehicle1={__kind:'vehicles',plate:'ABC-1D23'};
+ const vehicle2={__kind:'vehicles',plate:'abc1d23'};
+ assert.equal(duplicateReviewPairKey(person1,vehicle1),duplicateReviewPairKey(vehicle1,person1));
+ assert.equal(duplicateReviewPairKey(person1,person2),duplicateReviewPairKey(person2,person1));
 });
