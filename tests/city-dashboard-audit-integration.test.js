@@ -32,6 +32,7 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
     onDisableOfflineDownload: () => {},
     pendingIdentityCount: 0,
     pendingVehiclePlateCount: 0,
+    initialQualityFilter: 'duplicates',
   };
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
@@ -44,6 +45,8 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
   });
   try {
     const { default: CityDashboard, CityDashboardErrorBoundary } = await vite.ssrLoadModule('/src/react/CityDashboard.jsx');
+    assert.equal(typeof CityDashboardErrorBoundary, 'function');
+    assert.match(String(CityDashboardErrorBoundary), /getDerivedStateFromError/);
     const render = qualityData => renderToStaticMarkup(
       React.createElement(CityDashboardErrorBoundary, { onRetry: () => {} },
         React.createElement(CityDashboard, { ...props, qualityData, qualityLoading: false, qualityError: '' }),
@@ -85,19 +88,3 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
   }
 });
 
-test('painel possui limite visual de erro em vez de deixar o conteúdo branco', async () => {
-  const vite = await createServer({
-    configFile: false,
-    root: process.cwd(),
-    server: { middlewareMode: true },
-    appType: 'custom',
-    logLevel: 'error',
-  });
-  try {
-    const { CityDashboardErrorBoundary } = await vite.ssrLoadModule('/src/react/CityDashboard.jsx');
-    assert.equal(typeof CityDashboardErrorBoundary, 'function');
-    assert.match(String(CityDashboardErrorBoundary), /getDerivedStateFromError/);
-  } finally {
-    await vite.close();
-  }
-});
