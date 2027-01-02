@@ -39,5 +39,5 @@ test('manifesto mantém nome, ícone e cores coerentes com a tela inicial',()=>{
  assert.equal(data.name,'Cadastro Criminal');
  assert.equal(data.theme_color,'#50595e');
  assert.ok(data.icons.some(icon=>icon.src.includes('icon.svg')));
- assert.equal(JSON.parse(pkg).version,'2.54.90');
+ assert.equal(JSON.parse(pkg).version,'2.54.91');
 });
