@@ -61,6 +61,8 @@ test('retry recupera fonte após falha transitória sem perder a fonte saudável
 test('decisão não é duplicado persiste após recarregar e não depende da ordem do par',()=>{
  const values=new Map();
  const storage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
+ const previousStorage=globalThis.localStorage;
+ globalThis.localStorage=storage;
  const a={id:'person-a',__kind:'people',full_name:'Ana',cpf_digits:'12345678901'};
  const b={id:'person-b',__kind:'people',full_name:'Ana Maria',cpf_digits:'12345678901'};
  const otherA={id:'person-c',__kind:'people',full_name:'Bruna',cpf_digits:'99999999999'};
@@ -74,6 +76,7 @@ test('decisão não é duplicado persiste após recarregar e não depende da ord
  assert.equal(result.duplicatePairs[0].left.id,'person-c');
  assert.equal(result.duplicatePairs[0].right.id,'person-d');
  assert.equal(result.counts.duplicates,2);
+ if(previousStorage===undefined)delete globalThis.localStorage;else globalThis.localStorage=previousStorage;
 });
 test('chave estável usa CPF/placa normalizados quando não há ID',()=>{
  const person1={__kind:'people',cpf_digits:'123.456.789-00'};
