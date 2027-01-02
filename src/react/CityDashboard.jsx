@@ -61,10 +61,10 @@ export function CityDashboardLoading({ cityName }) {
 export default function CityDashboard({
   cityName, roleLabel, stats, photoStats, pendingIdentityCount, pendingVehiclePlateCount,
   busy = false, error = '', onRefresh, onNavigate, onQualityRetry,
-  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '',
+  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '', initialQualityFilter = '',
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
-  const [qualityFilter, setQualityFilter] = React.useState('');
+  const [qualityFilter, setQualityFilter] = React.useState(initialQualityFilter);
   const [visibleQualityData, setVisibleQualityData] = React.useState(qualityData);
   React.useEffect(() => setVisibleQualityData(qualityData), [qualityData]);
   const dismissLocalDuplicate = pair => {
