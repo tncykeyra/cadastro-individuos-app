@@ -21,3 +21,12 @@ test('decisão persistida continua filtrando somente o par dispensado', () => {
   assert.match(quality, /filterDismissedDuplicatePairs\(allPairs\)/);
   assert.match(quality, /cadastro-quality:not-duplicate:v1/);
 });
+
+test('renderização do painel está protegida por ErrorBoundary com recuperação', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(dashboard, /export class CityDashboardErrorBoundary extends React\.Component/);
+  assert.match(dashboard, /getDerivedStateFromError/);
+  assert.match(dashboard, /Recarregar painel/);
+  assert.match(main, /CityDashboardErrorBoundary/);
+  assert.match(main, /React\.createElement\(CityDashboardErrorBoundary/);
+});

@@ -29,6 +29,31 @@ function Metric({ icon, label, value, detail, onClick }) {
 }
 
 
+export class CityDashboardErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error) {
+    console.error('Falha ao renderizar o Painel da Cidade.', {
+      message: String(error?.message || 'Erro de renderização').slice(0, 180),
+    });
+  }
+  render() {
+    if (this.state.hasError) {
+      return <section className="city-react-panel city-react-render-error" role="alert">
+        <h2>Não foi possível exibir o Painel da Cidade</h2>
+        <p>Ocorreu uma falha ao apresentar os indicadores. Os cadastros não foram alterados.</p>
+        <Button type="button" onClick={this.props.onRetry}>Recarregar painel</Button>
+      </section>;
+    }
+    return this.props.children;
+  }
+}
+
 export function CityDashboardLoading({ cityName }) {
   return <LoadingState variant="section" title="Preparando seu painel" message={`Organizando os indicadores de ${cityName || 'sua cidade'}.`} skeleton />;
 }
@@ -36,10 +61,10 @@ export function CityDashboardLoading({ cityName }) {
 export default function CityDashboard({
   cityName, roleLabel, stats, photoStats, pendingIdentityCount, pendingVehiclePlateCount,
   busy = false, error = '', onRefresh, onNavigate, onQualityRetry,
-  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '',
+  offlineDownload = {}, onDownloadOffline, onDisableOfflineDownload, qualityData = null, qualityLoading = false, qualityError = '', initialQualityFilter = '',
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
-  const [qualityFilter, setQualityFilter] = React.useState('');
+  const [qualityFilter, setQualityFilter] = React.useState(initialQualityFilter);
   const [visibleQualityData, setVisibleQualityData] = React.useState(qualityData);
   React.useEffect(() => setVisibleQualityData(qualityData), [qualityData]);
   const dismissLocalDuplicate = pair => {

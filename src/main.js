@@ -3144,7 +3144,7 @@ async function renderDashboardReact(forceRefresh=false){
   releaseLegacyPageRoot();
   root.replaceChildren();
   try{
-    const [{createRoot},{default:React},{default:CityDashboard,CityDashboardLoading},{calculateCadastroQuality,fetchCadastroQualitySources}]=await Promise.all([import('react-dom/client'),import('react'),import('./react/CityDashboard.jsx'),import('./react/cadastro-quality.js')]);
+    const [{createRoot},{default:React},{default:CityDashboard,CityDashboardLoading,CityDashboardErrorBoundary},{calculateCadastroQuality,fetchCadastroQualitySources}]=await Promise.all([import('react-dom/client'),import('react'),import('./react/CityDashboard.jsx'),import('./react/cadastro-quality.js')]);
     if(token!==dashboardRenderToken||state.page!=='dashboard'||state.activeCityId!==cityId)return;
     const dashboardCityName=state.cities.find(city=>city.id===cityId)?.name||'Cidade ativa';
     cityDashboardRoot=createRoot(root);
@@ -3157,7 +3157,7 @@ async function renderDashboardReact(forceRefresh=false){
     const renderContent=(stats,identityCount,error='')=>{
       if(!current())return;
       const role=isMasterAdmin()?'Master':isAdmin()?'Administrador':state.cityRole==='operator'?'Operador':isReadOnlyViewer()?'Consulta (somente leitura)':'Acesso autorizado';
-      cityDashboardRoot.render(React.createElement(CityDashboard,{
+      cityDashboardRoot.render(React.createElement(CityDashboardErrorBoundary,{onRetry:()=>{void renderDashboardReact(true)}},React.createElement(CityDashboard,{
         cityName:dashboardCityName,roleLabel:role,stats,photoStats,qualityData,qualityLoading,qualityError,onQualityRetry:()=>{void renderDashboardReact(true)},
         offlineDownload:getCityOfflineDownloadState(),
         onDownloadOffline:enableCityOfflineDownload,
@@ -3172,7 +3172,7 @@ async function renderDashboardReact(forceRefresh=false){
           if(cityDashboardRoot){cityDashboardRoot.unmount();cityDashboardRoot=null}
           state.page=page;if(teamPage)state.teamPage=teamPage;await loadPage();
         },
-      }));
+      })));
     };
     if(cached){
       renderContent(cached.stats,cached.identityCount,cached.error||'');
