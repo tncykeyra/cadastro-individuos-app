@@ -40,6 +40,16 @@ export default function CityDashboard({
 }) {
   const [offlineState, setOfflineState] = React.useState(offlineDownload || {});
   const [qualityFilter, setQualityFilter] = React.useState('');
+  const [visibleQualityData, setVisibleQualityData] = React.useState(qualityData);
+  React.useEffect(() => setVisibleQualityData(qualityData), [qualityData]);
+  const dismissLocalDuplicate = pair => {
+    try {
+      markDuplicatePairNotDuplicate(pair.left, pair.right);
+      setVisibleQualityData(current => removeDuplicatePairFromQualityResult(current ?? qualityData, pair.left, pair.right));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('app:toast', { detail: { message: error?.message || 'Não foi possível salvar a decisão.' } }));
+    }
+  };
   const [offlineClock, setOfflineClock] = React.useState(Date.now());
   React.useEffect(() => {
     const timer = window.setInterval(() => setOfflineClock(Date.now()), 1000);
