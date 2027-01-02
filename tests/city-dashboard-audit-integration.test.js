@@ -33,6 +33,8 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
     pendingIdentityCount: 0,
     pendingVehiclePlateCount: 0,
   };
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
   const vite = await createServer({
     configFile: false,
     root: process.cwd(),
@@ -48,7 +50,7 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
       ),
     );
 
-    const firstAudit = calculateCadastroQuality(records, [], Date.now(), storage);
+    const firstAudit = calculateCadastroQuality(records, []);
     const firstMarkup = render(firstAudit);
     assert.match(firstMarkup, /Cidade de Teste \(dados fictícios\)/);
     assert.match(firstMarkup, /Qualidade dos cadastros/);
@@ -64,7 +66,7 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
     markDuplicatePairNotDuplicate(pairToDismiss.left, pairToDismiss.right, storage);
 
     // Simula uma nova auditoria local após a decisão, com a mesma fonte de mocks.
-    const secondAudit = calculateCadastroQuality(records, [], Date.now(), storage);
+    const secondAudit = calculateCadastroQuality(records, []);
     const secondMarkup = render(secondAudit);
     assert.doesNotMatch(secondMarkup, /Pessoa Alfa Dois/);
     assert.match(secondMarkup, /Pessoa Beta/);
@@ -78,6 +80,8 @@ test('painel da cidade permanece renderizado antes e depois da auditoria e da di
     assert.equal(secondAudit.duplicatePairs[0].left.id, 'p-c');
   } finally {
     await vite.close();
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+    else delete globalThis.localStorage;
   }
 });
 
