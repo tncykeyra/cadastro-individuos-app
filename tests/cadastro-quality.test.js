@@ -86,3 +86,17 @@ test('chave estável usa CPF/placa normalizados quando não há ID',()=>{
  assert.equal(duplicateReviewPairKey(person1,vehicle1),duplicateReviewPairKey(vehicle1,person1));
  assert.equal(duplicateReviewPairKey(person1,person2),duplicateReviewPairKey(person2,person1));
 });
+
+test('auditoria não derruba a inicialização quando o WebView bloqueia localStorage',()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ try {
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('SecurityError: storage access denied')}});
+  const result=calculateCadastroQuality([{id:'safe',full_name:'Pessoa',cpf_digits:'123'}],[]);
+  assert.equal(result.total,1);
+  assert.equal(result.counts.duplicates,0);
+  assert.deepEqual([...loadDismissedDuplicatePairs()],[]);
+ } finally {
+  if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);
+  else delete globalThis.localStorage;
+ }
+});

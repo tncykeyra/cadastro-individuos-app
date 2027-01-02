@@ -4,6 +4,8 @@ const hasPhoto = record => Boolean(text(record.photo_path || record.photo_url ||
 const dateValue = value => { const time=Date.parse(value || ''); return Number.isFinite(time)?time:0; };
 
 const DISMISSED_DUPLICATES_STORAGE_KEY = 'cadastro-quality:not-duplicate:v1';
+// WebView/ambientes restritos podem lançar SecurityError ao consultar o getter.
+const defaultStorage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 const normalizeIdentity = value => text(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 const duplicateRecordIdentity = record => {
  const kind=record.__kind||record.entity||'people';
@@ -16,14 +18,16 @@ export function duplicateReviewPairKey(left, right) {
  const identities=[duplicateRecordIdentity(left),duplicateRecordIdentity(right)].sort();
  return identities[0]+'::'+identities[1];
 }
-export function loadDismissedDuplicatePairs(storage = globalThis.localStorage) {
+export function loadDismissedDuplicatePairs(storage) {
+  if (storage === undefined) storage = defaultStorage();
  try {
   const raw=storage?.getItem?.(DISMISSED_DUPLICATES_STORAGE_KEY);
   const parsed=raw?JSON.parse(raw):[];
   return new Set(Array.isArray(parsed)?parsed.filter(value=>typeof value==='string'):(parsed&&typeof parsed==='object'?Object.keys(parsed).filter(key=>parsed[key]===true):[]));
  } catch { return new Set(); }
 }
-export function markDuplicatePairNotDuplicate(left, right, storage = globalThis.localStorage) {
+export function markDuplicatePairNotDuplicate(left, right, storage) {
+ if (storage === undefined) storage = defaultStorage();
  const key=duplicateReviewPairKey(left,right);
  try {
   const decisions=loadDismissedDuplicatePairs(storage);
@@ -32,7 +36,8 @@ export function markDuplicatePairNotDuplicate(left, right, storage = globalThis.
   return key;
  } catch { throw new Error('Não foi possível salvar a decisão neste dispositivo. Verifique o armazenamento do aplicativo.'); }
 }
-export function filterDismissedDuplicatePairs(pairs=[], storage = globalThis.localStorage) {
+export function filterDismissedDuplicatePairs(pairs=[], storage) {
+ if (storage === undefined) storage = defaultStorage();
  const decisions=loadDismissedDuplicatePairs(storage);
  return (pairs||[]).filter(pair=>!decisions.has(duplicateReviewPairKey(pair.left,pair.right)));
 }
